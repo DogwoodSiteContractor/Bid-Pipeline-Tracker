@@ -633,9 +633,10 @@ function moStats(y,m){const [from,to]=moRange(y,m);const P=propsIn(from,to);cons
   const wonIn=jobsOnce(bids.filter(b=>b.status==='Awarded'&&b.awarded_date&&String(b.awarded_date).slice(0,10)>=from&&String(b.awarded_date).slice(0,10)<=to));
   const st=P.proj.map(procState);const c=k=>st.filter(x=>x===k).length;const won=c('won-done')+c('won-open'),lost=c('lost');
   const est={};P.proj.forEach((b,i)=>{const k=estName(b.lead_estimator_id)||'Unassigned';const o=est[k]=est[k]||{n:0,val:0,won:0,lost:0,pend:0};o.n++;o.val+=bidValue(b);if(st[i].startsWith('won'))o.won++;else if(st[i]==='lost')o.lost++;else o.pend++});
+  const E=P.proj.map(earlyOf).filter(Boolean);const ee=E.filter(e=>e.early);P.proj.forEach(b=>{const e=earlyOf(b);if(e&&e.early){const k=estName(b.lead_estimator_id)||'Unassigned';if(est[k])est[k].early=(est[k].early||0)+1}});
   const gc={};P.sends.forEach(x=>{const k=x.gc?clientName(x.gc):'No GC';const o=gc[k]=gc[k]||{n:0,amt:0,won:0};o.n++;o.amt+=x.amt||0;if(x.gc&&clientWon(x.b,x.gc))o.won++});
-  return {k:moKey(y,m),from,to,s:{sends:P.sends.length,proj:P.proj.length,projVal:P.projVal,gcVal:P.gcVal,newIn:newIn.length,won:wonIn.length,wonVal:wonIn.reduce((t,b)=>t+wonValue(b),0),cWon:won,cLost:lost,cPend:c('pending'),cHold:c('hold'),proc:c('won-done')+lost+c('hold'),winRate:won+lost?won/(won+lost):null},
-    est:Object.entries(est).sort((a,b)=>b[1].val-a[1].val).map(([k,o])=>[k,o.n,o.val,o.won,o.lost,o.pend]),
+  return {k:moKey(y,m),from,to,s:{sends:P.sends.length,proj:P.proj.length,projVal:P.projVal,gcVal:P.gcVal,newIn:newIn.length,won:wonIn.length,wonVal:wonIn.reduce((t,b)=>t+wonValue(b),0),cWon:won,cLost:lost,cPend:c('pending'),cHold:c('hold'),proc:c('won-done')+lost+c('hold'),winRate:won+lost?won/(won+lost):null,early:ee.length,onTime:E.length-ee.length,earlyOf:P.proj.filter(b=>b.due_date&&!bulkImported(b)&&sentOn(b)).length,earlyAvg:ee.length?ee.reduce((t,e)=>t+e.n,0)/ee.length:null},
+    est:Object.entries(est).sort((a,b)=>b[1].val-a[1].val).map(([k,o])=>[k,o.n,o.val,o.won,o.lost,o.pend,o.early||0]),
     gc:Object.entries(gc).sort((a,b)=>b[1].amt-a[1].amt).map(([k,o])=>[k,o.n,o.amt,o.won]),
     list:P.proj.slice().sort((a,b)=>(sentOn(a)||'').localeCompare(sentOn(b)||'')).map(b=>[b.id,b.name,clientsLine(b,3),sentOn(b),bidValue(b),b.status,estName(b.lead_estimator_id)]),
     wonList:wonIn.map(b=>[b.id,b.name,b.awarded_client_id?clientName(b.awarded_client_id):clientsLine(b,2),String(b.awarded_date).slice(0,10),wonValue(b),procState(b)==='won-done'])}}
@@ -665,15 +666,16 @@ function vMonthly(dstr){const now=new Date();S.mo=S.mo||{y:now.getFullYear(),m:n
     ${box('New bids in',fmtN(S2.newIn,0),'invitations received','newIn')}
     ${box('Won this month',moneyK(S2.wonVal),`${S2.won} job${S2.won===1?'':'s'} awarded`,'wonVal',1)}
     ${box('Win rate',pct(S2.winRate),`on ${MO_N[m].slice(0,3)} proposals: ${S2.cWon} won · ${S2.cLost} lost · ${S2.cPend} waiting${S2.cHold?` · ${S2.cHold} on hold`:''}`)}
-    ${box('Processed',S2.proj?Math.round(S2.proc/S2.proj*100)+'%':'—',`${S2.proc} of ${S2.proj} projects sent this month`)}</div>
+    ${box('Processed',S2.proj?Math.round(S2.proc/S2.proj*100)+'%':'—',`${S2.proc} of ${S2.proj} projects sent this month`)}
+    ${S2.early==null?'':box('🎯 Sent early',fmtN(S2.early,0),S2.earlyOf?`of ${S2.earlyOf} sent with a due date${S2.earlyAvg!=null?` · avg ${S2.earlyAvg.toFixed(1)} business days ahead`:''}${S2.onTime?` · ${S2.onTime} on the due date`:''}`:'no proposals to measure yet')}</div>
   <div class="mo-grid"><div class="sec"><div class="sec-h"><h2>By estimator</h2><span>projects sent this month and how they turned out</span></div>
-    ${tbl([['Estimator'],['Sent',1],['Value',1],['Won',1],['Lost',1],['Waiting',1],['Win rate',1]],R.est.map(r=>`<tr class="click" data-act="mo-who" data-k="est" data-v="${esc(r[0])}" title="See ${esc(r[0])}’s proposals"><td><span class="mo-name">${esc(r[0])}</span></td><td class="r num">${r[1]}</td><td class="r num">${moneyK(r[2])}</td><td class="r num">${r[3]}</td><td class="r num">${r[4]}</td><td class="r num">${r[5]}</td><td class="r num">${r[3]+r[4]?Math.round(r[3]/(r[3]+r[4])*100)+'%':'—'}</td></tr>`).join(''),'No proposals sent.')}</div>
+    ${tbl([['Estimator'],['Sent',1],['Value',1],['Won',1],['Lost',1],['Waiting',1],['Win rate',1],['🎯 Early',1]],R.est.map(r=>`<tr class="click" data-act="mo-who" data-k="est" data-v="${esc(r[0])}" title="See ${esc(r[0])}’s proposals"><td><span class="mo-name">${esc(r[0])}</span></td><td class="r num">${r[1]}</td><td class="r num">${moneyK(r[2])}</td><td class="r num">${r[3]}</td><td class="r num">${r[4]}</td><td class="r num">${r[5]}</td><td class="r num">${r[3]+r[4]?Math.round(r[3]/(r[3]+r[4])*100)+'%':'—'}</td><td class="r num">${r[6]==null?'—':r[6]?`<span class="early-n">${r[6]}</span>`:''}</td></tr>`).join(''),'No proposals sent.')}</div>
   <div class="sec"><div class="sec-h"><h2>By GC</h2><span>proposals to each GC</span></div>
     ${tbl([['GC'],['Proposals',1],['Amount',1],['Won',1]],R.gc.slice(0,15).map(r=>`<tr class="click" data-act="mo-who" data-k="gc" data-v="${esc(r[0])}" title="See proposals to ${esc(r[0])}"><td><span class="mo-name">${esc(r[0])}</span></td><td class="r num">${r[1]}</td><td class="r num">${moneyK(r[2])}</td><td class="r num">${r[3]||''}</td></tr>`).join(''),'No proposals sent.')}</div></div>
   <div class="sec"><div class="sec-h"><h2>Won in ${MO_N[m]}</h2><span>by award date</span></div>
     ${tbl([['Awarded'],['Project'],['GC'],['Amount',1],['Processed']],R.wonList.map(r=>`<tr class="click" data-act="open-bid" data-id="${r[0]}"><td class="num">${fmtShort(r[3])}</td><td>${esc(r[1])}</td><td>${esc(r[2]||'—')}</td><td class="r num">${money(r[4])}</td><td>${r[5]?pill('Executed / underway','good'):pill('Not started','warn')}</td></tr>`).join(''),'Nothing awarded this month.')}</div>
   <div class="sec"><div class="sec-h"><h2>Proposals sent in ${MO_N[m]}</h2><span>each project once · status today</span></div>
-    ${tbl([['Sent'],['Project'],['Bidding to'],['Estimator'],['Status'],['Amount',1]],R.list.map(r=>{const b=byId(S.bids,r[0]);return `<tr class="click" data-act="open-bid" data-id="${r[0]}"><td class="num">${r[3]?fmtShort(r[3]):'—'}</td><td>${esc(r[1])}</td><td>${esc(r[2]||'—')}</td><td>${esc(r[6]||'—')}</td><td>${b?stPill(b.status,b):esc(r[5])}</td><td class="r num">${money(r[4])}</td></tr>`}).join(''),'Nothing sent this month.')}</div></div>`}
+    ${tbl([['Sent'],['Project'],['Bidding to'],['Estimator'],['Status'],['Amount',1]],R.list.map(r=>{const b=byId(S.bids,r[0]);return `<tr class="click" data-act="open-bid" data-id="${r[0]}"><td class="num">${r[3]?fmtShort(r[3]):'—'}${b?' '+earlyTag(b):''}</td><td>${esc(r[1])}</td><td>${esc(r[2]||'—')}</td><td>${esc(r[6]||'—')}</td><td>${b?stPill(b.status,b):esc(r[5])}</td><td class="r num">${money(r[4])}</td></tr>`}).join(''),'Nothing sent this month.')}</div></div>`}
 async function moClose(){const {y,m}=S.mo;const k=moKey(y,m);if(!confirm(`Close ${MO_N[m]} ${y}?\n\nIts numbers are saved as they are right now, and the report shows those from here on, even if bids change later. An admin can reopen it.`))return;
   const snap={...moStats(y,m),closedAt:new Date().toISOString(),by:myName()};const cur=clone(S.settings.month_close||{months:{}});cur.months=cur.months||{};cur.months[k]=snap;
   try{await run(sb.from('settings').upsert({key:'month_close',value:cur}));await loadTable('settings');S.moLive=false;toast(`${MO_N[m]} ${y} closed`);render()}catch(e){toast(errMsg(e))}}
@@ -701,11 +703,19 @@ function vDashboard(){
 }
 function yearSelect(){const ys=new Set([new Date().getFullYear()]);S.bids.filter(statOk).forEach(b=>ys.add(yearOf(b)));return `<select class="field" data-act="year" style="width:auto">${[...ys].sort((a,b)=>b-a).map(y=>`<option${y===S.year?' selected':''}>${y}</option>`).join('')}</select>`}
 function kpi(l,v,s,cls,filter){const tag=filter?'button':'div';return `<${tag} class="kpi ${cls||''}"${filter?` data-act="kpi-filter" data-v="${filter}"`:''}><div class="l">${l}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></${tag}>`}
+// sent early: business days between the first proposal out and the (current) due date. Late shows nothing.
+// Bulk-imported bids are left out: their sent dates were stamped by the import, not when they really went out.
+let _bulkRef=null,_bulkLen=-1,_bulkMap=new Map();
+function bulkImported(b){if(!b||(b.rfq&&b.rfq.intake))return false;if(_bulkRef!==S.bids||_bulkLen!==S.bids.length){_bulkRef=S.bids;_bulkLen=S.bids.length;_bulkMap=new Map();S.bids.forEach(x=>{if(x._new||(x.rfq&&x.rfq.intake))return;const d=String(x.created_at||'').slice(0,10);if(d)_bulkMap.set(d,(_bulkMap.get(d)||0)+1)})}
+  return (_bulkMap.get(String(b.created_at||'').slice(0,10))||0)>=15}
+function earlyOf(b){if(!b||b._new||b._sample||!b.due_date||!isSent(b)||bulkImported(b))return null;const s=sentOn(b);if(!s)return null;const due=String(b.due_date).slice(0,10);if(s>due)return null;const n=bizDays(s,due)||0;return {n,early:n>0,sent:s}}
+function earlyTag(b,long){const e=earlyOf(b);if(!e)return '';return e.early?`<span class="early-b" title="Sent ${fmtShort(e.sent)}, ${e.n} business day${e.n===1?'':'s'} before the due date">🎯 ${e.n} day${e.n===1?'':'s'} early</span>`:`<span class="ontime-b" title="Sent on the due date">✓ On time</span>`}
 function dueCell(b){
   if(!b.due_date)return '<span class="dim">No date</span>';
   const d=daysUntil(b.due_date);let cls='ok',txt='';
   if(DECIDED.includes(b.status))txt='';
   else if(isSent(b))txt='Submitted';
+  if(isSent(b)){const et=earlyTag(b);if(et)txt=(txt?txt+' ':'')+et}
   else if(d<0){cls='bad';txt=(-d)+' day'+(d===-1?'':'s')+' past due'}
   else if(d===0){cls='bad';txt='Due today'}
   else if(d<=3){cls='bad';txt='In '+d+' day'+(d===1?'':'s')}
@@ -752,7 +762,7 @@ function precon(){
     ${kpi('Due this week',due7.length,past.length?past.length+' past due':'Upcoming deadlines',due7.length||past.length?'hot':'','active')}
     ${kpi('Pending decision',sub.length,'Bids submitted','','submitted')}
     ${kpi('Awarded',won.length,won.length?moneyK(won.reduce((x,b)=>x+wonValue(b),0))+' this year':'This year','good','awarded')}
-    ${(()=>{const P=propsIn(Y+'-01-01',Y+'-12-31');return `<button class="kpi" data-act="prop-drill" data-from="${Y}-01-01" data-to="${Y}-12-31" title="Click to see every proposal behind this number"><div class="l">Proposals sent ${Y}</div><div class="v">${moneyK(P.projVal)}</div><div class="s">${P.proj.length} project${P.proj.length===1?'':'s'} · ${P.sends.length} proposal${P.sends.length===1?'':'s'} to GCs (${moneyK(P.gcVal)})</div></button>`})()}
+    ${(()=>{const P=propsIn(Y+'-01-01',Y+'-12-31');return `<button class="kpi" data-act="prop-drill" data-from="${Y}-01-01" data-to="${Y}-12-31" title="Click to see every proposal behind this number"><div class="l">Proposals sent ${Y}</div><div class="v">${moneyK(P.projVal)}</div><div class="s">${P.proj.length} project${P.proj.length===1?'':'s'} · ${P.sends.length} proposal${P.sends.length===1?'':'s'} to GCs (${moneyK(P.gcVal)})${(()=>{const n=P.proj.filter(b=>earlyOf(b)?.early).length;return n?` · <span class="early-n">🎯 ${n} sent early</span>`:''})()}</div></button>`})()}
     ${kpi('Active bid value',moneyK(val),split(act),'good')}</div>`;
   const fuList=fu.map(b=>`<div class="li"><div><button class="linkish" data-act="open-bid" data-id="${b.id}">${esc(b.name)}</button><div class="dim small">${(b.client_ids||[]).map(clientName).map(esc).join(', ')||'No client'}</div></div><div class="small">${lastTouch(b)?'Last '+fmtShort(lastTouch(b)):'Never contacted'}</div></div>`).join('');
   const load=S.estimators.filter(e=>e.active!==false).map(e=>({e,n:est.filter(b=>b.lead_estimator_id===e.id||(b.support_estimator_ids||[]).includes(e.id)).length,soon:due7.filter(b=>b.lead_estimator_id===e.id).length}));
@@ -911,12 +921,13 @@ const FILTERS=[['active','All active',b=>ACTIVE.includes(b.status)],['notstarted
    (view choices are remembered per browser)
    ===================================================================== */
 const PV_KEY='bp-pipeline-view';
-const pvDefault=()=>({mode:'cards',sort:'due',dir:'asc',status:'active',open:false,f:{types:[],btypes:[],est:'',client:'',due:'',from:'',to:'',min:'',max:'',flags:[]},cal:{due:true,walk:true,rfi:true,quote:true}});
+const pvDefault=()=>({mode:'cards',sort:'due',dir:'asc',status:'active',open:false,f:{types:[],btypes:[],est:'',client:'',due:'',from:'',to:'',min:'',max:'',flags:[],intake:'',ifrom:'',ito:''},cal:{due:true,walk:true,rfi:true,quote:true}});
 S.pv=(()=>{const d=pvDefault();try{const s=JSON.parse(localStorage.getItem(PV_KEY)||'null');if(s){Object.assign(d,s);d.f=Object.assign(pvDefault().f,s.f||{});d.cal=Object.assign(pvDefault().cal,s.cal||{})}}catch(e){}return d})();
 S.filter=S.pv.status||'active';
 S.calMonth=(()=>{const t=new Date();return {y:t.getFullYear(),m:t.getMonth()}})();
 function savePv(){S.pv.status=S.filter;try{localStorage.setItem(PV_KEY,JSON.stringify(S.pv))}catch(e){}}
-const SORTS=[['due','Due date','asc'],['value','Bid value','desc'],['name','Project name','asc'],['updated','Recently updated','desc'],['status','Status','asc'],['est','Lead estimator','asc'],['client','GC / client','asc']];
+const SORTS=[['due','Due date','asc'],['intake','Intake date','desc'],['value','Bid value','desc'],['name','Project name','asc'],['updated','Recently updated','desc'],['status','Status','asc'],['est','Lead estimator','asc'],['client','GC / client','asc']];
+const INTAKE_PRESETS=[['','Any time'],['today','Today'],['yday','Yesterday'],['week','This week'],['lweek','Last week'],['d7','Last 7 days'],['d30','Last 30 days'],['month','This month'],['custom','Pick dates…']];
 const DUE_PRESETS=[['','Any due date'],['overdue','Overdue'],['week','Due in the next 7 days'],['d30','Due in the next 30 days'],['month','Due this month'],['next','Due next month'],['none','No due date'],['custom','Custom range…']];
 const FLAGS=[['followup','Needs GC follow-up',b=>needsFollowUp(b)],['quotes','Quotes outstanding',b=>openQuotes(b).length>0],['addenda','Open addenda',b=>openAddenda(b).length>0],
   ['scopes','Scopes not signed off',b=>scopeItems(b).some(x=>x.status!=='Complete')],['noest','No lead estimator',b=>!b.lead_estimator_id],['nogc','No GC / client',b=>!(b.client_ids||[]).length],['files','Has files',b=>filesFor(b.id).length>0]];
@@ -928,6 +939,13 @@ function bidHaystack(b){return [b.name,b.location,normProjectType(b.project_type
   ...addenda(b).map(a=>a.description||''),...S.bid_log.filter(e=>e.bid_id===b.id).map(e=>e.body||''),...supFormerNames(b)].join(' • ').toLowerCase()}
 const matchesQuery=(hay,q)=>q.split(/\s+/).filter(Boolean).every(t=>hay.includes(t));
 
+// "New in": bids by the day the invitation came in (intake date; the day it was entered when none was set)
+function intakeRange(f){const k=f.intake;if(!k)return null;const t=new Date();t.setHours(12,0,0,0);const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;const add=n=>{const d=new Date(t);d.setDate(d.getDate()+n);return d};
+  const mon=add(-((t.getDay()+6)%7));const day=n=>{const d=new Date(mon);d.setDate(d.getDate()+n);return iso(d)};
+  switch(k){case 'today':return [iso(t),iso(t)];case 'yday':return [iso(add(-1)),iso(add(-1))];case 'week':return [day(0),iso(t)];case 'lweek':return [day(-7),day(-1)];
+    case 'd7':return [iso(add(-6)),iso(t)];case 'd30':return [iso(add(-29)),iso(t)];case 'month':return [iso(t).slice(0,8)+'01',iso(t)];case 'custom':return [f.ifrom||'0000-01-01',f.ito||'9999-12-31']}return null}
+function intakeMatch(b,f){const r=intakeRange(f);if(!r)return true;const i=intakeOf(b);return !!i&&i>=r[0]&&i<=r[1]}
+const intakeLabel=f=>f.intake==='custom'?`New in ${f.ifrom?fmtShort(f.ifrom):'…'} – ${f.ito?fmtShort(f.ito):'…'}`:'New in: '+(INTAKE_PRESETS.find(x=>x[0]===f.intake)||['',''])[1].toLowerCase();
 function dueMatch(b,f){
   const k=f.due;if(!k)return true;const d=b.due_date?daysUntil(b.due_date):null;
   const now=new Date(),ym=(y,m)=>`${y}-${pad(m+1)}`;
@@ -941,7 +959,7 @@ function dueMatch(b,f){
     case 'custom':return !!b.due_date&&(!f.from||b.due_date>=f.from)&&(!f.to||b.due_date<=f.to);
   }return true;
 }
-function pvFilterCount(){const f=S.pv.f;return f.types.length+f.btypes.length+(f.est?1:0)+(f.client?1:0)+(f.due?1:0)+(f.min!==''?1:0)+(f.max!==''?1:0)+f.flags.length}
+function pvFilterCount(){const f=S.pv.f;return f.types.length+f.btypes.length+(f.est?1:0)+(f.client?1:0)+(f.due?1:0)+(f.min!==''?1:0)+(f.max!==''?1:0)+f.flags.length+(f.intake?1:0)}
 function pvData(){
   const q=(S.q.pipe||'').trim().toLowerCase();const est=onlyMine();const f=S.pv.f;
   const pool=est?S.bids.filter(assigned):S.bids;
@@ -950,17 +968,18 @@ function pvData(){
     &&(!f.client||(b.client_ids||[]).includes(f.client))
     &&(!f.types.length||f.types.includes(normProjectType(b.project_type)))
     &&(!f.btypes.length||f.btypes.includes(b.bid_type))
-    &&dueMatch(b,f)
+    &&dueMatch(b,f)&&intakeMatch(b,f)
     &&(min==null||bidValue(b)>=min)&&(max==null||bidValue(b)<=max)
     &&f.flags.every(k=>FLAGS.find(x=>x[0]===k)[2](b))
     &&(!q||matchesQuery(bidHaystack(b),q)));
   const st=[...FILTERS,ARCHIVED_FILTER].find(x=>x[0]===S.filter)||FILTERS[0];const inArch=st[0]==='archived';
   const [key,,defDir]=SORTS.find(x=>x[0]===S.pv.sort)||SORTS[0];const dir=(S.pv.dir||defDir)==='desc'?-1:1;
-  const val={due:b=>b.due_date||'9999-12-31',value:b=>bidValue(b),name:b=>(b.name||'').toLowerCase(),updated:b=>b.updated_at||b.created_at||'',
+  const val={due:b=>b.due_date||'9999-12-31',intake:b=>intakeOf(b)||'',value:b=>bidValue(b),name:b=>(b.name||'').toLowerCase(),updated:b=>b.updated_at||b.created_at||'',
     status:b=>BID_ST.indexOf(b.status),est:b=>(estName(b.lead_estimator_id)||'~').toLowerCase(),client:b=>(clientName((b.client_ids||[])[0])||'~').toLowerCase()}[key];
   const arY=inArch&&S.arYear?+S.arYear:null;const arS=inArch&&S.arSt?S.arSt:null;
   const list=base.filter(b=>inArch?!!b.archived_at:live(b)).filter(st[2]).filter(b=>(!arY||yearOf(b)===arY)&&(!arS||(arS==='Submitted'?!DECIDED.includes(b.status):b.status===arS))).sort((a,b)=>{const x=val(a),y=val(b);return (x<y?-1:x>y?1:0)*dir||(a.name||'').localeCompare(b.name||'')});
-  return {pool,base,list,inArch,est,q};
+  const more=q&&!inArch?base.filter(b=>!list.includes(b)).sort((a,b)=>(!!a.archived_at-!!b.archived_at)||String(sentOn(b)||intakeOf(b)||'').localeCompare(String(sentOn(a)||intakeOf(a)||''))):[];
+  return {pool,base,list,inArch,est,q,more};
 }
 
 /* ---------- Pipeline: Workbook view. The precon tracking workbook, built from the bids: Summary, Bids Submitted, Verbal Awards, Contracts Executed.
@@ -1238,7 +1257,7 @@ async function wbXlsx(){let X;try{X=await loadXLSX()}catch(e){toast(e.message);r
   X.writeFile(wb,`Dogwood Site Contractors - Pipeline Tracking ${todayStr()}.xlsx`);toast('Workbook downloaded')}
 
 function vPipeline(){
-  const {pool,base,list,inArch,est,q}=pvData();const pv=S.pv;
+  const {pool,base,list,inArch,est,q,more}=pvData();const pv=S.pv;
   S.shownIds=list.map(b=>b.id);
   const sel=S.sel||new Set();[...sel].forEach(id=>{if(!byId(S.bids,id))sel.delete(id)});
   const allShown=list.length&&list.every(b=>sel.has(b.id));
@@ -1257,7 +1276,9 @@ function vPipeline(){
     calendar:'<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5"/><path d="M1.5 6.5h13M5 1v3M11 1v3"/></svg>',
     map:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5s-4.5-4.2-4.5-7.7a4.5 4.5 0 0 1 9 0c0 3.5-4.5 7.7-4.5 7.7z"/><circle cx="8" cy="6.8" r="1.6"/></svg>',
     sheet:'<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2" width="13" height="12" rx="1"/><path d="M1.5 6h13M1.5 10h13M6 2v12"/></svg>'};
-  const body=!list.length&&pv.mode!=='calendar'&&pv.mode!=='sheet'?`<div class="panel"><div class="empty"><b>No bids match</b>${pool.length?(q||nf||S.filter!=='active'?`Try a different search or filter. <button class="linkbtn" data-act="pv-reset">Clear search and filters</button>`:'Nothing active right now.'):est?'Bids assigned to you will appear here.':'Create your first bid to fill the pipeline.'}</div></div>`
+  const showMore=more.length&&(pv.mode==='cards'||pv.mode==='list');
+  const moreHtml=showMore?`<div class="pv-more"><div class="pv-more-h"><b>${list.length?'Also matching':'Found'} outside ${esc(([...FILTERS].find(x=>x[0]===S.filter)||FILTERS[0])[1].toLowerCase())}</b><span>${more.length} bid${more.length===1?'':'s'}${more.some(b=>b.archived_at)?` · ${more.filter(b=>b.archived_at).length} archived`:''}</span></div>${pv.mode==='list'?listView(more):`<div class="cards">${more.map(card).join('')}</div>`}</div>`:'';
+  const body=!list.length&&showMore?'':!list.length&&pv.mode!=='calendar'&&pv.mode!=='sheet'?`<div class="panel"><div class="empty"><b>No bids match</b>${pool.length?(q||nf||S.filter!=='active'?`Try a different search or filter. <button class="linkbtn" data-act="pv-reset">Clear search and filters</button>`:'Nothing active right now.'):est?'Bids assigned to you will appear here.':'Create your first bid to fill the pipeline.'}</div></div>`
     :pv.mode==='sheet'?wbView():pv.mode==='list'?listView(list):pv.mode==='calendar'?calendarView(list):pv.mode==='map'?bmView(list):`<div class="cards${S.selMode?' selecting':''}">${list.map(card).join('')}</div>`;
   return `<div class="head"><div><h1>${est?'My bids':'Pipeline'}</h1><p>${pool.filter(live).length} bid${pool.filter(live).length===1?'':'s'}${est?' assigned to you':' on file'}</p></div><div class="tools">${mineSeg()}${est||scopeView()?'':'<button class="btn" data-act="export-xlsx">Export Excel</button><button class="btn ghost" data-act="export">CSV</button>'}${isAdmin()?`<button class="btn" data-act="arch-open" title="Archive old or filler bids in one go: all of them, an Excel import, everything due before a date…">🗄 Archive…</button><button class="btn${S.selMode?' primary':''}" data-act="sel-mode">${S.selMode?'Selecting…':'Select'}</button>`:''}${can('bids','view')&&role()!=='board'?`<button class="btn ai-btn" data-act="ai-rate-open" title="Grade an invite go / no-go against our history and rules">${aiOn()?'✨ ':''}Rate project</button>`:''}${isAdmin()?'<button class="btn" data-act="import">Import from Excel</button>':''}${canAssign()?'<button class="btn primary" data-act="new-bid">+ New bid</button>':''}</div></div>
   <div class="bar">${FILTERS.map(([k,l,fn])=>`<button class="chip ${S.filter===k?'on':''}" data-act="filter" data-v="${k}">${l}<b>${base.filter(b=>live(b)&&fn(b)).length}</b></button>`).join('')}${base.some(b=>b.archived_at)||inArch?`<button class="chip ${inArch?'on':''}" data-act="filter" data-v="archived">🗄 Archived<b>${base.filter(b=>b.archived_at).length}</b></button>`:''}${inArch?(()=>{const A=base.filter(b=>b.archived_at);const ys=[...new Set(A.map(yearOf))].sort((a,b)=>b-a);
@@ -1265,16 +1286,17 @@ function vPipeline(){
       <select class="field sm" data-arf="arSt"><option value="">Any outcome</option>${[['Awarded','Awarded'],['Not Awarded','Not awarded'],['No Bid','No bid'],['Submitted','No decision']].map(([k,l])=>`<option value="${k}"${S.arSt===k?' selected':''}>${l}</option>`).join('')}</select></span>`})():''}</div>
   <div class="pv-bar">
     <div class="pv-search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="q-pipe" class="field" placeholder="Search projects, GCs, estimators, scopes, vendors, notes…" value="${esc(S.q.pipe||'')}" data-q="pipe" aria-label="Search bids">${S.q.pipe?'<button class="rm" data-act="pv-clearq" aria-label="Clear search">×</button>':'<kbd>/</kbd>'}</div>
-    <button class="btn${pv.open||nf?' on-soft':''}" data-act="pv-filters" aria-expanded="${pv.open}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3 1.5V8.5z"/></svg>Filters${nf?` <span class="count">${nf}</span>`:''}</button>
+    <button class="btn${pv.open||nf-(pv.f.intake?1:0)?' on-soft':''}" data-act="pv-filters" aria-expanded="${pv.open}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3 1.5V8.5z"/></svg>Filters${nf-(pv.f.intake?1:0)?` <span class="count">${nf-(pv.f.intake?1:0)}</span>`:''}</button>
+    <label class="pv-new${pv.f.intake?' on':''}" title="Show bids by the day the invitation came in (intake date)"><span>New in</span><select class="field sm" data-pvf="intake" aria-label="New in">${INTAKE_PRESETS.map(([k,l])=>`<option value="${k}"${pv.f.intake===k?' selected':''}>${l}</option>`).join('')}</select></label>${pv.f.intake==='custom'?`<span class="pv-new-r"><input type="date" class="field sm" id="pvf-ifrom" data-pvf="ifrom" value="${esc(pv.f.ifrom)}" aria-label="Came in from"><span class="dim small">to</span><input type="date" class="field sm" id="pvf-ito" data-pvf="ito" value="${esc(pv.f.ito)}" aria-label="Came in to"></span>`:''}
     ${pv.mode!=='calendar'?`<label class="pv-sort"><span class="dim small">Sort</span><select class="field" data-act="pv-sortsel" aria-label="Sort by">${SORTS.map(([k,l])=>`<option value="${k}"${pv.sort===k?' selected':''}>${l}</option>`).join('')}</select><button class="btn sm ghost" data-act="pv-dir" title="Reverse order" aria-label="Reverse order">${(pv.dir||'asc')==='desc'?'↓':'↑'}</button></label>`:''}
     <div class="vseg" role="tablist" aria-label="View">${[['cards','Cards'],['list','List'],['calendar','Calendar'],['map','Map'],['sheet','Workbook']].map(([k,l])=>`<button role="tab" aria-selected="${pv.mode===k}" class="${pv.mode===k?'on':''}" data-act="pv-mode" data-v="${k}" title="${l} view">${ICON[k]}<span>${l}</span></button>`).join('')}</div>
   </div>
   ${pv.open?filterPanel(est):''}
   ${nf?`<div class="pv-pills">${activePills()}<button class="linkbtn" data-act="pv-clearf">Clear all filters</button></div>`:''}
-  ${pv.mode!=='calendar'&&pv.mode!=='sheet'?`<div class="pv-summary">Showing <b>${list.length}</b> of ${inArch?pool.filter(b=>b.archived_at).length:pool.filter(live).length} bid${list.length===1?'':'s'}${total?` · <b>${moneyK(total)}</b> total value`:''}${q?` · matching “${esc(S.q.pipe.trim())}”`:''}</div>`:''}
+  ${pv.mode!=='calendar'&&pv.mode!=='sheet'?`<div class="pv-summary">Showing <b>${list.length}</b> of ${inArch?pool.filter(b=>b.archived_at).length:pool.filter(live).length} bid${(inArch?pool.filter(b=>b.archived_at).length:pool.filter(live).length)===1?'':'s'}${total?` · <b>${moneyK(total)}</b> total value`:''}${q?` · matching “${esc(S.q.pipe.trim())}”`:''}${showMore?` · <button class="linkbtn" data-act="pv-more-jump">${more.length} more outside this view${more.some(b=>b.archived_at)?', incl. archived':''} ↓</button>`:''}</div>`:''}
   ${inArch&&isAdmin()?archBatches(pool):''}
   ${S.selMode&&pv.mode!=='calendar'?'<div class="notice">Click bids to select them, then archive or delete. Archived bids leave your pipeline and dashboard but keep all their history — find them under <b>Archived</b> to restore. Use the filters and search to narrow down first.</div>':''}
-  ${body}${pv.mode!=='calendar'?selBar:''}`;
+  ${body}${moreHtml}${pv.mode!=='calendar'?selBar:''}`;
 }
 
 function filterPanel(est){
@@ -1298,6 +1320,7 @@ function activePills(){
   const f=S.pv.f;const out=[];const p=(label,act,v)=>out.push(`<span class="apill">${esc(label)}<button data-act="pv-unset" data-k="${act}" data-v="${esc(v||'')}" aria-label="Remove filter">×</button></span>`);
   if(f.est)p('Estimator: '+(estName(f.est)||'—'),'est');if(f.client)p('GC: '+clientName(f.client),'client');
   if(f.due)p(f.due==='custom'?`Due ${f.from?fmtShort(f.from):'…'} – ${f.to?fmtShort(f.to):'…'}`:DUE_PRESETS.find(x=>x[0]===f.due)[1],'due');
+  if(f.intake)p(intakeLabel(f),'intake');
   if(f.min!=='')p('Value ≥ '+money(f.min),'min');if(f.max!=='')p('Value ≤ '+money(f.max),'max');
   f.types.forEach(v=>p(v,'types',v));f.btypes.forEach(v=>p(v,'btypes',v));f.flags.forEach(v=>p(FLAGS.find(x=>x[0]===v)[1],'flags',v));
   return out.join('');
@@ -1315,6 +1338,7 @@ function listView(list){
       <td><div class="proj">${esc(b.name)}${b.archived_at?' <span class="pill na" style="font-size:11px">Archived</span>':''} ${supTag(b)}</div><div class="dim small">${[normProjectType(b.project_type),unitsText(b),b.location].filter(Boolean).map(esc).join(' · ')}</div></td>
       <td class="small">${propIds(b).slice(0,2).map(id=>`<div style="white-space:nowrap">${esc(clientName(id))}${clientWon(b,id)?' ✓':''}</div>`).join('')}${propIds(b).length>2?`<div class="dim">+${propIds(b).length-2} more</div>`:''}${propIds(b).length?'':'<span class="dim">—</span>'}${ownerIds(b).filter(id=>!propIds(b).includes(id)).map(id=>`<div class="dim small" style="white-space:nowrap">Owner: ${esc(clientName(id))}</div>`).join('')}${''}</td>
       <td class="small">${b.lead_estimator_id?`<span class="who">${avatar(b.lead_estimator_id,22)}${esc(estName(b.lead_estimator_id))}</span>`:'<span class="dim">—</span>'}</td>
+      <td class="small" style="white-space:nowrap">${intakeOf(b)?fmtShort(intakeOf(b)):'<span class="dim">—</span>'}</td>
       <td>${dueCell(b)}</td>
       <td>${stPill(b.status,b)}</td>
       <td>${miniProg(b)}</td>
@@ -1322,7 +1346,7 @@ function listView(list){
       <td class="num small">${qs.length?`${rec}/${qs.length}`:'<span class="dim">—</span>'}</td>
       <td class="r num" style="font-weight:700">${bidValue(b)?money(bidValue(b)):'<span class="dim">—</span>'}</td>
       <td class="small dim" style="white-space:nowrap">${b.updated_at?fmtShort(String(b.updated_at).slice(0,10)):'—'}</td></tr>`}).join('');
-  return `<div class="panel scroll"><table class="lv"><thead><tr>${S.selMode?'<th class="ck"></th>':''}${th('name','Project')}${th('client','GC / client')}${th('est','Estimator')}${th('due','Due')}${th('status','Status')}<th>Stage</th><th>Scopes</th><th>Quotes</th>${th('value','Value','r')}${th('updated','Updated')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="panel scroll"><table class="lv"><thead><tr>${S.selMode?'<th class="ck"></th>':''}${th('name','Project')}${th('client','GC / client')}${th('est','Estimator')}${th('intake','In')}${th('due','Due')}${th('status','Status')}<th>Stage</th><th>Scopes</th><th>Quotes</th>${th('value','Value','r')}${th('updated','Updated')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 /* ---- calendar view ---- */
@@ -1427,7 +1451,7 @@ function card(b){
    <div class="row">${dueCell(b)}<div style="text-align:right">${v?`<div class="val">${money(v)}</div><div class="dim small">${b.use_for==='without'?'Without':'With'} site improvements</div>`:`<div class="dim small">Proposal ${esc((b.proposal_status||'Not Started').toLowerCase())}</div>`}</div></div>
    <div class="scopes">${scopePills(b)}</div>
    <div class="foot"><span class="who" style="gap:3px">${team.map(id=>avatar(id,24)).join('')||'<span class="dim small">No estimator</span>'}</span>
-   <span class="dim small" style="margin-left:auto">${qs.length?`Quotes ${rec}/${qs.length} in`:'No vendor quotes'}${nf?` · ${nf} file${nf===1?'':'s'}`:''}${addenda(b).length?` · ${addenda(b).length} add.${openAddenda(b).length?` <b style="color:var(--warn)">(${openAddenda(b).length} open)</b>`:''}`:''}${revShown(b).length>1?` · Rev ${revShown(b)[revShown(b).length-1].rev}`:''}${(()=>{const t=inHouse(b);return t?` · ${t.short}`:''})()}</span></div></div>`;
+   <span class="dim small" style="margin-left:auto">${intakeOf(b)?`<span class="c-in" title="Intake date: the day the invitation came in">In ${fmtShort(intakeOf(b))}</span> · `:''}${qs.length?`Quotes ${rec}/${qs.length} in`:'No vendor quotes'}${nf?` · ${nf} file${nf===1?'':'s'}`:''}${addenda(b).length?` · ${addenda(b).length} add.${openAddenda(b).length?` <b style="color:var(--warn)">(${openAddenda(b).length} open)</b>`:''}`:''}${revShown(b).length>1?` · Rev ${revShown(b)[revShown(b).length-1].rev}`:''}${(()=>{const t=inHouse(b);return t?` · ${t.short}`:''})()}</span></div></div>`;
 }
 
 /* ----- directories ----- */
@@ -1622,7 +1646,7 @@ function bidModal(){
   if(!M.tab)M.tab=isNew?'project':bpTabOf(b);
   const cur=bpStageIdx(b);
   const due=b.due_date?`${dueTgt(b)?'Target':'Due'} ${fmtShort(b.due_date)}${dueOrig(b)&&dueOrig(b)!==b.due_date?` (was ${fmtShort(dueOrig(b))})`:''}${b.due_time?' '+fuTime(b.due_time):''}${(()=>{const n=daysUntil(b.due_date);return n==null?'':n<0?` · ${-n} day${n===-1?'':'s'} ago`:n===0?' · today':` · ${n} day${n===1?'':'s'}`})()}`:'No due date';
-  const sub=[partyLine(b),...(()=>{const t=inHouse(b);return t?[t.text]:[]})(),due,b.lead_estimator_id?'Lead: '+esc(estName(b.lead_estimator_id)||''):'No lead estimator'].filter(Boolean);
+  const sub=[partyLine(b),...(()=>{const t=inHouse(b);return t?[t.text]:[]})(),due,...(()=>{const e=earlyOf(b);return e?[e.early?`<span class="early-b">🎯 Sent ${e.n} business day${e.n===1?'':'s'} early</span>`:'<span class="ontime-b">✓ Sent on the due date</span>']:[]})(),b.lead_estimator_id?'Lead: '+esc(estName(b.lead_estimator_id)||''):'No lead estimator'].filter(Boolean);
   const saveTxt=b._sample?'Practice · not saved':isNew?'Not created yet':!work?'Read-only':(M.bpErr?'<span class="bad">Not saved</span>':'Saved');
   if(WORK_TABS.includes(M.tab)){M.wkJump=M.tab;M.tab='work'}
   const tabs=BP_TABS.map(([k,l],i)=>{const st=i<cur?'past':i===cur?'now':'';const skip=false;
@@ -4783,8 +4807,9 @@ document.addEventListener('click',e=>{
     case 'pv-filters':S.pv.open=!S.pv.open;savePv();render();break;
     case 'pv-clearf':S.pv.f=pvDefault().f;savePv();render();break;
     case 'pv-clearq':S.q.pipe='';render();$('#q-pipe')?.focus();break;
-    case 'pv-reset':S.q.pipe='';S.pv.f=pvDefault().f;S.filter='active';savePv();render();break;
-    case 'pv-unset':{const f=S.pv.f,k=t.dataset.k;if(Array.isArray(f[k]))f[k]=f[k].filter(x=>x!==t.dataset.v);else{f[k]='';if(k==='due'){f.from='';f.to=''}}savePv();render();break}
+    case 'pv-more-jump':document.querySelector('.pv-more')?.scrollIntoView({behavior:'smooth',block:'start'});break;
+case 'pv-reset':S.q.pipe='';S.pv.f=pvDefault().f;S.filter='active';savePv();render();break;
+    case 'pv-unset':{const f=S.pv.f,k=t.dataset.k;if(Array.isArray(f[k]))f[k]=f[k].filter(x=>x!==t.dataset.v);else{f[k]='';if(k==='due'){f.from='';f.to=''}if(k==='intake'){f.ifrom='';f.ito=''}}savePv();render();break}
     case 'pv-sort':{const k=t.dataset.k;if(S.pv.sort===k)S.pv.dir=S.pv.dir==='desc'?'asc':'desc';else{S.pv.sort=k;S.pv.dir=SORTS.find(x=>x[0]===k)[2]}savePv();render();break}
     case 'pv-dir':S.pv.dir=(S.pv.dir||'asc')==='desc'?'asc':'desc';savePv();render();break;
     case 'cal-prev':case 'cal-next':{const c=S.calMonth;const d=new Date(c.y,c.m+(a==='cal-next'?1:-1),1);S.calMonth={y:d.getFullYear(),m:d.getMonth()};S.calDay=null;render();break}
@@ -5019,7 +5044,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;const a=t.dataset.act;
-  if(t.dataset.pvf&&t.tagName==='SELECT'){S.pv.f[t.dataset.pvf]=t.value;if(t.dataset.pvf==='due'&&t.value!=='custom'){S.pv.f.from='';S.pv.f.to=''}savePv();render();return}
+  if(t.dataset.pvf&&t.tagName==='SELECT'){S.pv.f[t.dataset.pvf]=t.value;if(t.dataset.pvf==='due'&&t.value!=='custom'){S.pv.f.from='';S.pv.f.to=''}if(t.dataset.pvf==='intake'){if(t.value!=='custom'){S.pv.f.ifrom='';S.pv.f.ito=''}if(t.value&&S.filter==='active')S.filter='all';if(t.value&&!S.pv.sortSet){S.pv.sort='intake';S.pv.dir='desc'}}savePv();render();return}
   if(t.dataset.pvarr){const k=t.dataset.pvarr;S.pv.f[k]=S.pv.f[k].filter(x=>x!==t.value);if(t.checked)S.pv.f[k].push(t.value);savePv();render();return}
   if(M&&M.plan&&t.dataset.jip&&t.type==='radio'){M.plan.mode=t.value;renderModal();return}
   if(t.dataset.jmine!=null){S.jf.mine=t.checked;render();return}

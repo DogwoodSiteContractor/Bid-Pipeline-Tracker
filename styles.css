@@ -3708,3 +3708,23 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 
 .rfq-sn{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}.rfq-sn-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
 .rfq-sn-r{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:10px;align-items:center;margin-top:4px}
+
+/* Pipeline: "New in" (intake date) control */
+.pv-new{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;background:var(--panel,#fff);overflow:hidden;height:36px}
+.pv-new>span{padding:0 4px 0 10px;font-size:13px;font-weight:600;color:var(--ink-3);white-space:nowrap}
+.pv-new .field{border:0;background:transparent;width:auto;padding:6px 8px 6px 2px;font-weight:600;box-shadow:none}
+.pv-new.on{border-color:var(--accent);background:var(--accent-soft)}
+.pv-new.on>span,.pv-new.on .field{color:var(--accent)}
+.pv-new-r{display:inline-flex;align-items:center;gap:6px}
+.pv-new-r .field{width:auto}
+.c-in{color:var(--ink-2);font-weight:600}
+/* search: matches outside the current view / archived */
+.pv-more{margin-top:22px}
+.pv-more-h{display:flex;align-items:baseline;gap:10px;padding:8px 0 10px;border-top:1px dashed var(--line);margin-bottom:4px}
+.pv-more-h b{font-size:14px}.pv-more-h span{font-size:12.5px;color:var(--ink-3)}
+/* sent early / on time */
+.early-b,.ontime-b{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;line-height:1.5;vertical-align:1px}
+.early-b{background:var(--good-soft);color:var(--good)}
+.ontime-b{background:var(--mute-soft,#E9EBE7);color:var(--ink-2)}
+.due small .early-b,.due small .ontime-b{margin-left:2px}
+.early-n{color:var(--good);font-weight:700}
