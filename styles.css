@@ -3710,9 +3710,10 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 .rfq-sn-r{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:10px;align-items:center;margin-top:4px}
 
 /* Pipeline: "New in" (intake date) control */
-.pv-new{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;background:var(--panel,#fff);overflow:hidden;height:36px}
+.pv-new{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden;height:36px}
 .pv-new>span{padding:0 4px 0 10px;font-size:13px;font-weight:600;color:var(--ink-3);white-space:nowrap}
-.pv-new .field{border:0;background:transparent;width:auto;padding:6px 8px 6px 2px;font-weight:600;box-shadow:none}
+.pv-new .field{border:0;background:transparent;color:var(--ink);width:auto;padding:6px 8px 6px 2px;font-weight:600;box-shadow:none}
+.pv-new .field option{background:var(--surface);color:var(--ink)}
 .pv-new.on{border-color:var(--accent);background:var(--accent-soft)}
 .pv-new.on>span,.pv-new.on .field{color:var(--accent)}
 .pv-new-r{display:inline-flex;align-items:center;gap:6px}
