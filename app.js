@@ -664,7 +664,7 @@ function arModal(){const x=M;const L=arList().filter(b=>!(x.skip||[]).includes(b
       <div class="ar-btns">
         <button class="btn good" data-act="ar-do" data-v="won"><b>${st==='Awarded'?'Confirm won':'Won'}</b><kbd>W</kbd></button>
         <button class="btn" data-act="ar-do" data-v="lost"><b>Lost</b><kbd>L</kbd></button>
-        ${sent?`<button class="btn" data-act="ar-do" data-v="wait" title="Back with the other submitted bids; follow-up reminders start again from today"><b>Still waiting</b><kbd>S</kbd></button>
+        ${sent?`<button class="btn" data-act="ar-do" data-v="wait" title="Back with the other submitted bids, with follow-up reminders paused. Turn them back on from the bid’s Follow-up tab."><b>Still waiting</b><kbd>S</kbd></button>
         <button class="btn" data-act="ar-do" data-v="closed" title="We never heard back. Doesn't count as a loss."><b>Closed, no decision</b><kbd>N</kbd></button>`:`<button class="btn" data-act="ar-do" data-v="wait" title="Keep it in the pipeline at its current stage"><b>Still active</b><kbd>S</kbd></button>
         <button class="btn" data-act="ar-do" data-v="nobid"><b>No bid</b><kbd>N</kbd></button>`}
         <button class="btn ghost" data-act="ar-do" data-v="skip"><b>Skip</b><kbd>K</kbd></button>
@@ -677,7 +677,7 @@ function arDecide(kind){const x=M;const L=arList().filter(b=>!(x.skip||[]).inclu
   if(!(can('bids')==='edit'||isAdmin())){toast('You need edit access to bids to record outcomes');return}
   const r={...(b.rfq||{})};delete r.needsOutcome;delete r.outSkip;const d=x.date||'';const gcs=propIds(b);
   const cps=clone(b.client_proposals||{});reset();
-  if(kind==='wait'){if(isSent(b))r.fuFrom=todayStr();return outPatch(b,{rfq:r},isSent(b)?'back with the submitted bids':'kept active')}
+  if(kind==='wait'){if(!isSent(b))return outPatch(b,{rfq:r},'kept active');r.fuFrom=todayStr();const fp={...(b.follow_plan&&typeof b.follow_plan==='object'?b.follow_plan:{}),off:true};return outPatch(b,{rfq:r,follow_plan:fp},'back with the submitted bids · follow-ups paused')}
   if(kind==='closed'){r.closed={on:todayStr(),by:myName()};return outPatch(b,{rfq:r},'closed, no decision')}
   if(kind==='nobid')return outPatch(b,{status:'No Bid',rfq:r},'marked no bid');
   if(d)r.decidedOn=d;
