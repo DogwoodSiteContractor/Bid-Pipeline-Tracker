@@ -3729,3 +3729,31 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 .ontime-b{background:var(--mute-soft,#E9EBE7);color:var(--ink-2)}
 .due small .early-b,.due small .ontime-b{margin-left:2px}
 .early-n{color:var(--good);font-weight:700}
+
+/* Needs outcome / closed-no-decision + archive review */
+.chip.chip-needs{border-color:var(--warn);color:var(--warn)}
+.chip.chip-needs.on{background:var(--warn);color:#fff;border-color:var(--warn)}
+.nd-bar{display:flex;align-items:center;gap:16px;justify-content:space-between;margin:0 0 14px;border-left:3px solid var(--warn)}
+.nd-bar>div{display:flex;flex-direction:column;gap:3px}
+.mbody.ar{display:flex;flex-direction:column;gap:14px}
+.ar-prog{height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.ar-prog i{display:block;height:100%;background:var(--good);border-radius:99px;transition:width .25s}
+.ar-card{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--surface)}
+.ar-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+.ar-top h3{margin:0 0 2px;font-size:19px}
+.ar-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 18px}
+.ar-facts>div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ar-facts span{font-size:11.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.ar-facts b{font-weight:600;font-size:14px}
+.ar-notes{margin-top:12px;padding:10px 12px;background:var(--surface-2);border-radius:8px;font-size:13px;white-space:pre-wrap;color:var(--ink-2)}
+.ar-open{margin-top:10px}
+.ar-dec{display:flex;flex-direction:column;gap:12px}
+.ar-opts{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}
+.ar-opts .f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.ar-opts .field{width:auto;min-width:170px}
+.ar-chk{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink-2);flex-basis:100%}
+.ar-btns{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.ar-btns .btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;height:auto}
+.ar-btns kbd{font:600 10.5px/1 inherit;padding:2px 5px;border:1px solid var(--line);border-radius:4px;color:var(--ink-3);background:var(--surface-2)}
+.ar-btns .btn.good kbd{color:inherit;border-color:currentColor;background:transparent;opacity:.8}
+@media (max-width:640px){.ar-btns{grid-template-columns:repeat(2,1fr)}}

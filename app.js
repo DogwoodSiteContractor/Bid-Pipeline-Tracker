@@ -14,7 +14,7 @@ const BID_ST=['Project Created','RFQ Sent','Takeoff','Quotes Received','Estimati
 const BID_ABOUT={'Project Created':'Invitation is in; nothing started yet','RFQ Sent':'Quote requests are out to vendors and subs','Takeoff':'Quantities are being taken off','Quotes Received':'Waiting on vendor and sub quotes, or they’re all in','Estimating':'Building and pricing the estimate','Proposal Review':'Estimate is being checked and the proposal written','Submitted':'Proposal has gone to the GC','On Hold':'Paused','Awarded':'We got it','Not Awarded':'Went to someone else','No Bid':'We passed on it'};
 const BID_CLS={'Project Created':'','RFQ Sent':'st2','Takeoff':'st3','Quotes Received':'st4','Estimating':'warn','Proposal Review':'hot','Submitted':'info','On Hold':'','Awarded':'good','Not Awarded':'bad','No Bid':'na'};
 const ST_LABEL={'Estimating':'Estimate & proposal','Proposal Review':'Ready for review'};const stLabel=s=>ST_LABEL[s]||s;
-const stPill=(s,b)=>pill(b?stLabelB(b):stLabel(s),BID_CLS[s]);
+const stPill=(s,b)=>b&&closedOf(b)?pill('Closed · no decision','na'):b&&needsOf(b)?pill('Needs outcome','warn'):pill(b?stLabelB(b):stLabel(s),BID_CLS[s]);
 function stLabelB(b){if(b.status==='Proposal Review'&&typeof epPhase==='function'){const ph=epPhase(b);if(ph==='ir')return 'In review';if(ph==='ok')return 'Ready to send'}if(b.status!=='Quotes Received')return stLabel(b.status);const qs=(b.quotes||quotesFor(b.id)).filter(qAsked);const out=qs.filter(q=>q.status==='Requested').length;
   return !qs.length?'Quotes':out?`Waiting on quotes ${qs.length-out}/${qs.length}`:'Quotes in'}
 const ACTIVE=['Project Created','RFQ Sent','Takeoff','Quotes Received','Estimating','Proposal Review','Submitted'];
@@ -97,7 +97,14 @@ const assetOf=t=>{const n=normProjectType(t);const g=PROJECT_TYPE_GROUPS.find(x=
 const ptShort=t=>String(normProjectType(t)||'').replace(/\s*\((Residential|Industrial)\)$/,'');
 // the new columns from update 61 are only written once the database has them
 const BID_COLS61=['asset_class','contract_date','contract_amount','start_date'];const has61=()=>S.bids.some(b=>'asset_class' in b);
-const live=b=>!b.archived_at;
+// Quiet bids stay out of the normal pipeline, follow-ups and "out for decision", but still count in every stat.
+//  needs outcome: old bids moved out of the archive that still need someone to say won / lost / waiting.
+//    rfq.needsOutcome holds the status it had then; once the status changes the tag no longer applies.
+//  closed, no decision: a submitted bid nobody ever heard back on (rfq.closed). Not a loss, so it stays out of win rates.
+const needsOf=b=>{const r=b&&b.rfq;return !!(r&&r.needsOutcome&&r.needsOutcome===b.status&&!r.closed)};
+const closedOf=b=>{const r=b&&b.rfq;return !!(r&&r.closed&&b.status==='Submitted')};
+const quietOf=b=>needsOf(b)||closedOf(b);
+const live=b=>!b.archived_at&&!quietOf(b);
 // dashboards and win rates count archived bids only when someone asks for them (Board dashboard → Include archived)
 // What counts in the numbers: every bid, archived or not, unless it was flagged as a duplicate / test / mistake
 const statOk=b=>!(b&&b.rfq&&b.rfq.noStats)&&!b._sample;
@@ -291,7 +298,7 @@ function propsIn(from,to){const sends=S.bids.filter(b=>!b._new&&statOk(b)).flatM
   const bids=[...new Set(sends.map(x=>x.b))];const proj=jobsOnce(bids);return {sends,proj,projVal:proj.reduce((t,b)=>t+bidValue(b),0),gcVal:sends.reduce((t,x)=>t+(x.amt||0),0)}}
 // processed = the outcome is handled: lost and marked, or won with the contract executed / turned over / underway on the Awarded tab
 const awOfBid=b=>(S.awards||[]).find(a=>a.bid_id===b.id&&!a._local);
-function procState(b){if(!isSent(b))return null;if(b.status==='On Hold')return 'hold';if(b.status==='Not Awarded'||b.status==='No Bid')return 'lost';if(b.status==='Awarded')return (b.contract_date||awOfBid(b))?'won-done':'won-open';return 'pending'}
+function procState(b){if(!isSent(b))return null;if(closedOf(b))return 'closed';if(b.status==='On Hold')return 'hold';if(b.status==='Not Awarded'||b.status==='No Bid')return 'lost';if(b.status==='Awarded')return (b.contract_date||awOfBid(b)||(b.rfq&&b.rfq.oldJob))?'won-done':'won-open';return 'pending'}
 function jobsOnce(list){const m=new Map();list.forEach(b=>{const k=jobRoot(b);const o=m.get(k);if(!o||bidWhen(b)>bidWhen(o))m.set(k,b)});return list.filter(b=>m.get(jobRoot(b))===b)}
 // a later re-bid of the same job exists (an awarded bid is never hidden)
 function rebidLater(b){if(b.status==='Awarded')return false;const k=jobRoot(b);const w=bidWhen(b);return S.bids.some(x=>x!==b&&!x._new&&jobRoot(x)===k&&bidWhen(x)>w)}
@@ -390,7 +397,7 @@ async function loadProfiles(){
 }
 const pending={};
 function debounceLoad(t){clearTimeout(pending[t]);pending[t]=setTimeout(()=>loadTable(t),250)}
-async function afterLogin(){setTimeout(()=>sbxInbox(true),4000);
+async function afterLogin(){setTimeout(()=>sbxInbox(true),4000);setTimeout(()=>autoCloseSweep(),7000);
   const uid=S.session?.user?.id;if(!uid||S.profileFor===uid)return;S.profileFor=uid;
   const {data,error}=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();
   if(error||!data){S.profile={role:'pending'};S.authMsg={err:'Your account has no profile yet. Ask your admin to check the database setup (see README).'}}
@@ -561,12 +568,12 @@ function dashSeg(){const cur=S.dash==='reports'?'reports':S.dash==='month'?'mont
 function propFunnel(Y){const P=propsIn(Y+'-01-01',Y+'-12-31');const st=P.proj.map(procState);const c=k=>st.filter(x=>x===k).length;const won=c('won-done')+c('won-open');
   const val=k=>P.proj.filter((b,i)=>st[i]===k).reduce((t,b)=>t+(k.startsWith('won')?wonValue(b):bidValue(b)),0);
   const step=(n,l,sub,cls,act)=>`<${act?'button':'div'} class="pf-step ${cls||''}"${act?` data-act="${act}"`:''}><b>${n}</b><span>${l}</span>${sub?`<small>${sub}</small>`:''}</${act?'button':'div'}>`;
-  return `<div class="pf"><div class="pf-h"><b>${Y} proposals</b><span class="dim small">projects sent this year and where each one stands · processed = lost and marked, on hold with a check-back date, or won and executed / turned over / underway</span></div><div class="pf-row">
+  return `<div class="pf"><div class="pf-h"><b>${Y} proposals</b><span class="dim small">projects sent this year and where each one stands · processed = lost and marked, on hold with a check-back date, closed with no decision, or won and executed / turned over / underway</span></div><div class="pf-row">
     ${step(P.proj.length,'Sent',moneyK(P.projVal),'',`prop-drill" data-from="${Y}-01-01" data-to="${Y}-12-31`)}<i class="pf-arr">→</i>
     ${step(won,'Won',moneyK(val('won-done')+val('won-open')),'good')}${step(c('won-done'),'Won &amp; processed',c('won-open')?c('won-open')+' won, not started yet':'all started','good')}
-    ${step(c('lost'),'Lost',moneyK(val('lost')),'')}${c('hold')?step(c('hold'),'On hold',moneyK(val('hold')),'',`hold-all`):''}
+    ${step(c('lost'),'Lost',moneyK(val('lost')),'')}${c('hold')?step(c('hold'),'On hold',moneyK(val('hold')),'',`hold-all`):''}${c('closed')?step(c('closed'),'Closed, no decision',moneyK(val('closed')),'',`filter-closed`):''}
     ${step(c('pending'),'Waiting on a decision',c('pending')?'Record outcomes ›':'all recorded',c('pending')?'warn':'',c('pending')?'out-open':'')}
-    <span class="pf-proc">${P.proj.length?Math.round((c('won-done')+c('lost')+c('hold'))/P.proj.length*100):0}% processed</span></div></div>`}
+    <span class="pf-proc">${P.proj.length?Math.round((c('won-done')+c('lost')+c('hold')+c('closed'))/P.proj.length*100):0}% processed</span></div></div>`}
 function propDrillModal(){const x=M;const P=pdFilter(propsIn(x.from,x.to),x);const by=x.by||'gc';
   const rows=by==='gc'?P.sends.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(r=>({b:r.b,gc:r.gc?clientName(r.gc):'—',date:r.date,amt:r.amt})):P.proj.slice().sort((a,b)=>bidWhen(b).localeCompare(bidWhen(a))).map(b=>({b,gc:clientsLine(b,3),date:sentOn(b),amt:bidValue(b)}));
   const tot=rows.reduce((t,r)=>t+(r.amt||0),0);
@@ -587,7 +594,7 @@ function pdCsv(){const x=M;const P=pdFilter(propsIn(x.from,x.to),x);const by=x.b
   const lines=[by==='gc'?'Sent,Project,GC,Estimator,Status,Amount':'Sent,Project,Bidding to,Estimator,Status,Amount'].concat(by==='gc'?P.sends.map(r=>[r.date,r.b.name,r.gc?clientName(r.gc):'',estName(r.b.lead_estimator_id),r.b.status,r.amt||0].map(q).join(',')):P.proj.map(b=>[sentOn(b),b.name,clientsLine(b,9),estName(b.lead_estimator_id),b.status,bidValue(b)].map(q).join(',')));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download=`Proposals ${x.est||x.gc?(x.est||x.gc)+' ':''}${x.from} to ${x.to} (${by==='gc'?'to GCs':'projects'}).csv`;a.click()}
 // Record outcomes: oldest proposals still waiting on a decision first
-const outPending=()=>jobsOnce(S.bids.filter(b=>!b._new&&statOk(b)&&isSent(b)&&!DECIDED.includes(b.status)&&b.status!=='On Hold')).sort((a,b)=>(sentOn(a)||'').localeCompare(sentOn(b)||''));
+const outPending=()=>jobsOnce(S.bids.filter(b=>!b._new&&statOk(b)&&isSent(b)&&!DECIDED.includes(b.status)&&b.status!=='On Hold'&&!closedOf(b))).sort((a,b)=>(sentOn(a)||'').localeCompare(sentOn(b)||''));
 function outModal(){const x=M;const today=todayStr();let L=outPending();const all=L.length;if(x.age)L=L.filter(b=>sentOn(b)&&daysUntil(sentOn(b))<=-x.age);if(!x.showSkip)L=L.filter(b=>!(b.rfq&&b.rfq.outSkip&&daysUntil(b.rfq.outSkip)>-30));
   const ok=can('bids')==='edit'||isAdmin();
   return mhead('Record outcomes',`${all} proposal${all===1?'':'s'} still waiting on a decision · oldest first`)+`<div class="mbody">
@@ -603,7 +610,7 @@ function outModal(){const x=M;const today=todayStr();let L=outPending();const al
     <div class="mfoot"><div class="dim small">${L.length} shown</div><div class="r"><button class="btn" data-act="close">Done</button></div></div>`}
 async function outPatch(b,patch,label){const old={};Object.keys(patch).forEach(k=>old[k]=clone(b[k]??null));Object.assign(b,patch);
   try{await run(sb.from('bids').update({...patch,updated_by:S.session.user.id}).eq('id',b.id));(S.outUndo=S.outUndo||[]).push({id:b.id,old,label});toast(`${b.name}: ${label}`)}catch(e){Object.assign(b,old);toast(errMsg(e))}renderModal();render()}
-function outDecide(b,kind){const d=(M.dates||{})[b.id]||todayStr();const r={...(b.rfq||{})};delete r.outSkip;
+function outDecide(b,kind){const d=(M.dates||{})[b.id]||todayStr();const r={...(b.rfq||{})};delete r.outSkip;delete r.needsOutcome;delete r.closed;
   if(kind==='skip'){r.outSkip=todayStr();return outPatch(b,{rfq:r},'still waiting')}
   if(kind==='hold'){r.hold={since:d,until:addMonths(3,d),reason:isBudget(b)?'Budget / early pricing':'',by:myName()};return outPatch(b,{status:'On Hold',rfq:r},'on hold, check back '+fmtShort(r.hold.until))}
   r.decidedOn=d;const cps=clone(b.client_proposals||{});
@@ -619,6 +626,85 @@ document.addEventListener('click',e=>{const t=e.target instanceof Element&&e.tar
     if(a==='out-age'){M.age=+t.dataset.v;renderModal()}else if(a==='out-won'&&b)outDecide(b,'won');else if(a==='out-lost'&&b)outDecide(b,'lost');else if(a==='out-skip'&&b)outDecide(b,'skip');else if(a==='out-hold'&&b)outDecide(b,'hold');
     else if(a==='out-undo'){const u=(S.outUndo||[]).pop();const bb=u&&byId(S.bids,u.id);if(bb){Object.assign(bb,u.old);run(sb.from('bids').update({...u.old,updated_by:S.session.user.id}).eq('id',bb.id)).then(()=>{toast('Undone');renderModal();render()}).catch(err=>toast(errMsg(err)))}}}},true);
 document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='outrec')return;if(t.dataset.outdate){(M.dates=M.dates||{})[t.dataset.outdate]=t.value}else if(t.dataset.outskip!=null){M.showSkip=t.checked;renderModal()}});
+/* ---------- Archive review: decide the old "needs outcome" bids one at a time ---------- */
+const arList=()=>S.bids.filter(b=>!b._new&&!b.archived_at&&needsOf(b)&&(bidsAll()||assigned(b))).sort((a,b)=>(sentOn(a)||a.due_date||'9').localeCompare(sentOn(b)||b.due_date||'9'));
+function arModal(){const x=M;const L=arList().filter(b=>!(x.skip||[]).includes(b.id));const left=arList().length;const total=Math.max(x.total||0,left);const done=total-left;
+  const head=mhead('Archive review',`${left} older bid${left===1?'':'s'} left to decide${done?` · ${done} done this sitting`:''}`);
+  const und=(S.outUndo||[]).length?`<button class="btn sm" data-act="ar-undo">↶ Undo last</button>`:'';
+  if(!L.length)return head+`<div class="mbody"><div class="empty"><b>${left?'You skipped the rest':'All done'}</b>${left?`${left} skipped bid${left===1?'':'s'} will be here next time.`:'Every older bid has an outcome.'}</div>${left?`<div style="text-align:center"><button class="btn" data-act="ar-unskip">Go through the skipped ones</button></div>`:''}</div><div class="mfoot"><div>${und}</div><div class="r"><button class="btn" data-act="close">Done</button></div></div>`;
+  const b=L[0];const so=sentOn(b);const age=so?-daysUntil(so):null;const gcs=propIds(b);const st=b.status;const sent=isSent(b);
+  const win=x.gc&&gcs.includes(x.gc)?x.gc:(b.awarded_client_id&&gcs.includes(b.awarded_client_id)?b.awarded_client_id:gcs[0]||'');
+  const old=x.old!=null?x.old:(age==null||age>90||st==='Awarded');
+  const fu=(b.follow_ups||[]).filter(f=>f.date).sort((a,c)=>String(c.date).localeCompare(String(a.date)));
+  const row=(l,v)=>v?`<div><span>${l}</span><b>${v}</b></div>`:'';
+  const pct=total?Math.round(done/total*100):0;
+  return head+`<div class="mbody ar">
+    <div class="ar-prog"><i style="width:${pct}%"></i></div>
+    <div class="ar-card">
+      <div class="ar-top"><div><h3>${esc(b.name)}</h3><div class="dim">${esc([b.location,normProjectType(b.project_type)].filter(Boolean).join(' · '))}</div></div>${pill('Listed as: '+stLabelB(b),BID_CLS[st])}</div>
+      <div class="ar-facts">
+        ${row('Bidding to',esc(clientsLine(b,4)||'No GC'))}
+        ${row('Sent',so?`${fmtDate(so)}${age!=null?` <span class="dim">· ${age} day${age===1?'':'s'} ago</span>`:''}`:'<span class="dim">no sent date</span>')}
+        ${row('Due',b.due_date?fmtDate(b.due_date):'')}
+        ${row('Our number',bidValue(b)?money(bidValue(b)):'<span class="dim">—</span>')}
+        ${row('Estimator',esc(estName(b.lead_estimator_id)||'')||'<span class="dim">none</span>')}
+        ${st==='Awarded'?row('Awarded',[b.awarded_date?fmtShort(b.awarded_date):'',num(b.awarded_amount)?money(b.awarded_amount):'',b.awarded_client_id?esc(clientName(b.awarded_client_id)):''].filter(Boolean).join(' · ')||'no details'):''}
+        ${fu.length?row('Last follow-up',`${fmtShort(fu[0].date)}${fu[0].note?` <span class="dim">· ${esc(String(fu[0].note).slice(0,90))}</span>`:''}`):''}
+      </div>
+      ${b.notes?`<div class="ar-notes">${esc(String(b.notes).slice(0,400))}${String(b.notes).length>400?'…':''}</div>`:''}
+      <div class="ar-open"><button class="linkbtn" data-act="ar-bid" data-id="${b.id}">Open the full bid ›</button></div>
+    </div>
+    <div class="ar-dec">
+      <div class="ar-opts">
+        <label class="f"><span>Date decided <em class="dim">(optional)</em></span><input type="date" class="field sm" data-arv="date" value="${esc(x.date||'')}" max="${todayStr()}"></label>
+        ${gcs.length>1?`<label class="f"><span>Who it went to / won with</span><select class="field sm" data-arv="gc">${gcs.map(id=>`<option value="${id}"${id===win?' selected':''}>${esc(clientName(id))}</option>`).join('')}</select></label>`:''}
+        <label class="f"><span>If lost, why</span><select class="field sm" data-arv="reason">${LOST_REASONS.map(r=>`<option value="${esc(r)}"${(x.reason||'')===r?' selected':''}>${r?esc(r):'Not sure'}</option>`).join('')}</select></label>
+        <label class="ar-chk"><input type="checkbox" data-arv="old"${old?' checked':''}> If won: old job, already handed off (skip the award handoff steps)</label>
+      </div>
+      <div class="ar-btns">
+        <button class="btn good" data-act="ar-do" data-v="won"><b>${st==='Awarded'?'Confirm won':'Won'}</b><kbd>W</kbd></button>
+        <button class="btn" data-act="ar-do" data-v="lost"><b>Lost</b><kbd>L</kbd></button>
+        ${sent?`<button class="btn" data-act="ar-do" data-v="wait" title="Back with the other submitted bids; follow-up reminders start again from today"><b>Still waiting</b><kbd>S</kbd></button>
+        <button class="btn" data-act="ar-do" data-v="closed" title="We never heard back. Doesn't count as a loss."><b>Closed, no decision</b><kbd>N</kbd></button>`:`<button class="btn" data-act="ar-do" data-v="wait" title="Keep it in the pipeline at its current stage"><b>Still active</b><kbd>S</kbd></button>
+        <button class="btn" data-act="ar-do" data-v="nobid"><b>No bid</b><kbd>N</kbd></button>`}
+        <button class="btn ghost" data-act="ar-do" data-v="skip"><b>Skip</b><kbd>K</kbd></button>
+      </div>
+    </div></div>
+    <div class="mfoot"><div>${und}</div><div class="r"><span class="dim small" style="margin-right:10px">Oldest first · nothing changes until you click</span><button class="btn" data-act="close">Done for now</button></div></div>`}
+function arDecide(kind){const x=M;const L=arList().filter(b=>!(x.skip||[]).includes(b.id));const b=L[0];if(!b)return;
+  const reset=()=>{x.date='';x.reason='';x.gc='';x.old=null};
+  if(kind==='skip'){(x.skip=x.skip||[]).push(b.id);reset();renderModal();return}
+  if(!(can('bids')==='edit'||isAdmin())){toast('You need edit access to bids to record outcomes');return}
+  const r={...(b.rfq||{})};delete r.needsOutcome;delete r.outSkip;const d=x.date||'';const gcs=propIds(b);
+  const cps=clone(b.client_proposals||{});reset();
+  if(kind==='wait'){if(isSent(b))r.fuFrom=todayStr();return outPatch(b,{rfq:r},isSent(b)?'back with the submitted bids':'kept active')}
+  if(kind==='closed'){r.closed={on:todayStr(),by:myName()};return outPatch(b,{rfq:r},'closed, no decision')}
+  if(kind==='nobid')return outPatch(b,{status:'No Bid',rfq:r},'marked no bid');
+  if(d)r.decidedOn=d;
+  const win=M.lastGc&&gcs.includes(M.lastGc)?M.lastGc:(b.awarded_client_id&&gcs.includes(b.awarded_client_id)?b.awarded_client_id:gcs[0]||'');
+  if(kind==='lost'){gcs.forEach(id=>{cps[id]={...(cps[id]||{}),status:'Lost'}});const p={status:'Not Awarded',client_proposals:cps,rfq:r};if(M.lastReason)p.lost_reason=M.lastReason;if(gcs.length>1&&win)p.awarded_to=b.awarded_to||'';return outPatch(b,p,'marked lost')}
+  if(M.lastOld)r.oldJob=true;
+  gcs.forEach(id=>{cps[id]={...(cps[id]||{}),status:id===win?'Awarded':'Lost'}});
+  return outPatch(b,{status:'Awarded',awarded_date:d||b.awarded_date||null,awarded_client_id:win||b.awarded_client_id||null,client_proposals:cps,rfq:r},M.lastOld?'won (old job)':'marked won')}
+document.addEventListener('click',e=>{const t=e.target instanceof Element&&e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
+  if(a==='ar-open'){M={kind:'arrev',total:arList().length,skip:[]};showModal();return}
+  if(a==='filter-closed'){S.view='pipeline';S.filter='closednd';savePv();render();return}
+  if(!M||M.kind!=='arrev')return;
+  if(a==='ar-do'){const box=document.querySelector('.ar-opts');if(box){M.lastReason=box.querySelector('[data-arv=reason]')?.value||'';M.lastGc=box.querySelector('[data-arv=gc]')?.value||'';M.lastOld=!!box.querySelector('[data-arv=old]')?.checked;M.date=box.querySelector('[data-arv=date]')?.value||''}arDecide(t.dataset.v)}
+  else if(a==='ar-unskip'){M.skip=[];renderModal()}
+  else if(a==='ar-bid'){const id=t.dataset.id;closeModal();openBid(id)}
+  else if(a==='ar-undo'){const u=(S.outUndo||[]).pop();const bb=u&&byId(S.bids,u.id);if(bb){Object.assign(bb,u.old);run(sb.from('bids').update({...u.old,updated_by:S.session.user.id}).eq('id',bb.id)).then(()=>{toast('Undone');renderModal();render()}).catch(err=>toast(errMsg(err)))}}},true);
+document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='arrev'||!t.dataset||!t.dataset.arv)return;const k=t.dataset.arv;M[k]=k==='old'?t.checked:t.value});
+document.addEventListener('keydown',e=>{if(!M||M.kind!=='arrev'||e.ctrlKey||e.metaKey||e.altKey)return;const tg=e.target;if(tg&&/^(INPUT|SELECT|TEXTAREA)$/.test(tg.tagName)&&tg.type!=='checkbox')return;
+  const k={w:'won',l:'lost',s:'wait',n:null,k:'skip'}[e.key.toLowerCase()];let v=k;if(e.key.toLowerCase()==='n'){const btn=document.querySelector('[data-act=ar-do][data-v=closed],[data-act=ar-do][data-v=nobid]');v=btn&&btn.dataset.v}
+  if(!v)return;const btn=document.querySelector(`[data-act=ar-do][data-v="${v}"]`);if(btn){e.preventDefault();btn.click()}});
+// auto-close: a submitted bid with no decision after the company's cutoff (Settings › Follow-ups) closes as "no decision".
+// Runs once per session for admins. 0 turns it off.
+const autoCloseDays=()=>{const g=S.settings.general||{};const v=g.autoCloseDays;return v===0||v==='0'?0:(num(v)>0?Math.round(num(v)):730)};
+async function autoCloseSweep(){if(S._acDone||!isAdmin()||!S.bids.length)return;S._acDone=true;const N=autoCloseDays();if(!N)return;const today=todayStr();
+  const L=S.bids.filter(b=>!b._new&&!b._sample&&b.status==='Submitted'&&!closedOf(b)&&sentOn(b)&&-daysUntil(sentOn(b))>=N);
+  for(const b of L){const r={...(b.rfq||{})};delete r.needsOutcome;r.closed={on:today,by:'Automatic',auto:true,after:N};try{await run(sb.from('bids').update({rfq:r,updated_by:S.session.user.id}).eq('id',b.id));b.rfq=r}catch(e){console.warn('auto-close',b.id,e);break}}
+  if(L.length){toast(`${L.length} submitted bid${L.length===1?'':'s'} with no decision after ${N} days closed automatically`);render()}}
 /* ---------- Monthly report: any month, closed on the last business day after review ---------- */
 const MO_N=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const moKey=(y,m)=>`${y}-${String(m+1).padStart(2,'0')}`;
@@ -632,10 +718,10 @@ function moStats(y,m){const [from,to]=moRange(y,m);const P=propsIn(from,to);cons
   const newIn=bids.filter(b=>{if(!(b.rfq&&b.rfq.intake)&&(bulk.get(String(b.created_at||'').slice(0,10))||0)>=15)return false;const i=intakeOf(b);return i&&i>=from&&i<=to});
   const wonIn=jobsOnce(bids.filter(b=>b.status==='Awarded'&&b.awarded_date&&String(b.awarded_date).slice(0,10)>=from&&String(b.awarded_date).slice(0,10)<=to));
   const st=P.proj.map(procState);const c=k=>st.filter(x=>x===k).length;const won=c('won-done')+c('won-open'),lost=c('lost');
-  const est={};P.proj.forEach((b,i)=>{const k=estName(b.lead_estimator_id)||'Unassigned';const o=est[k]=est[k]||{n:0,val:0,won:0,lost:0,pend:0};o.n++;o.val+=bidValue(b);if(st[i].startsWith('won'))o.won++;else if(st[i]==='lost')o.lost++;else o.pend++});
+  const est={};P.proj.forEach((b,i)=>{const k=estName(b.lead_estimator_id)||'Unassigned';const o=est[k]=est[k]||{n:0,val:0,won:0,lost:0,pend:0};o.n++;o.val+=bidValue(b);if(st[i].startsWith('won'))o.won++;else if(st[i]==='lost')o.lost++;else if(st[i]!=='closed')o.pend++});
   const E=P.proj.map(earlyOf).filter(Boolean);const ee=E.filter(e=>e.early);P.proj.forEach(b=>{const e=earlyOf(b);if(e&&e.early){const k=estName(b.lead_estimator_id)||'Unassigned';if(est[k])est[k].early=(est[k].early||0)+1}});
   const gc={};P.sends.forEach(x=>{const k=x.gc?clientName(x.gc):'No GC';const o=gc[k]=gc[k]||{n:0,amt:0,won:0};o.n++;o.amt+=x.amt||0;if(x.gc&&clientWon(x.b,x.gc))o.won++});
-  return {k:moKey(y,m),from,to,s:{sends:P.sends.length,proj:P.proj.length,projVal:P.projVal,gcVal:P.gcVal,newIn:newIn.length,won:wonIn.length,wonVal:wonIn.reduce((t,b)=>t+wonValue(b),0),cWon:won,cLost:lost,cPend:c('pending'),cHold:c('hold'),proc:c('won-done')+lost+c('hold'),winRate:won+lost?won/(won+lost):null,early:ee.length,onTime:E.length-ee.length,earlyOf:P.proj.filter(b=>b.due_date&&!bulkImported(b)&&sentOn(b)).length,earlyAvg:ee.length?ee.reduce((t,e)=>t+e.n,0)/ee.length:null},
+  return {k:moKey(y,m),from,to,s:{sends:P.sends.length,proj:P.proj.length,projVal:P.projVal,gcVal:P.gcVal,newIn:newIn.length,won:wonIn.length,wonVal:wonIn.reduce((t,b)=>t+wonValue(b),0),cWon:won,cLost:lost,cPend:c('pending'),cHold:c('hold'),cClosed:c('closed'),proc:c('won-done')+lost+c('hold')+c('closed'),winRate:won+lost?won/(won+lost):null,early:ee.length,onTime:E.length-ee.length,earlyOf:P.proj.filter(b=>b.due_date&&!bulkImported(b)&&sentOn(b)).length,earlyAvg:ee.length?ee.reduce((t,e)=>t+e.n,0)/ee.length:null},
     est:Object.entries(est).sort((a,b)=>b[1].val-a[1].val).map(([k,o])=>[k,o.n,o.val,o.won,o.lost,o.pend,o.early||0]),
     gc:Object.entries(gc).sort((a,b)=>b[1].amt-a[1].amt).map(([k,o])=>[k,o.n,o.amt,o.won]),
     list:P.proj.slice().sort((a,b)=>(sentOn(a)||'').localeCompare(sentOn(b)||'')).map(b=>[b.id,b.name,clientsLine(b,3),sentOn(b),bidValue(b),b.status,estName(b.lead_estimator_id)]),
@@ -693,13 +779,13 @@ function vDashboard(){
   if(S.dash==='reports'&&tabOff('reports'))S.dash=role()==='board'?'board':'precon';
   if(S.dash==='reports')return vReports(true);
   if(S.dash==='month')return vMonthly(d);
-  if(onlyMine())return `<div class="head"><div><h1>My dashboard</h1><p>${d}</p></div><div class="tools">${mineSeg()}${dashSeg()}</div></div>`+cuPanel()+crPanel()+bidReqPanel()+reviewPanel()+tgtPanel()+fuPanel()+mine();
-  if(scopeView())return `<div class="head"><div><h1>All projects</h1><p>${d} · <span class="dim">You can open any bid. To work on one that isn’t yours, open it and request access.</span></p></div><div class="tools">${mineSeg()}${dashSeg()}</div></div>`+cuPanel()+crPanel()+bidReqPanel()+fuPanel()+precon();
+  if(onlyMine())return `<div class="head"><div><h1>My dashboard</h1><p>${d}</p></div><div class="tools">${mineSeg()}${dashSeg()}</div></div>`+cuPanel()+crPanel()+bidReqPanel()+reviewPanel()+tgtPanel()+fuPanel()+ndPanel()+mine();
+  if(scopeView())return `<div class="head"><div><h1>All projects</h1><p>${d} · <span class="dim">You can open any bid. To work on one that isn’t yours, open it and request access.</span></p></div><div class="tools">${mineSeg()}${dashSeg()}</div></div>`+cuPanel()+crPanel()+bidReqPanel()+fuPanel()+ndPanel()+precon();
   if(role()==='board')return `<div class="head"><div><h1>Board dashboard</h1><p>${d}</p></div><div class="tools">${yearSelect()}${dashSeg()}</div></div>`+board();
   return `<div class="head"><div><h1>${S.dash==='precon'?'Bid pipeline dashboard':'Board dashboard'}</h1><p>${d}${S.lastLoaded?` · <span class="dim">Last updated ${S.lastLoaded.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</span>`:''}</p></div>
   <div class="tools">${S.dash==='board'?yearSelect()+''+`<div class="seg" title="What the board sees is the CRM view"><button class="${crmMode()==='crm'?'on':''}" data-act="crm-mode" data-v="crm">CRM</button><button class="${crmMode()==='charts'?'on':''}" data-act="crm-mode" data-v="charts">Charts</button></div>`+(crmMode()==='charts'?'<button class="btn" data-act="board-custom">Customize view</button><button class="btn" data-act="rp-board-copy" title="Copy these charts to a report page you can change">Copy to Reports</button>':''):'<button class="btn" data-act="refresh">↻ Refresh</button>'}
   ${dashSeg()}</div></div>`
-  +(S.dash==='precon'?vxUpkeepHtml()+cuPanel():'')+crPanel()+bidReqPanel()+reviewPanel()+tgtPanel()+fuPanel()+(S.dash==='precon'?precon():board());
+  +(S.dash==='precon'?vxUpkeepHtml()+cuPanel():'')+crPanel()+bidReqPanel()+reviewPanel()+tgtPanel()+fuPanel()+ndPanel()+(S.dash==='precon'?precon():board());
 }
 function yearSelect(){const ys=new Set([new Date().getFullYear()]);S.bids.filter(statOk).forEach(b=>ys.add(yearOf(b)));return `<select class="field" data-act="year" style="width:auto">${[...ys].sort((a,b)=>b-a).map(y=>`<option${y===S.year?' selected':''}>${y}</option>`).join('')}</select>`}
 function kpi(l,v,s,cls,filter){const tag=filter?'button':'div';return `<${tag} class="kpi ${cls||''}"${filter?` data-act="kpi-filter" data-v="${filter}"`:''}><div class="l">${l}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></${tag}>`}
@@ -912,6 +998,8 @@ function board(){if(crmMode()==='crm')return crmBoard();const Y=S.year||new Date
 
 /* ----- pipeline ----- */
 const ARCHIVED_FILTER=['archived','Archived',b=>!!b.archived_at];
+const NEEDS_FILTER=['needs','Needs outcome',b=>!b.archived_at&&needsOf(b)];
+const CLOSED_FILTER=['closednd','Closed, no decision',b=>!b.archived_at&&closedOf(b)];
 // a due date we picked ourselves because the GC hasn't given one
 const dueTgt=b=>!!(b&&b.rfq&&b.rfq.dueTarget);
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.arf)return;S[t.dataset.arf]=t.value||null;render()});
@@ -972,14 +1060,14 @@ function pvData(){
     &&(min==null||bidValue(b)>=min)&&(max==null||bidValue(b)<=max)
     &&f.flags.every(k=>FLAGS.find(x=>x[0]===k)[2](b))
     &&(!q||matchesQuery(bidHaystack(b),q)));
-  const st=[...FILTERS,ARCHIVED_FILTER].find(x=>x[0]===S.filter)||FILTERS[0];const inArch=st[0]==='archived';
+  const st=[...FILTERS,ARCHIVED_FILTER,NEEDS_FILTER,CLOSED_FILTER].find(x=>x[0]===S.filter)||FILTERS[0];const inArch=st[0]==='archived';const inQuiet=st===NEEDS_FILTER||st===CLOSED_FILTER;
   const [key,,defDir]=SORTS.find(x=>x[0]===S.pv.sort)||SORTS[0];const dir=(S.pv.dir||defDir)==='desc'?-1:1;
   const val={due:b=>b.due_date||'9999-12-31',intake:b=>intakeOf(b)||'',value:b=>bidValue(b),name:b=>(b.name||'').toLowerCase(),updated:b=>b.updated_at||b.created_at||'',
     status:b=>BID_ST.indexOf(b.status),est:b=>(estName(b.lead_estimator_id)||'~').toLowerCase(),client:b=>(clientName((b.client_ids||[])[0])||'~').toLowerCase()}[key];
   const arY=inArch&&S.arYear?+S.arYear:null;const arS=inArch&&S.arSt?S.arSt:null;
-  const list=base.filter(b=>inArch?!!b.archived_at:live(b)).filter(st[2]).filter(b=>(!arY||yearOf(b)===arY)&&(!arS||(arS==='Submitted'?!DECIDED.includes(b.status):b.status===arS))).sort((a,b)=>{const x=val(a),y=val(b);return (x<y?-1:x>y?1:0)*dir||(a.name||'').localeCompare(b.name||'')});
+  const list=base.filter(b=>inArch?!!b.archived_at:inQuiet?true:live(b)).filter(st[2]).filter(b=>(!arY||yearOf(b)===arY)&&(!arS||(arS==='Submitted'?!DECIDED.includes(b.status):b.status===arS))).sort((a,b)=>{const x=val(a),y=val(b);return (x<y?-1:x>y?1:0)*dir||(a.name||'').localeCompare(b.name||'')});
   const more=q&&!inArch?base.filter(b=>!list.includes(b)).sort((a,b)=>(!!a.archived_at-!!b.archived_at)||String(sentOn(b)||intakeOf(b)||'').localeCompare(String(sentOn(a)||intakeOf(a)||''))):[];
-  return {pool,base,list,inArch,est,q,more};
+  return {pool,base,list,inArch,inQuiet,est,q,more};
 }
 
 /* ---------- Pipeline: Workbook view. The precon tracking workbook, built from the bids: Summary, Bids Submitted, Verbal Awards, Contracts Executed.
@@ -1257,7 +1345,7 @@ async function wbXlsx(){let X;try{X=await loadXLSX()}catch(e){toast(e.message);r
   X.writeFile(wb,`Dogwood Site Contractors - Pipeline Tracking ${todayStr()}.xlsx`);toast('Workbook downloaded')}
 
 function vPipeline(){
-  const {pool,base,list,inArch,est,q,more}=pvData();const pv=S.pv;
+  const {pool,base,list,inArch,inQuiet,est,q,more}=pvData();const pv=S.pv;
   S.shownIds=list.map(b=>b.id);
   const sel=S.sel||new Set();[...sel].forEach(id=>{if(!byId(S.bids,id))sel.delete(id)});
   const allShown=list.length&&list.every(b=>sel.has(b.id));
@@ -1281,7 +1369,7 @@ function vPipeline(){
   const body=!list.length&&showMore?'':!list.length&&pv.mode!=='calendar'&&pv.mode!=='sheet'?`<div class="panel"><div class="empty"><b>No bids match</b>${pool.length?(q||nf||S.filter!=='active'?`Try a different search or filter. <button class="linkbtn" data-act="pv-reset">Clear search and filters</button>`:'Nothing active right now.'):est?'Bids assigned to you will appear here.':'Create your first bid to fill the pipeline.'}</div></div>`
     :pv.mode==='sheet'?wbView():pv.mode==='list'?listView(list):pv.mode==='calendar'?calendarView(list):pv.mode==='map'?bmView(list):`<div class="cards${S.selMode?' selecting':''}">${list.map(card).join('')}</div>`;
   return `<div class="head"><div><h1>${est?'My bids':'Pipeline'}</h1><p>${pool.filter(live).length} bid${pool.filter(live).length===1?'':'s'}${est?' assigned to you':' on file'}</p></div><div class="tools">${mineSeg()}${est||scopeView()?'':'<button class="btn" data-act="export-xlsx">Export Excel</button><button class="btn ghost" data-act="export">CSV</button>'}${isAdmin()?`<button class="btn" data-act="arch-open" title="Archive old or filler bids in one go: all of them, an Excel import, everything due before a date…">🗄 Archive…</button><button class="btn${S.selMode?' primary':''}" data-act="sel-mode">${S.selMode?'Selecting…':'Select'}</button>`:''}${can('bids','view')&&role()!=='board'?`<button class="btn ai-btn" data-act="ai-rate-open" title="Grade an invite go / no-go against our history and rules">${aiOn()?'✨ ':''}Rate project</button>`:''}${isAdmin()?'<button class="btn" data-act="import">Import from Excel</button>':''}${canAssign()?'<button class="btn primary" data-act="new-bid">+ New bid</button>':''}</div></div>
-  <div class="bar">${FILTERS.map(([k,l,fn])=>`<button class="chip ${S.filter===k?'on':''}" data-act="filter" data-v="${k}">${l}<b>${base.filter(b=>live(b)&&fn(b)).length}</b></button>`).join('')}${base.some(b=>b.archived_at)||inArch?`<button class="chip ${inArch?'on':''}" data-act="filter" data-v="archived">🗄 Archived<b>${base.filter(b=>b.archived_at).length}</b></button>`:''}${inArch?(()=>{const A=base.filter(b=>b.archived_at);const ys=[...new Set(A.map(yearOf))].sort((a,b)=>b-a);
+  <div class="bar">${FILTERS.map(([k,l,fn])=>`<button class="chip ${S.filter===k?'on':''}" data-act="filter" data-v="${k}">${l}<b>${base.filter(b=>live(b)&&fn(b)).length}</b></button>`).join('')}${base.some(b=>b.archived_at)||inArch?`<button class="chip ${inArch?'on':''}" data-act="filter" data-v="archived">🗄 Archived<b>${base.filter(b=>b.archived_at).length}</b></button>`:''}${[NEEDS_FILTER,CLOSED_FILTER].map(([k,l,fn])=>{const n=base.filter(fn).length;return n||S.filter===k?`<button class="chip ${k==='needs'?'chip-needs ':''}${S.filter===k?'on':''}" data-act="filter" data-v="${k}">${k==='needs'?'⚑ ':''}${l}<b>${n}</b></button>`:''}).join('')}${inArch?(()=>{const A=base.filter(b=>b.archived_at);const ys=[...new Set(A.map(yearOf))].sort((a,b)=>b-a);
     return `<span class="ar-f"><select class="field sm" data-arf="arYear"><option value="">All years</option>${ys.map(y=>`<option value="${y}"${String(S.arYear||'')===String(y)?' selected':''}>${y} (${A.filter(b=>yearOf(b)===y).length})</option>`).join('')}</select>
       <select class="field sm" data-arf="arSt"><option value="">Any outcome</option>${[['Awarded','Awarded'],['Not Awarded','Not awarded'],['No Bid','No bid'],['Submitted','No decision']].map(([k,l])=>`<option value="${k}"${S.arSt===k?' selected':''}>${l}</option>`).join('')}</select></span>`})():''}</div>
   <div class="pv-bar">
@@ -1293,9 +1381,10 @@ function vPipeline(){
   </div>
   ${pv.open?filterPanel(est):''}
   ${nf?`<div class="pv-pills">${activePills()}<button class="linkbtn" data-act="pv-clearf">Clear all filters</button></div>`:''}
-  ${pv.mode!=='calendar'&&pv.mode!=='sheet'?`<div class="pv-summary">Showing <b>${list.length}</b> of ${inArch?pool.filter(b=>b.archived_at).length:pool.filter(live).length} bid${(inArch?pool.filter(b=>b.archived_at).length:pool.filter(live).length)===1?'':'s'}${total?` · <b>${moneyK(total)}</b> total value`:''}${q?` · matching “${esc(S.q.pipe.trim())}”`:''}${showMore?` · <button class="linkbtn" data-act="pv-more-jump">${more.length} more outside this view${more.some(b=>b.archived_at)?', incl. archived':''} ↓</button>`:''}</div>`:''}
+  ${pv.mode!=='calendar'&&pv.mode!=='sheet'?`<div class="pv-summary">Showing <b>${list.length}</b> of ${(()=>{const n=inArch?pool.filter(b=>b.archived_at).length:inQuiet?pool.filter((S.filter==='needs'?NEEDS_FILTER:CLOSED_FILTER)[2]).length:pool.filter(live).length;return n+' bid'+(n===1?'':'s')})()}${total?` · <b>${moneyK(total)}</b> total value`:''}${q?` · matching “${esc(S.q.pipe.trim())}”`:''}${showMore?` · <button class="linkbtn" data-act="pv-more-jump">${more.length} more outside this view${more.some(b=>b.archived_at)?', incl. archived':''} ↓</button>`:''}</div>`:''}
   ${inArch&&isAdmin()?archBatches(pool):''}
   ${S.selMode&&pv.mode!=='calendar'?'<div class="notice">Click bids to select them, then archive or delete. Archived bids leave your pipeline and dashboard but keep all their history — find them under <b>Archived</b> to restore. Use the filters and search to narrow down first.</div>':''}
+  ${S.filter==='needs'?`<div class="panel pad nd-bar"><div><b>Older bids that still need an outcome</b><span class="dim small">They came out of the archive clean-up. They don’t send follow-up reminders or show on the dashboard until someone decides each one: won, lost, still waiting, or closed with no decision.</span></div>${list.length?`<button class="btn primary" data-act="ar-open">Review one at a time</button>`:''}</div>`:''}${S.filter==='closednd'?`<div class="panel pad nd-bar"><div><b>Closed with no decision</b><span class="dim small">Submitted bids we never heard back on. They don’t count as losses or in the win rate. Open one and change its status if the GC comes back.</span></div></div>`:''}
   ${body}${moreHtml}${pv.mode!=='calendar'?selBar:''}`;
 }
 
@@ -1526,8 +1615,8 @@ function renderModal(first){if(!M||renderModal._busy)return;renderModal._busy=tr
 function renderModalNow(first){
   const body=$('#modal .mbody');const st=body?body.scrollTop:0;
   const ae=document.activeElement;const fk=focusKey(ae);let sel=null;const raw=ae&&ae.tagName==='INPUT'&&ae.type==='text'?ae.value:null;try{if(fk&&ae.selectionStart!=null)sel=[ae.selectionStart,ae.selectionEnd]}catch(e){}
-  const html={sbxshare:sbxShareModal,propdrill:propDrillModal,outrec:outModal,eodet:eoDetModal,survey:svModal,estx:estxModal,shpick:shPickModal,cbbak:cbBakModal,qhist:qHistModal,tplsync:tplSyncModal,rfnew:rfNewModal,tidy:tidyModal,vpick:vpickModal,vximp:vxImpModal,vclean:vcModal,vxrate:vxRateModal,vxlink:vxLinkModal,vxhist:vxHistModal,arch:archModal,task:taskModal,twcad:cadModal,twsurf:twSurfModal,twqty:twQtyModal,peimp:peModal,dirt:dirtModal,push:pushModal,tko:tkoModal,welcome:welcomeModal,aslist:asListModal,trivia:triviaModal,fb:fbModal,devtest:devTestModal,access:accessModal,acctfmt:fmtModal,acctco:coModal,job:jobModal,jitem:jitemModal,jlog:logModal,bulkdel:bulkDelModal,import:importModal,bid:bidModal,lib:libModal,tpl:tplModal,est:estModal,client:clientModal,vendor:vendorModal,board:boardModal,company:companyModal,mats:matsModal,pipes:pipesModal,tkimp:tkImpModal,cbitem:cbItemModal,cbimp:cbImpModal,cbmass:cbMassModal,cbtpl:cbTplModal,proplib:propLibModal,esttpl:estTplModal,pt:ptModal,cx:cxModal,track:trackModal,fu:fuModal,fulist:fuListModal,useradd:userAddModal,estrev:estRevModal,estdel:estDelModal,estnew:estNewModal,cbpick:cbPickModal,qtyapply:qaModal,simcheck:simModal,peqest:peqEstModal,biddel:bidDelModal,peeimp:peeModal,crnew:crNewModal,crbulk:crBulkModal,crlib:crLibModal,rpcard:rpCardModal,rpdrill:rpDrillModal,rppage:rpPageModal,airate:aiRateModal,aiinstr:aiInstrModal,vqlink:vqLinkModal,aitko:atkModal,aitkr:atkReportModal}[M.kind]();
-  $('#modal').innerHTML=`<div class="modal-wrap" data-act="backdrop"><div class="modal${first?' enter':''}${M.kind==='bid'?' bidpage':''}${['propdrill','outrec','eodet','rpcard','rpdrill','airate','aitko','aitkr','import','jlog','cbimp','cbmass','cbtpl','proplib','cbpick','simcheck','devtest','dirt','push','tko','peimp','twqty','twcad'].includes(M.kind)||M.kind==='cx'||M.kind==='fulist'||(M.kind==='cbitem'&&rbOn(M.draft))?' wide':''}" role="dialog" aria-modal="true">${html}</div></div>`;
+  const html={sbxshare:sbxShareModal,propdrill:propDrillModal,outrec:outModal,arrev:arModal,eodet:eoDetModal,survey:svModal,estx:estxModal,shpick:shPickModal,cbbak:cbBakModal,qhist:qHistModal,tplsync:tplSyncModal,rfnew:rfNewModal,tidy:tidyModal,vpick:vpickModal,vximp:vxImpModal,vclean:vcModal,vxrate:vxRateModal,vxlink:vxLinkModal,vxhist:vxHistModal,arch:archModal,task:taskModal,twcad:cadModal,twsurf:twSurfModal,twqty:twQtyModal,peimp:peModal,dirt:dirtModal,push:pushModal,tko:tkoModal,welcome:welcomeModal,aslist:asListModal,trivia:triviaModal,fb:fbModal,devtest:devTestModal,access:accessModal,acctfmt:fmtModal,acctco:coModal,job:jobModal,jitem:jitemModal,jlog:logModal,bulkdel:bulkDelModal,import:importModal,bid:bidModal,lib:libModal,tpl:tplModal,est:estModal,client:clientModal,vendor:vendorModal,board:boardModal,company:companyModal,mats:matsModal,pipes:pipesModal,tkimp:tkImpModal,cbitem:cbItemModal,cbimp:cbImpModal,cbmass:cbMassModal,cbtpl:cbTplModal,proplib:propLibModal,esttpl:estTplModal,pt:ptModal,cx:cxModal,track:trackModal,fu:fuModal,fulist:fuListModal,useradd:userAddModal,estrev:estRevModal,estdel:estDelModal,estnew:estNewModal,cbpick:cbPickModal,qtyapply:qaModal,simcheck:simModal,peqest:peqEstModal,biddel:bidDelModal,peeimp:peeModal,crnew:crNewModal,crbulk:crBulkModal,crlib:crLibModal,rpcard:rpCardModal,rpdrill:rpDrillModal,rppage:rpPageModal,airate:aiRateModal,aiinstr:aiInstrModal,vqlink:vqLinkModal,aitko:atkModal,aitkr:atkReportModal}[M.kind]();
+  $('#modal').innerHTML=`<div class="modal-wrap" data-act="backdrop"><div class="modal${first?' enter':''}${M.kind==='bid'?' bidpage':''}${['propdrill','outrec','arrev','eodet','rpcard','rpdrill','airate','aitko','aitkr','import','jlog','cbimp','cbmass','cbtpl','proplib','cbpick','simcheck','devtest','dirt','push','tko','peimp','twqty','twcad'].includes(M.kind)||M.kind==='cx'||M.kind==='fulist'||(M.kind==='cbitem'&&rbOn(M.draft))?' wide':''}" role="dialog" aria-modal="true">${html}</div></div>`;
   const nb=$('#modal .mbody');if(nb)nb.scrollTop=st;
   if(fk&&!first){const n=$('#modal '+fk);if(n){if(raw!=null&&n.tagName==='INPUT'&&n.type==='text'&&n.value!==raw&&num(raw.replace(/[,$\s]/g,''))===num(n.value))n.value=raw;n.focus({preventScroll:true});if(sel)try{n.setSelectionRange(sel[0],sel[1])}catch(e){}else if(n.type==='number'){const v=n.value;n.value='';n.value=v}}}
   loadThumbs();
@@ -10147,8 +10236,9 @@ const addDays=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+
 // where a submitted bid stands on follow-up: {kind:'nudge'|'meeting'|'outcome'|'decision'|null, due, n, …}
 // the follow-up clock starts when the proposal first went out, or from the latest revision sent after that
 const fuRev=b=>revShown(b).filter(r=>+r.rev>0&&r.date).map(r=>({d:String(r.date).slice(0,10),rev:r.rev})).sort((a,c)=>a.d.localeCompare(c.d)).pop()||null;
-function fuState(b){const P=fuPlan(b);const sent0=fuSentDate(b);const rv=fuRev(b);const sent=rv&&sent0&&rv.d>sent0?rv.d:sent0;const today=todayStr();const nudges=(b.follow_ups||[]).filter(f=>f.kind==='nudge'&&f.date&&(!sent||f.date>=sent)).sort((a,c)=>String(a.date).localeCompare(String(c.date)));
+function fuState(b){const P=fuPlan(b);const sent0=fuSentDate(b);const rv=fuRev(b);const ff=b.rfq&&b.rfq.fuFrom;const sent1=rv&&sent0&&rv.d>sent0?rv.d:sent0;const sent=ff&&sent1&&ff>sent1?ff:sent1;const today=todayStr();const nudges=(b.follow_ups||[]).filter(f=>f.kind==='nudge'&&f.date&&(!sent||f.date>=sent)).sort((a,c)=>String(a.date).localeCompare(String(c.date)));
   const o={P,sent,sent0,rev:rv&&sent0&&rv.d>sent0?rv:null,n:nudges.length,last:nudges.length?nudges[nudges.length-1].date:'',kind:null,due:'',label:''};
+  if(quietOf(b))return o;
   if(P.off&&b.status==='Submitted'){o.paused=true;o.label='Paused';return o}
   if(b.status!=='Submitted'||b.archived_at||!sent||P.off)return o;
   const m=P.meeting;
@@ -10161,6 +10251,8 @@ function fuList(){const mine=!bidsAll();return S.bids.filter(b=>live(b)&&b.statu
 function tgtPanel(){if(!can('bids'))return '';const L=S.bids.filter(b=>live(b)&&dueTgt(b)&&b.due_date&&!DECIDED.includes(b.status)&&!isSent(b)&&(bidsAll()||assigned(b))&&daysUntil(b.due_date)<=7);if(!L.length)return '';
   const past=L.filter(b=>daysUntil(b.due_date)<0).length;
   return `<button class="panel pad fu-block" data-act="kpi-filter" data-v="target"><span class="fu-n">${L.length}</span><span class="fu-t"><b>target due date${L.length===1?'':'s'} coming up: ask the GC for the real date</b><small>${past?`${past} already past · `:''}${L.slice(0,3).map(b=>esc(b.name)).join(', ')}${L.length>3?` and ${L.length-3} more`:''}</small></span><span class="fu-go">Show them ›</span></button>`}
+function ndPanel(){if(!can('bids'))return '';const L=arList();if(!L.length)return '';
+  return `<button class="panel pad fu-block quiet" data-act="ar-open"><span class="fu-n">${L.length}</span><span class="fu-t"><b>older bid${L.length===1?'':'s'} still need${L.length===1?'s':''} an outcome</b><small>From the archive clean-up · won, lost, still waiting or closed · no reminders until decided</small></span><span class="fu-go">Review ›</span></button>`}
 function fuPanel(){if(!can('bids'))return '';const L=fuList();const due=L.filter(x=>!x.s.wait),soon=L.filter(x=>x.s.wait&&daysUntil(x.s.due)<=7);if(!due.length&&!soon.length)return '';
   const worst=due.length?-daysUntil(due[0].s.due):0;
   return `<button class="panel pad fu-block${due.length?'':' quiet'}" data-act="fu-list"><span class="fu-n">${due.length||soon.length}</span><span class="fu-t"><b>${due.length?`bid${due.length===1?'':'s'} need${due.length===1?'s':''} a GC follow-up`:`GC follow-up${soon.length===1?'':'s'} coming up this week`}</b><small>${due.length?`${soon.length?soon.length+' more coming up this week · ':''}oldest is ${worst} day${worst===1?'':'s'} overdue`:'Nothing due today'}</small></span><span class="fu-go">Show them ›</span></button>`}
@@ -14456,7 +14548,7 @@ S.adm={sec:'company',d:null};
 function admInit(sec){const g=S.settings.general||{};
   if(sec==='company'){const c=S.settings.company||{};return {companyName:g.companyName||'',...Object.fromEntries(['name','street','city','phone','web','email'].map(k=>['co_'+k,c[k]||'']))}}
   if(sec==='review'){const st=frSet();return {mode:st.mode,who:st.who,items:st.items.join('\n'),budget:st.budget.join('\n')}}
-  if(sec==='followup'){const D=fuDefaults();return {days:D.days,rounds:D.rounds}}
+  if(sec==='followup'){const D=fuDefaults();return {days:D.days,rounds:D.rounds,closeDays:autoCloseDays()}}
   if(sec==='rfq'){const T=rfqTpl();return {cc:T.cc||'',subject:T.subject||'',body:T.body||''}}
   if(sec==='map'){return {yard:bmYardAddr()}}
   if(sec==='takeoff'){return {list:tkoSlots().join('\n')}}
@@ -14477,7 +14569,9 @@ function vAdmin(){if(!isAdmin())return '<div class="empty"><b>Admins only.</b>As
     <div class="panel pad"><h3 class="adm-h">Checklist</h3><div class="fg">${ta('items','Every bid, one item per line',11)}${ta('budget','Budget / pricing bids, one per line',5)}</div>
       <p class="hint">The app’s own checks (scopes signed off, addenda, quotes back, sub scopes priced, GC numbers, bid date and time, plan date) are always on the list. Changing the list doesn’t clear what’s already checked on a bid.</p></div>${save()}`;
   if(A.sec==='followup')body=`<div class="panel pad"><div class="fg">${inp('days','Days between follow-ups','7',{num:1})}${inp('rounds','How many follow-ups before it stops reminding','3',{num:1})}</div>
-      <p class="hint">After a proposal goes out, the app reminds the lead to check in with each GC this often. Any bid can still use its own schedule on its Follow-up tab.</p></div>${save()}`;
+      <p class="hint">After a proposal goes out, the app reminds the lead to check in with each GC this often. Any bid can still use its own schedule on its Follow-up tab.</p></div>
+      <div class="panel pad"><div class="fg">${inp('closeDays','Close submitted bids with no decision after (days)','730',{num:1})}</div>
+      <p class="hint">A bid still waiting this long after it went out is closed as <b>Closed, no decision</b>: no more reminders, off the dashboard, and it doesn’t count as a loss or in the win rate. 730 days = 2 years. 0 turns it off. Anyone can reopen one by changing its status.</p></div>${save()}`;
   if(A.sec==='rfq')body=`<div class="panel pad"><div class="fg">${inp('cc','Cc','estimating@yourcompany.com',{cls:'s4'})}${inp('subject','Subject','{project} Request for Quote',{cls:'s4'})}${ta('body','Message',16,'',"adm-rfq-body")}</div>
       <div class="rfq-keys">${RFQ_KEYS.map(([k,l])=>`<button class="chip" data-act="adm-key" data-v="${k}" title="${esc(l)}">{${k}}</button>`).join('')}</div>
       <p class="hint">Shared by the whole team. **bold**, __underline__, and {fields} are filled in from the bid. Click a field to add it where your cursor is. A line whose field is blank is left out.</p></div>
@@ -14508,7 +14602,7 @@ async function admSave(){const A=S.adm,d=A.d;const lines=s=>[...new Set(String(s
   try{
     if(A.sec==='company'){await up('general',{...(S.settings.general||{}),companyName:String(d.companyName||'').trim()});const co={};['name','street','city','phone','web','email'].forEach(k=>{const v=String(d['co_'+k]||'').trim();if(v)co[k]=k==='phone'?fmtPhone(v):v});await up('company',co);coApply(co)}
     if(A.sec==='review'){const v={mode:d.mode==='stop'?'stop':'warn',who:d.who||'both',items:lines(d.items),budget:lines(d.budget)};if(!v.items.length)throw new Error('Add at least one item to the main checklist.');await up('review',v)}
-    if(A.sec==='followup'){const days=Math.round(num(d.days)||0),rounds=Math.round(num(d.rounds)??-1);if(days<1)throw new Error('Days between follow-ups has to be at least 1.');if(rounds<0)throw new Error('Enter how many follow-ups (0 or more).');await up('general',{...(S.settings.general||{}),fuDays:days,fuRounds:rounds})}
+    if(A.sec==='followup'){const days=Math.round(num(d.days)||0),rounds=Math.round(num(d.rounds)??-1);if(days<1)throw new Error('Days between follow-ups has to be at least 1.');if(rounds<0)throw new Error('Enter how many follow-ups (0 or more).');const cd=Math.round(num(d.closeDays)??730);if(!(cd>=0))throw new Error('Enter how many days before closing (0 turns it off).');await up('general',{...(S.settings.general||{}),fuDays:days,fuRounds:rounds,autoCloseDays:cd})}
     if(A.sec==='rfq'){await up('rfq_email',{cc:String(d.cc||'').trim(),subject:String(d.subject||''),body:String(d.body||'')})}
     if(A.sec==='map'){const addr=String(d.yard||'').trim();if(!addr)throw new Error('Enter the yard address.');const y=await bmLookup(addr).catch(()=>null);if(!y)throw new Error('Couldn’t find that address. Try adding the city and state.');await up('map',{...(S.settings.map||{}),yard:{addr,lat:y.lat,lng:y.lng}});try{localStorage.removeItem('geo:yard')}catch(e){}}
     if(A.sec==='takeoff'){const L=lines(d.list);if(!L.length)throw new Error('Add at least one report.');await up('general',{...(S.settings.general||{}),tkoReports:L})}
@@ -15059,7 +15153,7 @@ const TO_CHECKS=[['est','Walked the PM through the estimate and quantities'],['s
 S.awards=S.awards||[];S.awf=S.awf||{st:'open'};S.awPend=S.awPend||new Map();
 if(!TABLES.includes('awards'))TABLES.push('awards');
 const canAw=()=>can('awards','edit');
-const awBids=()=>{const ids=new Set(S.awards.map(a=>a.bid_id));return S.bids.filter(b=>!b._new&&(ids.has(b.id)||(b.status==='Awarded'&&live(b))))};
+const awBids=()=>{const ids=new Set(S.awards.map(a=>a.bid_id));return S.bids.filter(b=>!b._new&&(ids.has(b.id)||(b.status==='Awarded'&&live(b)&&!(b.rfq&&b.rfq.oldJob))))};
 function awSeedBuyout(b){const qs=quotesFor(b.id).filter(q=>q.status==='Received'&&num(q.amount)!=null);const g=new Map();
   qs.forEach(q=>{const k=(q.scope||'General')+'|'+qTrade(q);const c=g.get(k);if(!c||num(q.amount)<num(c.amount))g.set(k,q)});
   const rows=[...g.values()].map(q=>({id:newId(),scope:q.scope||'General',trade:qTrade(q),budget:num(q.amount),vendor_id:q.vendor_id||null,vendor:vendorOf(q.vendor_id)?.company||'',bought:null,status:'Not started',po:'',notes:''}));
@@ -17014,7 +17108,7 @@ function crmNext(b){const s=fuState(b);const today=todayStr();
   return {cls:late?'bad':now?'warn':'good',tag:late?`Overdue ${bizDays(s.due,today)}d`:now?'Due today':s.wait?'On track':'Due',txt:s.label,due:s.due,ord:late?0:now?1:3}}
 function crmBoard(){const Y=S.year||new Date().getFullYear();const today=todayStr();const C=S.crm=S.crm||{gc:'',act:15};
   const all=S.bids.filter(b=>statOk(b)&&!b._sample);
-  const out=all.filter(b=>b.status==='Submitted'&&!b.archived_at);
+  const out=all.filter(b=>b.status==='Submitted'&&live(b));
   const sentY=all.filter(b=>crmY(crmSent(b))===Y);
   const decY=all.filter(b=>crmDecided(b)&&crmY(crmDecDate(b))===Y);const won=decY.filter(b=>b.status==='Awarded'),lost=decY.filter(b=>b.status==='Not Awarded');
   const fuY=all.flatMap(b=>(b.follow_ups||[]).filter(f=>crmY(f.date)===Y).map(f=>({f,b})));
