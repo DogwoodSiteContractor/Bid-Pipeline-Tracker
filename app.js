@@ -1853,13 +1853,18 @@ function bpRfq(b,work,admin){
     ${tradesWithVendors.length?`<select class="field" data-act="add-trade"><option value="">+ Add every vendor in a trade…</option>${tradesWithVendors.map(t=>`<option>${esc(t)}</option>`).join('')}</select>`:''}</div>`:''}
   </fieldset>`}
 const WK_TO={none:'Not started',wip:'In progress',done:'Done'};
-function wkTakeoff(b){const w=b.rfq&&b.rfq.work;if(w&&w.takeoff)return w.takeoff;const sc=b.scope_items||[];if(sc.length&&sc.every(x=>x.status==='Complete'||x.status==='N/A'))return 'done';
+// Takeoff status follows the scope takeoff rows when the bid has scopes: all signed off (or N/A) = Done,
+// any scope in progress or signed off = In progress, otherwise Not started. Bids with no scopes use the box itself.
+function wkTakeoffSc(b){const sc=(b.scope_items||[]).filter(x=>x&&x.status!=='N/A');if(!sc.length)return (b.scope_items||[]).length?'done':null;
+  if(sc.every(x=>x.status==='Complete'))return 'done';if(sc.some(x=>x.status==='In Progress'||x.status==='Complete'))return 'wip';return 'none'}
+function wkTakeoff(b){const d=wkTakeoffSc(b);if(d){if(d==='none'&&(isSent(b)||DECIDED.includes(b.status)))return 'done';return d}
+  const w=b.rfq&&b.rfq.work;if(w&&w.takeoff)return w.takeoff;
   return WORK_ST.includes(b.status)||isSent(b)||DECIDED.includes(b.status)?(['Takeoff'].includes(b.status)?'wip':'done'):'none'}
 function bpWork(b,work,admin){const Q=b.quotes||[];const asked=Q.filter(qAsked);const back=asked.filter(q=>q.status!=='Requested').length;const ph=epPhase(b);const tk=wkTakeoff(b);const dis=work?'':' disabled';
   const sc=b.scope_items||[];const signed=sc.filter(x=>x.status==='Complete'||x.status==='N/A').length;const sent=isSent(b);
   const item=(cls,l,v,sub,go)=>`<div class="wk-i ${cls}"><span class="wk-l">${l}</span><div class="wk-v">${v}</div>${sub?`<small>${sub}</small>`:''}${go?`<button class="linkbtn small" data-act="wk-go" data-v="${go}">Go to it ↓</button>`:''}</div>`;
   const chk=`<div class="wk-chk">
-    ${item('wk-'+tk,'Takeoff',`<select class="field sm wk-sel" data-wk="takeoff"${dis}>${Object.entries(WK_TO).map(([k,l])=>`<option value="${k}"${tk===k?' selected':''}>${l}</option>`).join('')}</select>`,sc.length?`${signed} of ${sc.length} scopes signed off`:'no scopes yet','wk-to')}
+    ${item('wk-'+tk,'Takeoff',`<select class="field sm wk-sel" data-wk="takeoff"${dis}>${Object.entries(WK_TO).map(([k,l])=>`<option value="${k}"${(M.tkSign?'done':tk)===k?' selected':''}>${l}</option>`).join('')}</select>${M.tkSign?(()=>{const n=sc.filter(x=>x.status!=='Complete'&&x.status!=='N/A').length;return `<div class="tk-sign"><span class="small">Sign off the <b>${n}</b> open scope${n===1?'':'s'} as</span><input class="field sm" id="tk-sign-init" maxlength="4" value="${esc(myInitials())}" aria-label="Your initials"><button class="btn sm primary" data-act="tk-sign-confirm">Sign off</button><button class="btn sm ghost" data-act="tk-sign-cancel">Cancel</button></div>`})():''}`,sc.length?`${signed} of ${sc.length} scopes signed off`:'no scopes yet','wk-to')}
     ${item(asked.length?(back===asked.length?'wk-done':'wk-wip'):'wk-none','Quotes',asked.length?`<b>${back} of ${asked.length}</b> back`:'<b>None requested</b>',asked.length?(back===asked.length?'all quotes are in':`${asked.length-back} still out · updates from Scopes & RFQs`):'request them on Scopes & RFQs','wk-q')}
     ${item(ph==='ns'?'wk-none':['rr','ir','ok','sent'].includes(ph)?'wk-done':'wk-wip','Estimate',`<b>${ph==='ns'?'Not started':ph==='ip'?'In progress':'Done'}</b>`,estOn()&&!b._sample&&typeof estOf==='function'&&estOf(b.id)?'built in the app':'','wk-ep')}
     ${item(['rr','ir','ok'].includes(ph)||sent?'wk-done':'wk-none','Ready for review',`<b>${ph==='ir'?'In review':ph==='ok'?'Approved to send':['rr'].includes(ph)?'Yes, waiting on review':sent?'Reviewed':'Not yet'}</b>`,ph==='rr'||ph==='ir'?'the precon manager sees it in his review list':'','wk-ep')}
@@ -1871,9 +1876,26 @@ function bpWork(b,work,admin){const Q=b.quotes||[];const asked=Q.filter(qAsked);
   return chk+sec('wk-to','Takeoff',`${WK_TO[tk]}${sc.length?` · ${signed} of ${sc.length} scopes signed off`:''}`,bpTakeoff(b,work))
     +sec('wk-q','Quotes',asked.length?`${back} of ${asked.length} back`:'none requested',bpQuotes(b,work,admin))
     +sec('wk-ep','Estimate & proposal',`${EP_LABEL[ph]}${bidValue(b)?' · '+money(bidValue(b)):''}`,bpEstProp(b,work))}
-document.addEventListener('change',e=>{const t=e.target;if(!(t.dataset&&t.dataset.wk&&M&&M.kind==='bid'))return;const b=M.draft;const r=rfqOf(b);r.work={...(r.work||{}),[t.dataset.wk]:t.value};
+document.addEventListener('change',e=>{const t=e.target;if(!(t.dataset&&t.dataset.wk&&M&&M.kind==='bid'))return;const b=M.draft;const r=rfqOf(b);
+  // with scopes, the Takeoff box drives the scope rows instead of keeping its own value
+  if(t.dataset.wk==='takeoff'&&wkTakeoffSc(b)){const open=(b.scope_items||[]).filter(x=>x&&x.status!=='Complete'&&x.status!=='N/A');
+    if(r.work&&r.work.takeoff){r.work={...r.work};delete r.work.takeoff}
+    if(t.value==='done'){if(open.length){M.tkSign=true;renderModal();setTimeout(()=>$('#tk-sign-init')?.focus(),30);return}}
+    else if(t.value==='wip'){open.forEach(x=>{if((x.status||'Not Started')==='Not Started')x.status='In Progress'})}
+    else{const signed=(b.scope_items||[]).filter(x=>x&&x.status==='Complete').length;open.forEach(x=>{if(x.status==='In Progress')x.status='Not Started'});if(signed)toast(`${signed} signed-off scope${signed===1?' stays':'s stay'} signed off. Reopen ${signed===1?'it':'them'} below to start over.`)}
+    M.tkSign=false;if(t.value!=='none'&&['Project Created','RFQ Sent'].includes(b.status))b.status='Takeoff';if(t.value==='none'&&b.status==='Takeoff'&&!(b.scope_items||[]).some(x=>x&&x.status==='Complete'))b.status='RFQ Sent';
+    if(!b._new)bpSaveUI('Editing…');renderModal();return}
+  r.work={...(r.work||{}),[t.dataset.wk]:t.value};
   if(t.dataset.wk==='takeoff'){if(t.value!=='none'&&['Project Created','RFQ Sent'].includes(b.status))b.status='Takeoff';if(t.value==='none'&&b.status==='Takeoff')b.status='RFQ Sent'}
   if(!b._new)bpSaveUI('Editing…');renderModal()});
+document.addEventListener('click',async e=>{const t=e.target instanceof Element&&e.target.closest('[data-act=tk-sign-confirm],[data-act=tk-sign-cancel]');if(!t||!M||M.kind!=='bid')return;e.stopPropagation();
+  if(t.dataset.act==='tk-sign-cancel'){M.tkSign=false;renderModal();return}
+  const b=M.draft;const ini=($('#tk-sign-init')?.value||'').trim().toUpperCase();if(!/^[A-Z]{1,4}$/.test(ini)){toast('Enter your initials (letters only).');return}
+  const ms=(b.scope_items||[]).filter(x=>x&&x.status!=='Complete'&&x.status!=='N/A');const prev=ms.map(x=>clone(x));const at=new Date().toISOString();
+  ms.forEach(x=>Object.assign(x,{status:'Complete',signed_initials:ini,signed_by_name:myName(),signed_by_user:S.session.user.id,signed_by_estimator_id:myEst()?.id||null,signed_at:at}));M.tkSign=false;
+  const r=rfqOf(b);if(r.work&&r.work.takeoff){r.work={...r.work};delete r.work.takeoff}if(['Project Created','RFQ Sent'].includes(b.status))b.status='Takeoff';
+  if(b._new){renderModal();toast('Signed off. Create the bid to keep it.');return}
+  try{await saveBid();renderModal();toast(`Takeoff done: ${ms.length} scope${ms.length===1?'':'s'} signed off by ${ini}`)}catch(err){ms.forEach((x,k)=>{Object.keys(x).forEach(key=>delete x[key]);Object.assign(x,prev[k])});renderModal();toast(errMsg(err))}},true);
 // opening a section closes the others (the summary click is handled here so the choice survives redraws)
 document.addEventListener('click',e=>{if(!(e.target instanceof Element)||!M||M.kind!=='bid')return;const go=e.target.closest('[data-act=wk-go]');const sum=!go&&e.target.closest('.wk-sec>summary');if(!go&&!sum)return;
   e.preventDefault();const id=go?go.dataset.v:sum.parentElement.id;M.wkOpen=go?id:(M.wkOpen===id?null:id);renderModal();
@@ -5162,7 +5184,7 @@ document.addEventListener('change',e=>{
   if(t.dataset.plink!=null){linkEstimator(t.dataset.plink,t.value);return}
   if(t.dataset.pname){setProfileName(t.dataset.pname,t.value.trim());return}
   if(M&&t.dataset.bf){if(t.dataset.bf==='lead_estimator_id'&&M.kind==='bid'&&Array.isArray(M.draft.support_estimator_ids))M.draft.support_estimator_ids=M.draft.support_estimator_ids.filter(x=>x!==M.draft.lead_estimator_id);if(t.dataset.bf==='status'||t.dataset.bf==='lead_estimator_id')renderModal();return}
-  if(M&&t.dataset.sf&&t.dataset.sf.endsWith('.perform')){renderModal();return}
+  if(M&&t.dataset.sf&&(t.dataset.sf.endsWith('.perform')||t.dataset.sf.endsWith('.status'))){renderModal();return}
   if(M&&t.dataset.cp&&t.dataset.cp.endsWith('.status')){const id=t.dataset.cp.split('.')[0];const p=M.draft.client_proposals[id];if(p.status==='Sent'&&!p.sent_date)p.sent_date=todayStr();renderModal();return}
   if(M&&t.dataset.cp&&/amount/.test(t.dataset.cp)){renderModal();return}
   if(M&&t.dataset.qf&&t.dataset.qf.endsWith('.status')){const q=M.draft.quotes[+t.dataset.qf.split('.')[0]];

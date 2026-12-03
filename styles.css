@@ -3757,3 +3757,7 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 .ar-btns kbd{font:600 10.5px/1 inherit;padding:2px 5px;border:1px solid var(--line);border-radius:4px;color:var(--ink-3);background:var(--surface-2)}
 .ar-btns .btn.good kbd{color:inherit;border-color:currentColor;background:transparent;opacity:.8}
 @media (max-width:640px){.ar-btns{grid-template-columns:repeat(2,1fr)}}
+
+/* Working tab: sign off every open scope from the Takeoff box */
+.tk-sign{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.tk-sign .field{width:62px;text-transform:uppercase;font-weight:700}
