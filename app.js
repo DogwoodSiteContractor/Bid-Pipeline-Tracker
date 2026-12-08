@@ -442,7 +442,7 @@ function renderNow(){if(typeof S!=='undefined'&&S.quotes&&!sbxOn()&&S.quotes.som
   if(role()==='pending'){top.hidden=true;main.innerHTML=pendingScreen();return}
   top.hidden=false;if(S.settings.company!==coApply.last){coApply.last=S.settings.company;coApply(S.settings.company)}renderTop();
   const a=document.activeElement;const fid=a&&a.id&&main.contains(a)?a.id:null;const pos=fid?a.selectionStart:null;const pe=fid?a.selectionEnd:null;const raw=fid&&a.tagName==='INPUT'&&a.type==='text'?a.value:null;
-  const views={chores:vChores,reports:vReports,awards:vAwards,award:vAward,admin:vAdmin,btpl:vBtpl,workload:vWorkload,positions:vPositions,grabs:vGrabs,lists:vLists,vendor:vVendor,vboard:vVboard,plan:vPlan,fun:vFun,help:vHelp,dev:vDev,teampm:vTeamPm,teamoffice:vTeamOffice,access:vAccess,acct:vAcct,dashboard:vDashboard,pipeline:vPipeline,jobs:vJobs,job:vJob,estimators:vEstimators,clients:vClients,vendors:vVendors,scopes:vScopes,team:vTeam,calc:vCalc,cb:vCb,tw:vTw,estimate:vEstimate,estimates:vEstimates,settings:vSettings};
+  const views={email:vMail,chores:vChores,reports:vReports,awards:vAwards,award:vAward,admin:vAdmin,btpl:vBtpl,workload:vWorkload,positions:vPositions,grabs:vGrabs,lists:vLists,vendor:vVendor,vboard:vVboard,plan:vPlan,fun:vFun,help:vHelp,dev:vDev,teampm:vTeamPm,teamoffice:vTeamOffice,access:vAccess,acct:vAcct,dashboard:vDashboard,pipeline:vPipeline,jobs:vJobs,job:vJob,estimators:vEstimators,clients:vClients,vendors:vVendors,scopes:vScopes,team:vTeam,calc:vCalc,cb:vCb,tw:vTw,estimate:vEstimate,estimates:vEstimates,settings:vSettings};
   const navOk=v=>navGroups().some(g=>g[2].includes(v));
   if(!navOk(S.view))S.view=navItems()[0][0];
   const keep=[...main.querySelectorAll('[data-keepscroll]')].map(e=>[e.id,e.scrollTop,e.scrollLeft,e.dataset.ksel||'']);
@@ -8886,6 +8886,7 @@ function navGroups(){const g=[];
   if(can('dash'))g.push(['dashboard',onlyMine()?'My dashboard':scopeView()?'Dashboard':role()==='board'?'Board dashboard':'Dashboard',['dashboard']]);
   if(!can('dash')&&!tabOff('reports'))g.push(['reports','Reports',['reports']]);
   if(can('bids')){const n=typeof grabCount==='function'?grabCount():0;SUBNAV_LABEL.pipeline=onlyMine()?'My bids':'Pipeline';SUBNAV_LABEL.grabs='Up for grabs'+(n?` (${n})`:'');SUBNAV_LABEL.workload='Workload';SUBNAV_LABEL.btpl='Bid templates';{const me=myEst();const lt=(S.chores||[]).filter(c=>!c.lib&&!crDone(c)&&c.due_date&&daysUntil(c.due_date)<0&&(crMgr()||(me&&c.estimator_id===me.id))).length;SUBNAV_LABEL.chores=(crMgr()?'Chores':'My chores')+(lt?` (${lt} late)`:'')}g.push(['pipeline',(onlyMine()?'My bids':'Pipeline')+(n?` <span class="nav-badge" title="${n} up for grabs">${n}</span>`:''),['pipeline','grabs','workload','chores',...(btplCan()||btplList().length?['btpl']:[])]])}
+  if(can('bids'))g.push(['email','Email',['email']]);
   const twFree=!!(S.twBid&&!byId(S.bids,S.twBid));const est=[...(can('estimates')?['estimates','estimate',...(twFree?[]:['tw'])]:[]),...(can('codebook')?['cb']:[]),...(can('codebook','edit')?['settings','scopes']:[])];
   if(est.length)g.push([est[0],'Estimates',est.includes('cb')&&!est.includes('estimates')?[...est]:est]);
   if(can('awards'))g.push(['awards','Awarded',['awards','award']]);
@@ -9553,7 +9554,7 @@ async function msTest(){const X=S.ms;X.testing=true;X.test={};render();const T=X
   const go=async(k,fn)=>{try{T[k]={ok:true,msg:await fn()}}catch(e){T[k]={ok:false,msg:errMsg(e)}}render()};
   await go('me',async()=>{const m=await msApi('/me?$select=displayName,mail');X.me=m;return m.mail||'ok'});
   await go('inbox',async()=>{const f=await msApi('/me/mailFolders/inbox?$select=totalItemCount,unreadItemCount');return `${f.totalItemCount} emails, ${f.unreadItemCount} unread`});
-  await go('shared',async()=>{const f=await msApi(`/users/${encodeURIComponent(shared)}/mailFolders/inbox?$select=totalItemCount,unreadItemCount`);return `${shared}: ${f.totalItemCount} emails, ${f.unreadItemCount} unread`});
+  await go('shared',async()=>{const E=emS();E.grp=null;const g=await emGroup();if(!g)throw new Error(E.needGroup?'needs the Group.ReadWrite.All permission approved (see Email tab)':E.err||'not found');const r=await msJ(`/groups/${g.id}/threads?$top=5&$select=id`,{},true);return `${emGroupMail()} group: can read conversations`});
   await go('cal',async()=>{const e=await msApi('/me/events?$top=1&$select=subject');return 'can read and add events'});
   await go('sp',async()=>{const d=await msApi('/sites/root?$select=displayName,webUrl');return d.displayName||d.webUrl||'ok'});
   await go('send',async()=>{const to=(X.me&&X.me.mail)||S.session.user.email;await msApi('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject:'Bid Pipeline: Microsoft 365 test',body:{contentType:'Text',content:'This is a test from the Bid Pipeline app. If you got it, sending from the app works.'},toRecipients:[{emailAddress:{address:to}}]},saveToSentItems:true})});return 'sent to '+to+'; check your inbox'});
@@ -9562,6 +9563,179 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   if(a==='ms-connect'){S.ms={};msConnect().catch(er=>toast(errMsg(er)))}
   else if(a==='ms-test')msTest();
   else if(a==='ms-off'){msSave(null);S.ms={};render();toast('Disconnected from Microsoft 365 on this computer')}});
+/* ===================================================================================================
+   EMAIL TAB (Microsoft Graph, delegated). Your own mailbox and folders, plus the Estimating@ group
+   (needs Group.ReadWrite.All). Mail stays in Microsoft: nothing is stored in Supabase. Attachments go
+   from Outlook to your computer or straight to the project's SharePoint folder.
+   =================================================================================================== */
+const EM_GROUP_SCOPE='Group.ReadWrite.All';
+const emGroupMail=()=>(S.settings.general&&S.settings.general.msGroupMail)||'estimating@dogwoodsite.com';
+const EM_SEL='id,subject,from,receivedDateTime,isRead,hasAttachments,bodyPreview,flag,conversationId,webLink';
+const emS=()=>S.em||(S.em={box:'me',folder:'inbox',folders:null,kids:{},open:{},list:[],q:'',sel:null,msg:null});
+// a token that also carries the group permission (asked for with the saved refresh token, so no new sign-in)
+async function msAccessGroup(){const t=msTok();if(!t)return null;if(t.grp&&t.grp.exp>Date.now())return t.grp.access;if(!t.refresh)return null;
+  const c=msCfg();const r=await fetch(`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:c.client,grant_type:'refresh_token',refresh_token:t.refresh,scope:MS_SCOPES+' '+EM_GROUP_SCOPE})});
+  const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error_description||j.error||'group sign-in failed');e.needGroup=/AADSTS65001|AADSTS90094|AADSTS65004|consent|approv/i.test(e.message);throw e}
+  const n={...t,grp:{access:j.access_token,exp:Date.now()+((j.expires_in||3600)-60)*1000}};if(j.refresh_token)n.refresh=j.refresh_token;msSave(n);return j.access_token}
+async function msRaw(path,opt={},grp){const a=grp?await msAccessGroup():await msAccess();if(!a)throw new Error('Not connected to Microsoft. Connect on My profile.');
+  return fetch(path.startsWith('http')?path:'https://graph.microsoft.com/v1.0'+path,{...opt,headers:{Authorization:'Bearer '+a,...(opt.headers||{})}})}
+async function msJ(path,opt={},grp){const r=await msRaw(path,{...opt,headers:{...(opt.body&&typeof opt.body==='string'?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}},grp);
+  if(r.status===202||r.status===204)return null;const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error((j.error&&j.error.message)||('Microsoft returned '+r.status));e.status=r.status;throw e}return j}
+const emWhen=d=>{const t=new Date(d);const n=new Date();if(n.toDateString()===t.toDateString())return t.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});const y=new Date(n);y.setDate(n.getDate()-1);if(y.toDateString()===t.toDateString())return 'Yesterday';return t.toLocaleDateString('en-US',n.getFullYear()===t.getFullYear()?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'2-digit'})};
+const emAddr=a=>a&&a.emailAddress?a.emailAddress:{name:'',address:''};
+const emWho=a=>{const e=emAddr(a);return e.name||e.address||'(unknown)'};
+const emSize=n=>n>1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB';
+// which bid an email is about: project name in the subject or preview, helped by the sender's company
+function emMatch(subj,prev,from){const txt=' '+String(subj+' '+(prev||'')).toLowerCase().replace(/[^a-z0-9#&]+/g,' ')+' ';const dom=String(from||'').split('@')[1]||'';let best=null,bs=0;
+  for(const b of S.bids){if(b._new||b.archived_at)continue;const nm=String(b.name||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/[^a-z0-9#&]+/g,' ').trim();if(nm.length<4)continue;
+    let sc=0;if(txt.includes(' '+nm+' '))sc=10+nm.length/10;else{const w=nm.split(' ').filter(x=>x.length>2&&!/^(the|and|phase|ph|site|road|rd|drive|dr|at|of|for|budget)$/.test(x));if(w.length>=2&&w.every(x=>txt.includes(' '+x+' ')))sc=6+w.length}
+    if(!sc)continue;if(dom&&(b.client_ids||[]).some(id=>{const c=byId(S.clients,id);return c&&JSON.stringify([c.email,c.contacts]).toLowerCase().includes('@'+dom)}))sc+=3;
+    if(!DECIDED.includes(b.status))sc+=1;if(sc>bs){bs=sc;best=b}}return best}
+/* ----- loading ----- */
+async function emLoadFolders(){const E=emS();try{const r=await msJ('/me/mailFolders?$top=100&$select=id,displayName,unreadItemCount,totalItemCount,childFolderCount,wellKnownName');E.folders=(r.value||[]);E.err=null}catch(e){E.err=errMsg(e);E.folders=E.folders||[]}render()}
+async function emLoadKids(id){const E=emS();try{const r=await msJ(`/me/mailFolders/${id}/childFolders?$top=100&$select=id,displayName,unreadItemCount,totalItemCount,childFolderCount`);E.kids[id]=r.value||[]}catch(e){E.kids[id]=[];toast(errMsg(e))}render()}
+async function emLoadList(more){const E=emS();const key=E.box+'|'+E.folder+'|'+E.q;E.loading=true;if(!more){E.next=null}render();
+  try{let r;if(E.box==='grp'){const g=await emGroup();if(!g)return;r=await msJ(more&&E.next?E.next:`/groups/${g.id}/threads?$top=40&$select=id,topic,lastDeliveredDateTime,preview,hasAttachments,uniqueSenders`,{},true)}
+    else if(E.q)r=await msJ(more&&E.next?E.next:`/me/messages?$search=${encodeURIComponent('"'+E.q.replace(/"/g,'')+'"')}&$top=40&$select=${EM_SEL}`);
+    else r=await msJ(more&&E.next?E.next:`/me/mailFolders/${E.folder}/messages?$top=40&$select=${EM_SEL}&$orderby=receivedDateTime desc`);
+    if(key!==E.box+'|'+E.folder+'|'+E.q)return;const v=r.value||[];E.list=more?[...E.list,...v]:v;E.next=r['@odata.nextLink']||null;E.err=null;E.stamp=Date.now()}
+  catch(e){if(e.needGroup)E.needGroup=true;else E.err=errMsg(e)}finally{E.loading=false;render()}}
+async function emGroup(){const E=emS();if(E.grp)return E.grp;try{const r=await msJ(`/groups?$filter=${encodeURIComponent(`mail eq '${emGroupMail()}'`)}&$select=id,displayName,mail`,{},true);E.grp=(r.value||[])[0]||null;if(!E.grp)E.err=`No Microsoft 365 group found for ${emGroupMail()}.`;E.needGroup=false;return E.grp}
+  catch(e){if(e.needGroup)E.needGroup=true;else E.err=errMsg(e);return null}}
+async function emOpen(id){const E=emS();E.sel=id;E.msg={loading:true};E.compose=null;E.save=null;render();
+  try{if(E.box==='grp'){const g=await emGroup();const r=await msJ(`/groups/${g.id}/threads/${id}/posts?$expand=attachments`,{},true);const th=E.list.find(x=>x.id===id)||{};E.msg={thread:true,id,subject:th.topic||'(no subject)',posts:r.value||[]}}
+    else{const m=await msJ(`/me/messages/${id}?$select=subject,from,toRecipients,ccRecipients,receivedDateTime,body,hasAttachments,webLink,isRead,flag,conversationId,bodyPreview`);
+      let att=[];if(m.hasAttachments||/cid:/i.test(m.body&&m.body.content||'')){const a=await msJ(`/me/messages/${id}/attachments?$select=id,name,size,contentType,isInline`);att=a.value||[]}
+      let html=m.body&&m.body.content||'';const inl=att.filter(a=>a.isInline&&/^image\//.test(a.contentType||'')&&a.size<2e6);
+      for(const a of inl){try{const f=await msJ(`/me/messages/${id}/attachments/${a.id}`);if(f.contentId&&f.contentBytes)html=html.split('cid:'+f.contentId).join(`data:${f.contentType};base64,${f.contentBytes}`)}catch(e){}}
+      E.msg={...m,html,att:att.filter(a=>!a.isInline||!inl.includes(a)||!/cid:/.test(m.body.content))};if(!m.isRead){msJ(`/me/messages/${id}`,{method:'PATCH',body:JSON.stringify({isRead:true})}).catch(()=>{});const l=E.list.find(x=>x.id===id);if(l)l.isRead=true;emFolderBump(-1)}}}
+  catch(e){E.msg={err:errMsg(e)}}if(E.sel===id)render()}
+function emFolderBump(d){const E=emS();const all=[...(E.folders||[]),...Object.values(E.kids).flat()];const f=all.find(x=>x.id===E.folder||x.wellKnownName===E.folder);if(f&&f.unreadItemCount!=null)f.unreadItemCount=Math.max(0,f.unreadItemCount+d)}
+/* ----- view ----- */
+function vMail(){const E=emS();const t=msTok();
+  if(!t)return `<div class="page-h"><h1>Email</h1></div><div class="panel pad em-connect"><h3>Connect your Microsoft account</h3><p>See your Outlook email here, with each email matched to its bid, and save attachments straight to the project’s SharePoint folder.</p><button class="btn primary" data-act="ms-connect">Connect Microsoft</button></div>`;
+  if(E.folders==null&&!E.fLoading){E.fLoading=true;emLoadFolders();emLoadList()}
+  const fl=f=>{const on=E.box==='me'&&(E.folder===f.id||E.folder===f.wellKnownName);const kids=E.kids[f.id];const op=E.open[f.id];
+    return `<div class="em-f"><button class="em-fb${on?' on':''}" data-act="em-folder" data-id="${f.id}">${f.childFolderCount?`<span class="em-tw" data-act="em-twist" data-id="${f.id}">${op?'▾':'▸'}</span>`:'<span class="em-tw"></span>'}<span class="em-fn">${esc(f.displayName)}</span>${f.unreadItemCount?`<b>${f.unreadItemCount}</b>`:''}</button>${op&&kids?`<div class="em-kids">${kids.map(fl).join('')}</div>`:''}</div>`};
+  const order=['inbox','drafts','sentitems','deleteditems','archive','junkemail'];const F=(E.folders||[]).slice().sort((a,b)=>{const ia=order.indexOf(a.wellKnownName),ib=order.indexOf(b.wellKnownName);return (ia<0?99:ia)-(ib<0?99:ib)||String(a.displayName).localeCompare(b.displayName)});
+  const rail=`<div class="em-rail"><button class="btn primary em-new" data-act="em-new">✉ New email</button>
+    <div class="em-sec">${esc((S.ms&&S.ms.me&&(S.ms.me.mail||S.ms.me.displayName))||'My mailbox')}</div>${E.folders==null?'<p class="dim small" style="padding:6px 10px">Loading…</p>':F.map(fl).join('')}
+    <div class="em-sec">Shared</div><button class="em-fb${E.box==='grp'?' on':''}" data-act="em-grp"><span class="em-tw">👥</span><span class="em-fn">${esc(emGroupMail().split('@')[0])}@</span></button></div>`;
+  const items=E.list.map(m=>{const g=E.box==='grp';const subj=g?m.topic:m.subject;const prev=g?m.preview:m.bodyPreview;const from=g?(m.uniqueSenders||[]).join(', '):emWho(m.from);const fa=g?'':emAddr(m.from).address;const bid=emMatch(subj||'',prev,fa);const unread=!g&&!m.isRead;
+    return `<button class="em-row${unread?' unread':''}${E.sel===m.id?' on':''}" data-act="em-open" data-id="${m.id}"><div class="em-r1"><b>${esc(from)}</b><time>${emWhen(g?m.lastDeliveredDateTime:m.receivedDateTime)}</time></div><div class="em-r2">${!g&&m.flag&&m.flag.flagStatus==='flagged'?'<span class="em-flag">⚑</span>':''}${esc(subj||'(no subject)')}${m.hasAttachments?' <span title="Attachments">📎</span>':''}</div><div class="em-r3">${bid?`<span class="em-bid">${esc(bid.name)}</span>`:''}${esc(String(prev||'').slice(0,120))}</div></button>`}).join('');
+  const fname=E.box==='grp'?emGroupMail():E.q?`Search: “${E.q}”`:((F.find(f=>f.id===E.folder||f.wellKnownName===E.folder)||Object.values(E.kids).flat().find(f=>f.id===E.folder)||{}).displayName||'Inbox');
+  const list=`<div class="em-list"><div class="em-lh"><input class="field sm" type="search" id="em-q" data-emq value="${esc(E.qDraft??E.q)}" placeholder="Search all mail (Enter)" aria-label="Search mail"><div class="em-lt"><b>${esc(fname)}</b><button class="linkbtn small" data-act="em-refresh" title="Check for new mail">↻ Refresh</button></div></div>
+    <div class="em-rows" id="em-rows" data-keepscroll>${E.needGroup&&E.box==='grp'?emNeedGroup():E.err&&!E.list.length?`<div class="notice bad" style="margin:10px">${esc(E.err)}</div>`:items||(E.loading?'<p class="dim small" style="padding:14px">Loading…</p>':'<p class="dim small" style="padding:14px">Nothing here.</p>')}
+    ${E.next?`<button class="btn sm em-more" data-act="em-more"${E.loading?' disabled':''}>${E.loading?'Loading…':'Load more'}</button>`:''}</div></div>`;
+  return `<div class="em">${rail}${list}<div class="em-read">${emRead()}</div></div>`}
+function emNeedGroup(){return `<div class="em-need"><b>The ${esc(emGroupMail())} group needs one more Microsoft approval</b><p>Add the <b>Group.ReadWrite.All</b> delegated permission to the Bid Pipeline app in Entra (API permissions), then have Vector Choice click <b>Grant admin consent</b>. After that, click below. No new sign-in needed.</p><button class="btn sm" data-act="em-grp">Try again</button></div>`}
+function emRead(){const E=emS();const m=E.msg;if(E.compose)return emComposeHtml();
+  if(!m)return `<div class="ibx-empty"><div>✉</div><b>Pick an email</b><p>Emails that mention one of your bids show the bid’s name in green.</p></div>`;
+  if(m.loading)return '<div class="ibx-empty"><p>Opening…</p></div>';if(m.err)return `<div class="notice bad" style="margin:20px">${esc(m.err)}</div>`;
+  if(m.thread){const bid=emMatch(m.subject,(m.posts[0]&&m.posts[0].body&&m.posts[0].body.content||'').replace(/<[^>]+>/g,' ').slice(0,400),'');
+    return `<div class="em-head"><h3>${esc(m.subject)}</h3>${emBidBar(bid)}<div class="ibx-tools"><button class="btn sm" data-act="em-greply">↩ Reply to the group</button></div></div>
+      <div class="em-posts">${m.posts.map((p,i)=>`<div class="em-post"><div class="ibx-from"><span class="ibx-av">${esc((emWho(p.from)[0]||'?').toUpperCase())}</span><div><b>${esc(emWho(p.from))}</b> <span class="dim small">&lt;${esc(emAddr(p.from).address)}&gt;</span><div class="small dim">${new Date(p.receivedDateTime||p.createdDateTime).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div></div></div>
+        ${emFrame(p.body&&p.body.content||'',p.body&&p.body.contentType)}${emAttHtml((p.attachments||[]).filter(a=>!a.isInline),{post:i})}</div>`).join('')}</div>`}
+  const bid=emMatch(m.subject||'',m.bodyPreview,emAddr(m.from).address);const fl=m.flag&&m.flag.flagStatus==='flagged';
+  return `<div class="em-head"><div class="ibx-subj"><h3>${esc(m.subject||'(no subject)')}</h3></div>
+    <div class="ibx-from"><span class="ibx-av">${esc((emWho(m.from)[0]||'?').toUpperCase())}</span><div><b>${esc(emWho(m.from))}</b> <span class="dim">&lt;${esc(emAddr(m.from).address)}&gt;</span>
+      <div class="small dim">To ${esc((m.toRecipients||[]).map(emWho).join(', ')||'—')}${(m.ccRecipients||[]).length?' · Cc '+esc(m.ccRecipients.map(emWho).join(', ')):''} · ${new Date(m.receivedDateTime).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div></div></div>
+    ${emBidBar(bid)}
+    <div class="ibx-tools"><button class="btn sm" data-act="em-reply" data-v="reply">↩ Reply</button><button class="btn sm" data-act="em-reply" data-v="replyAll">↩↩ Reply all</button><button class="btn sm" data-act="em-reply" data-v="forward">↪ Forward</button>
+      <span class="em-sep"></span><button class="btn sm ghost" data-act="em-unread" title="Mark as unread">● Unread</button><button class="btn sm ghost${fl?' on-soft':''}" data-act="em-flagit">⚑ ${fl?'Flagged':'Flag'}</button><button class="btn sm ghost" data-act="em-del" title="Move to Deleted Items">🗑 Delete</button>${m.webLink?`<a class="btn sm ghost" href="${esc(m.webLink)}" target="_blank" rel="noopener">Open in Outlook ↗</a>`:''}</div></div>
+    ${emAttHtml(m.att||[],{})}${emFrame(m.html,m.body&&m.body.contentType)}`}
+function emBidBar(b){if(!b)return '';const st=stLabelB(b);return `<div class="em-bidbar"><span>📁 <b>${esc(b.name)}</b> <span class="dim">· ${esc(st)}${b.due_date?' · due '+fmtShort(b.due_date):''}${b.client_ids&&b.client_ids.length?' · '+esc(clientsLine(b,2)):''}</span></span><span><button class="btn sm" data-act="open-bid" data-id="${b.id}">Open bid</button>${folderOk(rfqOf(b).folder)?`<a class="btn sm ghost" href="${esc(rfqOf(b).folder)}" target="_blank" rel="noopener">📁 Folder</a>`:''}</span></div>`}
+function emAttHtml(L,o){if(!L.length)return '';const E=emS();
+  return `<div class="em-att">${L.map((a,i)=>`<span class="em-chip"><span>📄 ${esc(a.name)} <small>${emSize(a.size||0)}</small></span><button class="linkbtn small" data-act="em-dl" data-i="${i}" data-post="${o.post??''}">Download</button><button class="linkbtn small" data-act="em-sp" data-i="${i}" data-post="${o.post??''}">Save to SharePoint</button></span>`).join('')}${L.length>1?`<button class="btn sm" data-act="em-sp" data-i="all" data-post="${o.post??''}">Save all ${L.length} to SharePoint</button>`:''}</div>${E.save?emSaveHtml():''}`}
+function emFrame(html,type){const body=String(type||'').toLowerCase()==='text'?`<pre style="white-space:pre-wrap;font:14px/1.5 system-ui,sans-serif">${esc(html)}</pre>`:String(html||'').replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<(iframe|object|embed|form)[\s\S]*?>/gi,'');
+  const doc=`<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#1d2420;background:#fff;margin:16px;word-wrap:break-word}img{max-width:100%;height:auto}table{max-width:100%}</style></head><body>${body}</body></html>`;
+  return `<iframe class="em-frame" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin" referrerpolicy="no-referrer" srcdoc="${esc(doc)}" onload="try{this.style.height=Math.max(220,this.contentDocument.documentElement.scrollHeight+20)+'px'}catch(e){}"></iframe>`}
+/* ----- saving attachments ----- */
+function emSaveHtml(){const E=emS();const x=E.save;const bids=S.bids.filter(b=>!b._new&&!b.archived_at&&folderOk(rfqOf(b).folder)).sort((a,b)=>String(a.name).localeCompare(b.name));
+  return `<div class="em-save"><b>Save ${x.names.length===1?esc(x.names[0]):x.names.length+' attachments'} to SharePoint</b>
+    <div class="em-save-r"><label class="f"><span class="f-lab">Project folder</span><select class="field sm" data-ems="bid"><option value="">Pick a bid…</option>${bids.map(b=>`<option value="${b.id}"${x.bid===b.id?' selected':''}>${esc(b.name)}</option>`).join('')}<option value="__link"${x.bid==='__link'?' selected':''}>Paste a SharePoint folder link…</option></select></label>
+    ${x.bid==='__link'?`<label class="f"><span class="f-lab">Folder link</span><input class="field sm" data-ems="link" value="${esc(x.link||'')}" placeholder="https://…sharepoint.com/…"></label>`:''}
+    <label class="f"><span class="f-lab">Subfolder <em class="dim">(optional)</em></span><input class="field sm" data-ems="sub" value="${esc(x.sub||'')}" placeholder="e.g. Addenda, Quotes, Plans" list="em-subs"><datalist id="em-subs"><option>Addenda</option><option>Quotes</option><option>Plans</option><option>Correspondence</option></datalist></label></div>
+    ${x.msg?`<p class="small ${x.err?'bad':'good'}">${esc(x.msg)}</p>`:''}
+    <div class="adders"><button class="btn sm primary" data-act="em-sp-go"${x.busy?' disabled':''}>${x.busy?'Saving…':'Save'}</button><button class="btn sm ghost" data-act="em-sp-x">${x.done?'Close':'Cancel'}</button></div>
+    ${bids.length?'':'<p class="hint">No bids have a project folder link yet. Add one on the bid (Project folder), or paste a folder link.</p>'}</div>`}
+async function emAttBlob(a,post){const E=emS();const m=E.msg;
+  if(m.thread){const p=m.posts[+post];let b64=a.contentBytes;if(!b64){const g=await emGroup();const f=await msJ(`/groups/${g.id}/threads/${m.id}/posts/${p.id}/attachments/${a.id}`,{},true);b64=f.contentBytes}
+    const bin=atob(b64||'');const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:a.contentType||'application/octet-stream'})}
+  const r=await msRaw(`/me/messages/${m.id}/attachments/${a.id}/$value`);if(!r.ok)throw new Error('Couldn’t download '+a.name+' ('+r.status+')');return await r.blob()}
+const emAttList=post=>{const m=emS().msg;return m.thread?(m.posts[+post].attachments||[]).filter(a=>!a.isInline):(m.att||[])};
+async function emSpTarget(x){const link=x.bid==='__link'?x.link:rfqOf(byId(S.bids,x.bid)||{}).folder;if(!folderOk(link))throw new Error('Pick a bid with a project folder link, or paste a folder link.');
+  const enc='u!'+btoa(unescape(encodeURIComponent(link.trim()))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-');
+  const it=await msJ(`/shares/${enc}/driveItem?$select=id,name,folder,parentReference,webUrl`);if(!it.folder)throw new Error('That link is a file, not a folder. Use the folder’s link.');
+  let drive=it.parentReference.driveId,id=it.id;const sub=String(x.sub||'').trim().replace(/[\\/:*?"<>|]+/g,' ').trim();
+  if(sub){try{const f=await msJ(`/drives/${drive}/items/${id}/children`,{method:'POST',body:JSON.stringify({name:sub,folder:{},'@microsoft.graph.conflictBehavior':'fail'})});id=f.id}
+    catch(e){if(e.status!==409)throw e;const f=await msJ(`/drives/${drive}/items/${id}:/${encodeURIComponent(sub)}`);id=f.id}}
+  return {drive,id}}
+async function emUpload(t,name,blob){const nm=String(name).replace(/[\\/:*?"<>|#%]+/g,' ').trim()||'file';
+  if(blob.size<=4e6){return msJ(`/drives/${t.drive}/items/${t.id}:/${encodeURIComponent(nm)}:/content?@microsoft.graph.conflictBehavior=rename`,{method:'PUT',body:blob,headers:{'Content-Type':blob.type||'application/octet-stream'}})}
+  const s=await msJ(`/drives/${t.drive}/items/${t.id}:/${encodeURIComponent(nm)}:/createUploadSession`,{method:'POST',body:JSON.stringify({item:{'@microsoft.graph.conflictBehavior':'rename'}})});
+  const CH=320*1024*16;for(let p=0;p<blob.size;p+=CH){const end=Math.min(p+CH,blob.size);const r=await fetch(s.uploadUrl,{method:'PUT',headers:{'Content-Range':`bytes ${p}-${end-1}/${blob.size}`},body:blob.slice(p,end)});if(!r.ok&&r.status!==202)throw new Error('Upload stopped at '+Math.round(p/blob.size*100)+'%')}}
+/* ----- compose ----- */
+const emSigKey=()=>'em-sig:'+(S.session&&S.session.user.id);
+const emSig=()=>{try{return localStorage.getItem(emSigKey())||''}catch(e){return ''}};
+function emComposeHtml(){const c=emS().compose;const m=emS().msg;const kind={new:'New email',reply:'Reply',replyAll:'Reply all',forward:'Forward',greply:'Reply to the group'}[c.kind];
+  return `<div class="em-compose"><div class="em-ch"><h3>${kind}</h3>${c.kind!=='new'&&m?`<span class="dim small">${esc(m.subject||'')}</span>`:''}</div>
+    ${c.kind==='new'||c.kind==='forward'?`<label class="f"><span class="f-lab">To</span><input class="field" data-emc="to" value="${esc(c.to||'')}" placeholder="name@company.com, another@company.com"></label>`:''}
+    ${c.kind==='new'?`<label class="f"><span class="f-lab">Cc</span><input class="field" data-emc="cc" value="${esc(c.cc||'')}"></label><label class="f"><span class="f-lab">Subject</span><input class="field" data-emc="subject" value="${esc(c.subject||'')}"></label>`:''}
+    <label class="f"><span class="f-lab">Message</span><textarea class="field em-body" data-emc="body" rows="12">${esc(c.body||'')}</textarea></label>
+    ${c.kind==='new'?`<label class="f"><span class="f-lab">Attach files <em class="dim">(up to 3 MB in all)</em></span><input type="file" multiple data-emfiles></label>${(c.files||[]).length?`<div class="small">${c.files.map(f=>esc(f.name)+' · '+emSize(f.size)).join('<br>')}</div>`:''}`:''}
+    <details class="em-sigbox"${c.sigOpen?' open':''}><summary class="small">Signature</summary><textarea class="field" data-emsig rows="4" placeholder="Your name, title, phone…">${esc(emSig())}</textarea><p class="hint">Added to the bottom of every email you send from here. Saved on this computer.</p></details>
+    ${c.err?`<div class="notice bad">${esc(c.err)}</div>`:''}
+    <div class="adders"><button class="btn primary" data-act="em-send"${c.busy?' disabled':''}>${c.busy?'Sending…':'Send'}</button><button class="btn ghost" data-act="em-cancel">Discard</button></div>
+    ${c.kind!=='new'&&c.kind!=='greply'?'<p class="hint">The original email is included below your message automatically, like Outlook.</p>':''}</div>`}
+const emAddrs=v=>String(v||'').split(/[;,\s]+/).map(x=>x.trim()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).map(a=>({emailAddress:{address:a}}));
+const emHtml=t=>esc(t).replace(/\n/g,'<br>');
+async function emSend(){const E=emS();const c=E.compose;const m=E.msg;c.err='';const sig=emSig();const text=(c.body||'')+(sig?'\n\n'+sig:'');
+  try{if(c.kind==='new'){const to=emAddrs(c.to);if(!to.length)throw new Error('Add at least one email address in To.');const files=c.files||[];if(files.reduce((t,f)=>t+f.size,0)>3e6)throw new Error('Attachments are over 3 MB. Send a SharePoint link instead.');
+      const atts=[];for(const f of files){const b=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));atts.push({'@odata.type':'#microsoft.graph.fileAttachment',name:f.name,contentType:f.type||'application/octet-stream',contentBytes:btoa(s)})}
+      c.busy=true;render();await msJ('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject:c.subject||'',body:{contentType:'HTML',content:emHtml(text)},toRecipients:to,ccRecipients:emAddrs(c.cc),attachments:atts},saveToSentItems:true})})}
+    else if(c.kind==='greply'){const g=await emGroup();c.busy=true;render();await msJ(`/groups/${g.id}/threads/${m.id}/reply`,{method:'POST',body:JSON.stringify({post:{body:{contentType:'html',content:emHtml(text)}}})},true)}
+    else{const body={comment:text};if(c.kind==='forward'){body.toRecipients=emAddrs(c.to);if(!body.toRecipients.length)throw new Error('Add who to forward it to.')}c.busy=true;render();await msJ(`/me/messages/${m.id}/${c.kind}`,{method:'POST',body:JSON.stringify(body)})}
+    E.compose=null;toast('Sent');render()}
+  catch(e){c.busy=false;c.err=errMsg(e);render()}}
+/* ----- events ----- */
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;if(!a.startsWith('em-'))return;const E=emS();
+  try{switch(a){
+    case 'em-twist':e.stopPropagation();E.open[t.dataset.id]=!E.open[t.dataset.id];if(E.open[t.dataset.id]&&!E.kids[t.dataset.id])emLoadKids(t.dataset.id);else render();break;
+    case 'em-folder':if(e.target.closest('.em-tw')&&e.target.closest('.em-tw').dataset.act)return;E.box='me';E.folder=t.dataset.id;E.q='';E.qDraft=null;E.sel=null;E.msg=null;E.list=[];emLoadList();break;
+    case 'em-grp':E.box='grp';E.q='';E.qDraft=null;E.sel=null;E.msg=null;E.list=[];E.needGroup=false;E.err=null;emLoadList();break;
+    case 'em-open':emOpen(t.dataset.id);break;
+    case 'em-more':emLoadList(true);break;
+    case 'em-refresh':emLoadList();emLoadFolders();break;
+    case 'em-new':E.compose={kind:'new'};render();break;
+    case 'em-reply':{const m=E.msg;E.compose={kind:t.dataset.v};render();setTimeout(()=>document.querySelector(t.dataset.v==='forward'?'[data-emc=to]':'[data-emc=body]')?.focus(),30);break}
+    case 'em-greply':E.compose={kind:'greply'};render();break;
+    case 'em-cancel':E.compose=null;render();break;
+    case 'em-send':emSend();break;
+    case 'em-unread':await msJ(`/me/messages/${E.msg.id}`,{method:'PATCH',body:JSON.stringify({isRead:false})});{const l=E.list.find(x=>x.id===E.msg.id);if(l)l.isRead=false}emFolderBump(1);E.sel=null;E.msg=null;render();break;
+    case 'em-flagit':{const on=!(E.msg.flag&&E.msg.flag.flagStatus==='flagged');const flag={flagStatus:on?'flagged':'notFlagged'};await msJ(`/me/messages/${E.msg.id}`,{method:'PATCH',body:JSON.stringify({flag})});E.msg.flag=flag;const l=E.list.find(x=>x.id===E.msg.id);if(l)l.flag=flag;render();break}
+    case 'em-del':await msJ(`/me/messages/${E.msg.id}/move`,{method:'POST',body:JSON.stringify({destinationId:'deleteditems'})});E.list=E.list.filter(x=>x.id!==E.msg.id);E.sel=null;E.msg=null;toast('Moved to Deleted Items');render();break;
+    case 'em-dl':{const at=emAttList(t.dataset.post)[+t.dataset.i];const b=await emAttBlob(at,t.dataset.post);const u=URL.createObjectURL(b);const x=document.createElement('a');x.href=u;x.download=at.name;document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);break}
+    case 'em-sp':{const L=emAttList(t.dataset.post);const idx=t.dataset.i==='all'?L.map((_,i)=>i):[+t.dataset.i];const m=E.msg;const bid=emMatch(m.subject||'',m.bodyPreview||'',m.from?emAddr(m.from).address:'');
+      E.save={idx,post:t.dataset.post,names:idx.map(i=>L[i].name),bid:bid&&folderOk(rfqOf(bid).folder)?bid.id:'',sub:''};render();break}
+    case 'em-sp-x':E.save=null;render();break;
+    case 'em-sp-go':{const x=E.save;x.busy=true;x.msg='';x.err=false;render();try{const tg=await emSpTarget(x);const L=emAttList(x.post);let n=0;
+        for(const i of x.idx){x.msg=`Saving ${L[i].name}…`;render();const b=await emAttBlob(L[i],x.post);await emUpload(tg,L[i].name,b);n++}
+        x.msg=`✓ Saved ${n} file${n===1?'':'s'} to SharePoint${x.sub?' › '+x.sub:''}.`;x.done=true}catch(er){x.err=true;x.msg=errMsg(er)}x.busy=false;render();break}
+  }}catch(er){toast(errMsg(er))}});
+document.addEventListener('input',e=>{const t=e.target;const E=S.em;if(!E)return;
+  if(t.dataset.emc!=null&&E.compose)E.compose[t.dataset.emc]=t.value;
+  if(t.dataset.emsig!=null){try{localStorage.setItem(emSigKey(),t.value)}catch(er){}if(E.compose)E.compose.sigOpen=true}
+  if(t.dataset.ems!=null&&E.save){E.save[t.dataset.ems]=t.value;if(t.dataset.ems==='bid')render()}
+  if(t.dataset.emq!=null)E.qDraft=t.value});
+document.addEventListener('change',async e=>{const t=e.target;const E=S.em;if(!E||t.dataset.emfiles==null||!E.compose)return;E.compose.files=[...(E.compose.files||[]),...t.files];render()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.emq!=null){const E=emS();E.q=e.target.value.trim();E.qDraft=null;E.box='me';E.sel=null;E.msg=null;E.list=[];emLoadList()}});
+FOCUS_ATTRS.push('data-emc','data-emsig','data-ems','data-emq');
+// new mail: check every minute while the Email tab is open; only redraw when something changed
+setInterval(async()=>{const E=S.em;if(!E||S.view!=='email'||document.hidden||!msTok()||E.loading||E.compose||E.q||E.box!=='me')return;
+  try{const r=await msJ(`/me/mailFolders/${E.folder}/messages?$top=40&$select=${EM_SEL}&$orderby=receivedDateTime desc`);const v=r.value||[];const sig=L=>L.slice(0,40).map(x=>x.id+(x.isRead?1:0)).join();
+    if(sig(v)!==sig(E.list)){const fresh=v.filter(x=>!E.list.some(y=>y.id===x.id)&&!x.isRead).length;E.list=v.concat(E.list.slice(40));E.next=r['@odata.nextLink']||E.next;emLoadFolders();if(fresh)toast(`✉ ${fresh} new email${fresh===1?'':'s'}`)}}catch(er){}},60000);
+
 function funProfile(){const F=S.fun;const me=crewOf(myId())||{id:myId(),full_name:myName(),profile:{}};if(!F.draft)F.draft={full_name:S.profile.full_name||'',title:S.profile.title||'',phone:S.profile.phone||'',profile:clone(S.profile.profile||{})};const d=F.draft;const pr=d.profile;
   const dirty=JSON.stringify(d)!==JSON.stringify({full_name:S.profile.full_name||'',title:S.profile.title||'',phone:S.profile.phone||'',profile:S.profile.profile||{}});
   const inp=(k,l,ph,max)=>`<label class="f">${l}<input class="field" id="pf-${k}" data-pf="${k}" value="${esc(k in d&&k!=='profile'?d[k]:pr[k]||'')}" placeholder="${esc(ph||'')}" maxlength="${max||60}"></label>`;
