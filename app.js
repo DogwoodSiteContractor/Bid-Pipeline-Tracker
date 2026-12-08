@@ -9833,9 +9833,14 @@ const spS=()=>S.sp||(S.sp={ctx:'view'});
 const SP_OPEN_DEF={office:'desktop',pdf:'app',other:'web'};
 const spOpenPref=()=>{try{return {...SP_OPEN_DEF,...JSON.parse(localStorage.getItem('sp-open')||'{}')}}catch(e){return {...SP_OPEN_DEF}}};
 const spKind=n=>{n=String(n||'').toLowerCase();if(/\.(docx?|docm|dotx)$/.test(n))return ['office','ms-word'];if(/\.(xlsx?|xlsm|xlsb|csv)$/.test(n))return ['office','ms-excel'];if(/\.(pptx?|ppsx)$/.test(n))return ['office','ms-powerpoint'];if(/\.pdf$/.test(n))return ['pdf'];return ['other']};
+// a real download (Chrome would otherwise show a SharePoint PDF in its own viewer): pull the bytes, then save them as a file
+async function spSaveLocal(X,it,msg){const f=await msJ(`/drives/${X.drive.id}/items/${it.id}?$select=id,name,size,@microsoft.graph.downloadUrl`);const u=f['@microsoft.graph.downloadUrl'];if(!u)return false;
+  toast(f.size>2e7?`Downloading ${f.name} (${emSize(f.size)})…`:(msg||'Downloading…'));
+  try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);const b=await r.blob();const o=URL.createObjectURL(b);const a=document.createElement('a');a.href=o;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(o),60000);if(msg&&f.size>2e7)toast(msg);return true}
+  catch(e){const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();return true}}
 async function spOpenItem(X,it){const pr=spOpenPref();const [k,proto]=spKind(it.name);const how=pr[k];
   if(k==='office'&&how==='desktop'){location.href=`${proto}:ofe|u|${it.webUrl}`;return}
-  if((k==='pdf'||k==='other')&&how==='app'){const f=await msJ(`/drives/${X.drive.id}/items/${it.id}?$select=id,name,@microsoft.graph.downloadUrl`);const u=f['@microsoft.graph.downloadUrl'];if(u){const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();toast(`Opening ${f.name} in your ${k==='pdf'?'PDF app':'default app'}…`);return}}
+  if((k==='pdf'||k==='other')&&how==='app'){if(await spSaveLocal(X,it,`Opening ${it.name} in your ${k==='pdf'?'PDF app':'default app'}…`))return}
   // in the browser: Office files open in Office online; anything else gets a secure preview link that doesn't depend on how this browser is signed in to SharePoint
   if(k==='office'){window.open(it.webUrl,'_blank','noopener');return}
   const w=window.open('about:blank','_blank');try{const r=await msJ(`/drives/${X.drive.id}/items/${it.id}/preview`,{method:'POST',body:'{}'});if(w&&r&&r.getUrl){w.location.href=r.getUrl;return}}catch(e){}
@@ -9925,7 +9930,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     case 'sp-item':{if(e.target.closest('.sp-acts'))return;const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(!it)break;if(it.folder){X.path.push({id:it.id,name:it.name});X.q='';X.sel=null;spList(X)}else if(X.ctx==='pick')spPickItem(X,it);else spOpenItem(X,it);break}
     case 'sp-pick-item':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(it)spPickItem(X,it);break}
     case 'sp-pick-this':{const cur=X.path[X.path.length-1];const it=cur.id==='root'?await msJ(`/drives/${X.drive.id}/root?$select=id,name,webUrl,folder`):await msJ(`/drives/${X.drive.id}/items/${cur.id}?$select=id,name,webUrl,folder`);spPickItem(X,it);break}
-    case 'sp-dl':{const it=await msJ(`/drives/${X.drive.id}/items/${t.dataset.id}?$select=id,name,@microsoft.graph.downloadUrl`);const u=it['@microsoft.graph.downloadUrl'];if(!u)throw new Error('No download link for that file');const x=document.createElement('a');x.href=u;x.download=it.name;document.body.appendChild(x);x.click();x.remove();break}
+    case 'sp-dl':{const it=(X.items||[]).find(x=>x.id===t.dataset.id)||{id:t.dataset.id,name:'file'};if(!await spSaveLocal(X,it))throw new Error('No download link for that file');break}
     case 'sp-link':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);const u=await spShareLink(X,it,'organization');if(u){await navigator.clipboard.writeText(u).catch(()=>{});toast('Link copied (works for Dogwood accounts)')}spDraw(X);break}
     case 'sp-openweb':{const cur=X.path[X.path.length-1];const it=cur.id==='root'?await msJ(`/drives/${X.drive.id}/root?$select=webUrl`):await msJ(`/drives/${X.drive.id}/items/${cur.id}?$select=webUrl`);window.open(it.webUrl,'_blank','noopener');break}
     case 'sp-mkdir':{const nm=prompt('New folder name');if(!nm||!nm.trim())break;const cur=X.path[X.path.length-1];await msJ(`/drives/${X.drive.id}/items/${cur.id}/children`,{method:'POST',body:JSON.stringify({name:nm.trim().replace(/[\\/:*?"<>|]+/g,' '),folder:{},'@microsoft.graph.conflictBehavior':'rename'})});toast('Folder made');spList(X);break}
