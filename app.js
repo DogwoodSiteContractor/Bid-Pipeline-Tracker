@@ -2038,7 +2038,7 @@ function inboxCard(b){if(!b||b._new||!can('bids','view'))return '';const L=cuFor
   const ids=propIds(b).filter(id=>byId(S.clients,id));
   return `<div class="bp-card ibx-card"><h4>📥 Inbox${nw.length?pill(nw.length+' new','info'):''}</h4>
     ${L.length?L.slice(0,4).map(u=>`<div class="ibx-li"><span>${esc(cuWhat(u))} <span class="dim">· ${esc(cuFrom(u))} · ${cuAge(u)?cuAge(u)+'d ago':'today'}</span></span>${u.status==='new'?pill('New','info'):''}</div>`).join('')+(L.length>4?`<div class="small dim">+${L.length-4} more</div>`:'')
-      :`<p class="hint" style="margin:0">Plans, addenda and questions the GC sends from their tracker link, and quotes vendors send from their portal, land here.</p>`}
+      :`<p class="hint" style="margin:0">Links and questions the GC sends from their tracker link, and quotes vendors send from their portal, land here.</p>`}
     <div class="adders" style="margin-top:8px"><button class="btn sm${nw.length?' primary':''}" data-act="cu-view">${L.length?`Open inbox${L.length>1?' ('+L.length+')':''}`:'Open inbox'}</button>${!L.length&&ids.length&&can('bids','edit')?`<button class="btn sm ghost" data-act="trk-open" data-id="${ids[0]}" data-bid="${b.id}">Send tracker link</button>`:''}</div></div>`}
 function bpAside(b,work,admin,isNew){const files=isNew?[]:filesFor(b.id);
   return `${folderCard(b,work)}${isNew?'':inboxCard(b)}${typeof crBidCard==='function'?crBidCard(b):''}<div class="bp-card"><h4>Notes</h4><textarea class="field" data-bf="notes" placeholder="Scope clarifications, bid strategy, site conditions…"${DIS()}>${esc(b.notes||'')}</textarea></div>
@@ -17252,17 +17252,16 @@ FOCUS_ATTRS.push('data-cusp');
 
 /* ----- client side: the tracker page ----- */
 function ctUpHtml(b){const U=b.uploads||[];
-  return `<div class="ct-up"><div class="ct-up-h"><b>Send us plans, an addendum or a question</b><button class="btn sm primary" data-ctup="${esc(b.id||'')}">📎 Send files or a note</button></div>
+  return `<div class="ct-up"><div class="ct-up-h"><b>Send us plans, an addendum or a question</b><button class="btn sm primary" data-ctup="${esc(b.id||'')}">🔗 Send a link or a note</button></div>
     ${U.length?`<ul class="ct-sent">${U.map(x=>`<li>${esc(cuKind(x.kind)[1])} ${esc(x.kind==='addendum'&&x.number?'Addendum '+x.number:cuKind(x.kind)[2])}${x.files?` · ${x.files} file${x.files===1?'':'s'}`:''} · ${new Date(x.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})} <span class="ct-ok">✓ ${x.status==='new'?'Received':'Received and filed'}</span></li>`).join('')}</ul>`:''}</div>`}
 function ctFormHtml(b,F){const me=(()=>{try{return JSON.parse(localStorage.getItem('bp-ct-me')||'{}')}catch(e){return {}}})();
   return `<div class="ct-modal" role="dialog" aria-modal="true"><div class="ct-box"><div class="ct-bh"><h2>Send to our estimating team</h2><button class="x" data-ctclose aria-label="Close">×</button></div><p class="small">${esc(b.name)}</p>
     ${F.done?`<div class="ct-done"><h3>✓ Sent. Thank you.</h3><p>${esc((b.estimator&&b.estimator.name)||'Our estimator')} has it now.</p><button class="btn primary" data-ctclose>Close</button></div>`:`
     <div class="ct-kinds">${CU_KINDS.map(([k,ic,l])=>`<label class="${F.kind===k?'on':''}"><input type="radio" name="ctkind" value="${k}"${F.kind===k?' checked':''}> ${ic} ${l}</label>`).join('')}</div>
     ${F.kind==='addendum'?`<label class="f">Addendum number<input class="field" id="ct-num" inputmode="numeric" value="${esc(F.num||'')}" style="max-width:120px"></label>`:''}
-    <label class="f">Note${F.kind==='question'?' (your question)':''}<textarea class="field" id="ct-note" rows="3" placeholder="${F.kind==='question'?'What would you like to ask?':'Anything we should know (what changed, what’s due)'}">${esc(F.note||'')}</textarea></label>
-    <label class="f">Files <small class="dim">PDF, DWG, DXF, images, Office, ZIP · up to 1 GB each, 30 at a time</small><input type="file" id="ct-files" multiple></label>
-    ${F.files&&F.files.length?`<ul class="ct-fl">${F.files.map((f,i)=>`<li>${esc(f.name)} <span class="dim">${cuSize(f.size)}</span>${F.prog&&F.prog[i]?` <b>${esc(F.prog[i])}</b>`:''}</li>`).join('')}</ul>`:''}
-    <label class="f">Or a link <small class="dim">(plan room, Dropbox, SharePoint…)</small><input class="field" id="ct-link" value="${esc(F.link||'')}" placeholder="https://"></label>
+    ${F.kind==='question'?'':`<label class="f">Link to the files<input class="field" id="ct-link" value="${esc(F.link||'')}" placeholder="https://"></label>
+    <p class="small dim" style="margin:-4px 0 8px">Paste a link from your plan room, BuildingConnected, Procore, Dropbox, SharePoint, OneDrive, Box or Google Drive. Please make sure we can open it without signing in to your account.</p>`}
+    <label class="f">Note${F.kind==='question'?' (your question)':' (optional)'}<textarea class="field" id="ct-note" rows="3" placeholder="${F.kind==='question'?'What would you like to ask?':'Anything we should know (what changed, what’s due)'}">${esc(F.note||'')}</textarea></label>
     <div class="ct-two"><label class="f">Your name<input class="field" id="ct-name" value="${esc(F.name??me.name??'')}"></label><label class="f">Your email<input class="field" id="ct-email" type="email" value="${esc(F.email??me.email??'')}"></label></div>
     ${F.err?`<div class="ct-err">${esc(F.err)}</div>`:''}
     <div class="ct-foot"><button class="btn" data-ctclose>Cancel</button><button class="btn primary" data-ctsend${F.busy?' disabled':''}>${F.busy?'Sending…':'Send'}</button></div>`}</div></div>`}
@@ -17271,7 +17270,7 @@ function ctDraw(){let el=document.getElementById('ct-up-modal');const F=window._
   if(!el){el=document.createElement('div');el.id='ct-up-modal';document.body.appendChild(el)}el.innerHTML=ctFormHtml(b,F)}
 const ctRead=()=>{const F=window.__ctF;if(!F)return;const v=id=>{const e=document.getElementById(id);return e?e.value:undefined};['note','link','name','email'].forEach(k=>{const x=v('ct-'+k);if(x!==undefined)F[k]=x});const n=v('ct-num');if(n!==undefined)F.num=n};
 async function ctSend(){const F=window.__ctF;const tk=window.__ctTok;ctRead();F.err='';
-  if(!F.files.length&&!String(F.note||'').trim()&&!String(F.link||'').trim()){F.err='Add a file, a link or a note.';ctDraw();return}
+  F.files=[];if(!String(F.note||'').trim()&&!String(F.link||'').trim()){F.err=F.kind==='question'?'Type your question.':'Paste a link to the files, or add a note.';ctDraw();return}
   if(F.link&&!/^https?:\/\//i.test(F.link.trim())){F.err='Links need to start with https://';ctDraw();return}
   const bad=F.files.find(f=>!CU_EXT.test(f.name)||f.size>CU_MAX);if(bad){F.err=`${bad.name}: ${bad.size>CU_MAX?'over 1 GB, please send a link instead':'that kind of file isn’t accepted'}.`;ctDraw();return}
   try{localStorage.setItem('bp-ct-me',JSON.stringify({name:F.name||'',email:F.email||''}))}catch(e){}
