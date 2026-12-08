@@ -9688,7 +9688,7 @@ function rteBar(tg,extra){return `<div class="rte-bar" data-rte-for="${tg}">${RT
 const rteRanges={};
 function rteSave(tg){const ed=document.querySelector(`[data-rte-ed="${tg}"]`);const s=getSelection();if(ed&&s.rangeCount&&ed.contains(s.getRangeAt(0).commonAncestorContainer))rteRanges[tg]=s.getRangeAt(0).cloneRange()}
 function rteRestore(tg){const ed=document.querySelector(`[data-rte-ed="${tg}"]`);if(!ed)return null;ed.focus();const r=rteRanges[tg];const s=getSelection();s.removeAllRanges();if(r&&ed.contains(r.commonAncestorContainer))s.addRange(r);else{const x=document.createRange();x.selectNodeContents(ed);x.collapse(false);s.addRange(x)}return ed}
-function rteSync(tg){const ed=document.querySelector(`[data-rte-ed="${tg}"]`);if(!ed)return;if(tg==='compose'&&S.em&&S.em.compose)S.em.compose.html=ed.innerHTML;if(tg==='sig'&&S.sigEd)S.sigEd.html=ed.innerHTML}
+function rteSync(tg){const ed=document.querySelector(`[data-rte-ed="${tg}"]`);if(!ed)return;if(tg==='rfq'&&M&&M.rfq){M.rfq.edited=ed.innerHTML;M.rfq.out={...(M.rfq.out||{}),html:ed.innerHTML,text:rfqStrip(ed.innerHTML)};if(!document.querySelector('.rfq-edited')){const n=document.createElement('div');n.className='notice small rfq-edited';n.innerHTML='<span>You edited this message by hand. Changes in the boxes on the left won’t show up in it.</span><button class="btn sm" data-act="rfq-rebuild">↺ Rebuild from template</button>';const w=ed.closest('.rfq-rte');if(w)w.before(n)}}if(tg==='compose'&&S.em&&S.em.compose)S.em.compose.html=ed.innerHTML;if(tg==='sig'&&S.sigEd)S.sigEd.html=ed.innerHTML}
 function rteInsertLink(tg,url,text){const ed=rteRestore(tg);if(!ed)return;const s=getSelection();const sel=s.rangeCount&&!s.getRangeAt(0).collapsed;
   document.execCommand('styleWithCSS',false,false);if(sel)document.execCommand('createLink',false,url);else document.execCommand('insertHTML',false,`<a href="${esc(url)}">${esc(text||url)}</a>&nbsp;`);rteSync(tg)}
 document.addEventListener('mousedown',e=>{const b=e.target.closest('[data-rte]');if(!b)return;e.preventDefault();const tg=b.dataset.tg;const cmd=b.dataset.rte;
@@ -14024,13 +14024,14 @@ function rfqHtml(b,qs,tplBody){const map=rfqMap(b,qs);const text=rfqLines(tplBod
 function rfqText(b,qs,tplBody){const map=rfqMap(b,qs);const text=rfqLines(tplBody,map);
   const table=[`Project Address: ${b.location||''}`,`Description: ${map._desc}`,...map._sc.map(x=>`  • ${x.n}`),map.plan_date?`Plan Date: ${map.plan_date}`:'',map.engineer?`Engineer: ${map.engineer}`:''].filter(Boolean).join('\n');
   return text.replace(/\*\*|__/g,'').replace(/\u0001plans\u0001/g,map._plans||'(link to plans)').replace(/\u0001table\u0001/g,table)}
+const rfqStrip=h=>{const d=document.createElement('div');d.innerHTML=String(h||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|li|tr|h\d)>/gi,'$&\n');return d.textContent.replace(/\n{3,}/g,'\n\n').trim()};
 function rfqStart(){const b=M.draft;rfqOf(b);const pick=b.quotes.filter(q=>(q.status||'Not requested')==='Not requested').map(q=>q.id);
   M.rfq={sel:new Set(pick.length?pick:b.quotes.filter(q=>qOpen(q)).map(q=>q.id)),edit:false,tpl:null,copied:'',plain:false,subj:null};renderModal()}
 function rfqView(){const b=M.draft;const R=M.rfq;const T=rfqTpl();const r=rfqOf(b);const due=rfqDue(b);
   if(R.edit)return rfqEditView();
   const qs=b.quotes.filter(q=>R.sel.has(q.id));const vs=[...new Set(qs.map(q=>q.vendor_id))].map(vendorOf).filter(Boolean);
   const bcc=vs.map(vEmail).filter(Boolean);const noMail=vs.filter(v=>!vEmail(v));
-  const subj=R.subj??rfqLines(T.subject,rfqMap(b,qs)).replace(/\*\*|__/g,'');const html=rfqHtml(b,qs,T.body);const text=rfqText(b,qs,T.body);
+  const subj=R.subj??rfqLines(T.subject,rfqMap(b,qs)).replace(/\*\*|__/g,'');let html=rfqHtml(b,qs,T.body);let text=rfqText(b,qs,T.body);if(R.edited!=null){html=R.edited;text=rfqStrip(R.edited)}
   R.out={bcc,subj,html,text,cc:T.cc};
   const rows=b.quotes.map(q=>{const v=vendorOf(q.vendor_id);const em=vEmail(v);return `<label class="rfq-v${em?'':' nomail'}"><input type="checkbox" data-rfqsel="${q.id}"${R.sel.has(q.id)?' checked':''}><span><b>${esc(v?.company||'Removed vendor')}</b> <span class="dim small">${esc(qScopes(q).join(', '))}</span></span><span class="small ${em?'dim':'bad'}">${em?esc(em):'No email on file'}</span>${pill(q.status||'Not requested',QUOTE_CLS[q.status||'Not requested']||'')}</label>`}).join('');
   const f=(k,l,ph,w)=>`<label class="f${w?' '+w:''}">${l}<input class="field" data-rfqf="${k}" value="${esc(r[k]||'')}" placeholder="${esc(ph)}"></label>`;
@@ -14040,7 +14041,7 @@ function rfqView(){const b=M.draft;const R=M.rfq;const T=rfqTpl();const r=rfqOf(
      <label class="f">Quotes due<input type="date" class="field" id="rfq-due-modal" data-rfqdue value="${esc(due)}"></label>
      ${f('time','Due time','5PM')}
      ${f('note','Note (shows in bold, and in the subject)','e.g. Pricing and Quotes needed are for only Phase 1 & 2','s2')}
-     ${f('plans','Plans link','Paste the SharePoint / Dropbox / plan room link','s2')}
+     <div class="f s2 rfq-plans"><span>Plans link</span><div class="rfq-plans-r"><input class="field" data-rfqf="plans" value="${esc(r.plans||'')}" placeholder="Paste the SharePoint / Dropbox / plan room link">${msTok()?'<button class="btn sm" data-act="rfq-plans-pick" title="Pick the plan set or plans folder in SharePoint">📁 Pick from SharePoint</button>':''}</div></div>
      ${f('plansLabel','Link text',r.planDate?`${r.planDate.replace(/-/g,'')} - ${b.name||'Plans'} Civil Set.pdf`:'e.g. 20260918 - River Hill Communities Civil Set.pdf','s2')}
      ${f('engineer','Engineer','e.g. LJA Engineering')}
      ${f('start','Anticipated start','TBD')}
@@ -14053,7 +14054,9 @@ function rfqView(){const b=M.draft;const R=M.rfq;const T=rfqTpl();const r=rfqOf(
      <div class="rfq-hdr"><span>Cc</span><div><b>${esc(T.cc||'—')}</b></div>
        <span>Bcc</span><div class="rfq-bcc">${bcc.map(esc).join('; ')||'<span class="dim">—</span>'} ${bcc.length?'<button class="btn xs" data-act="rfq-copy" data-v="bcc">Copy</button>':''}</div>
        <span>Subject</span><div><input class="field" data-rfqsubj value="${esc(subj)}"></div></div>
-     <div class="rfq-preview">${html}</div>
+     ${R.edited!=null?`<div class="notice small rfq-edited"><span>You edited this message by hand. Changes in the boxes on the left won’t show up in it.</span><button class="btn sm" data-act="rfq-rebuild">↺ Rebuild from template</button></div>`:''}
+     <div class="rte-wrap rfq-rte">${rteBar('rfq',`<span class="rte-sep"></span><button type="button" class="rte-b rte-attach" data-rte="attach" data-tg="rfq" title="Link a file or folder from SharePoint">📎 Attach link</button>`)}<div class="rfq-preview rte" contenteditable="true" data-rte-ed="rfq" title="Click to edit the message">${html}</div></div>
+     <p class="hint" style="margin:6px 0 0">Click in the message to edit it before sending. Your signature is added when it sends.</p>
      <div class="adders"><button class="btn sm" data-act="rfq-copy" data-v="html">Copy message</button>${isAdmin()?'<button class="btn sm ghost" data-act="rfq-edit">✎ Edit template</button>':''}<label class="small" style="display:flex;gap:6px;align-items:center;margin-left:auto"><input type="checkbox" data-rfqplain${R.plain?' checked':''}> Put plain text in the email instead</label></div>
      ${R.copied?`<p class="small good">✓ ${esc(R.copied)} copied</p>`:''}
    </fieldset>
@@ -14078,6 +14081,10 @@ async function rfqClip(html,text){try{if(html&&window.ClipboardItem&&navigator.c
 function rfqMark(mailedOnly){const b=M.draft;const due=rfqDue(b);let n=0;b.quotes.forEach(q=>{if(M.rfq.sel.has(q.id)&&(q.status||'Not requested')==='Not requested'&&(!mailedOnly||vEmail(vendorOf(q.vendor_id)))){q.status='Requested';q.requested_date=todayStr();if(due&&!q.due_date)q.due_date=due;n++}});return n}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t||!M||M.kind!=='bid')return;const a=t.dataset.act;
   if(a==='rfq-start'){rfqStart();return}
+  if(a==='rfq-rebuild'){M.rfq.edited=null;renderModal();return}
+  if(a==='rfq-plans-pick'){const b=M.draft;spPickOpen(({url,text,folder})=>{if(!M||M.draft!==b||!M.rfq)return;const r=rfqOf(b);const oldLabel=r.plansLabel;r.plans=url;if(!oldLabel||oldLabel===r._autoLabel){r.plansLabel=text;r._autoLabel=text}
+      if(M.rfq.edited!=null){const a=`<a href="${rfqEsc(url)}">${rfqEsc(r.plansLabel||text)}</a>`;M.rfq.edited=M.rfq.edited.includes('(add the plans link)')?M.rfq.edited.replace(/<i>\(add the plans link\)<\/i>|\(add the plans link\)/,a):M.rfq.edited}
+      M.rfq.copied='';renderModal();toast(`Plans linked: ${text}`)},{start:rfqOf(b).folder});return}
   if(!M.rfq||!a.startsWith('rfq-'))return;
   if(a==='rfq-cancel'){M.rfq=null;renderModal();return}
   if(a==='rfq-copy'){const o=M.rfq.out||{};const v=t.dataset.v;let ok;if(v==='bcc')ok=await rfqClip('',o.bcc.join('; '));else ok=await rfqClip(o.html,o.text);M.rfq.copied=ok?(v==='bcc'?'Bcc list':'Formatted message'):'';if(!ok)toast('Couldn’t copy. Select the message and copy it by hand.');renderModal();return}
@@ -14132,7 +14139,7 @@ const rfqHow=()=>{try{return localStorage.getItem('rfqHow')||'owa'}catch(e){retu
 // redraw just the preview and subject while you type in the RFQ boxes
 function rfqRefresh(){if(!M||!M.rfq||M.rfq.edit)return;const b=M.draft;const R=M.rfq;const T=rfqTpl();const qs=b.quotes.filter(q=>R.sel.has(q.id));
   const subj=R.subj??rfqLines(T.subject,rfqMap(b,qs)).replace(/\*\*|__/g,'');const html=rfqHtml(b,qs,T.body);const text=rfqText(b,qs,T.body);R.out={...(R.out||{}),subj,html,text};
-  const pv=$('#modal .rfq-preview');if(pv)pv.innerHTML=html;const si=$('#modal [data-rfqsubj]');if(si&&document.activeElement!==si)si.value=subj}
+  if(R.edited!=null){R.out={...R.out,html:R.edited,text:rfqStrip(R.edited)};return}const pv=$('#modal .rfq-preview');if(pv)pv.innerHTML=html;const si=$('#modal [data-rfqsubj]');if(si&&document.activeElement!==si)si.value=subj}
 // an Outlook draft: opens as a new, unsent email with everything filled in
 function rfqEml(o){const b64=s=>btoa(unescape(encodeURIComponent(s)));const wrap=s=>s.replace(/.{1,76}/g,'$&\r\n');
   const name=(M.draft.name||'RFQ').replace(/[\\/:*?"<>|]+/g,' ').trim();

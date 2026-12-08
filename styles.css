@@ -3970,3 +3970,9 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 .sp-row{grid-template-columns:minmax(220px,1fr) 110px 150px 90px 210px}
 .sp-pickbox .sp-row>span:nth-child(4){white-space:nowrap}
 .fold-pickbtn{width:100%;justify-content:center}
+.rfq-plans>span{display:block;margin-bottom:4px}
+.rfq-plans-r{display:flex;gap:8px;align-items:center}
+.rfq-plans-r .field{flex:1}
+.rfq-plans-r .btn{white-space:nowrap}
+.rfq-rte .rfq-preview{max-height:none;min-height:300px;border:0;border-radius:0}
+.rfq-edited{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
