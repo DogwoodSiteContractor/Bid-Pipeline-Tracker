@@ -139,6 +139,10 @@ const authStorage={
   setItem:(k,v)=>{try{if(localStorage.getItem(REMEMBER_KEY)==='0'){sessionStorage.setItem(k,v);localStorage.removeItem(k)}else{localStorage.setItem(k,v);sessionStorage.removeItem(k)}}catch(e){}},
   removeItem:k=>{try{localStorage.removeItem(k);sessionStorage.removeItem(k)}catch(e){}}
 };
+// Microsoft 365 sign-in return: take the one-time code out of the address bar before anything else reads it
+(()=>{try{const u=new URLSearchParams(location.search);if(sessionStorage.getItem('ms-pkce')&&u.get('state')&&(u.get('code')||u.get('error'))){
+  sessionStorage.setItem('ms-ret',JSON.stringify({code:u.get('code'),state:u.get('state'),error:u.get('error'),error_description:u.get('error_description')}));
+  history.replaceState(null,'',location.origin+location.pathname)}}catch(e){}})();
 const sb=CONFIGURED?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{storage:authStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 /* ---------- test estimates: kept only in this browser. While one is open, nothing can be written to the shared database ---------- */
 const SBX_MSG='This is a test estimate, so nothing outside it is saved. Make a real estimate to do that.';
@@ -8258,7 +8262,7 @@ async function checkConfig(){
   render();
 }
 async function start(){
-  if(new URLSearchParams(location.search).get('state')&&sessionStorage.getItem('ms-pkce'))await msFinish();
+  if(sessionStorage.getItem('ms-ret'))setTimeout(()=>msFinish().catch(()=>{}).then(()=>{render();if(window.__msJust||window.__msErr)setTimeout(()=>document.querySelector('[data-act=fun-me]')?.click(),1500)}),0);
   const VQ=new URLSearchParams(location.search).get('vq');if(VQ&&sb){S.tracker=true;setTimeout(()=>vqPage(VQ),0);return}
   const VP=new URLSearchParams(location.search).get('vp');if(VP&&sb){S.tracker=true;setTimeout(()=>vpPage(VP),0);return}
   const TRK=new URLSearchParams(location.search).get('track');if(TRK&&sb){S.tracker=true;setTimeout(()=>trackPage(TRK),0);return}
@@ -9520,8 +9524,8 @@ async function msConnect(){const c=msCfg();const verifier=msRand(48);const state
 async function msTokenCall(body){const c=msCfg();const r=await fetch(`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:c.client,scope:MS_SCOPES,...body})});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error_description||j.error||('Sign-in failed ('+r.status+')'));return {access:j.access_token,refresh:j.refresh_token,exp:Date.now()+((j.expires_in||3600)-60)*1000,got:Date.now()}}
 // back from Microsoft: swap the one-time code for tokens, then clean the address bar
-async function msFinish(){const u=new URLSearchParams(location.search);let pk=null;try{pk=JSON.parse(sessionStorage.getItem('ms-pkce')||'null')}catch(e){}sessionStorage.removeItem('ms-pkce');
-  const clean=()=>history.replaceState(null,'',msRedirect());
+async function msFinish(){let r={};try{r=JSON.parse(sessionStorage.getItem('ms-ret')||'{}')}catch(e){}sessionStorage.removeItem('ms-ret');const u={get:k=>r[k]||null};let pk=null;try{pk=JSON.parse(sessionStorage.getItem('ms-pkce')||'null')}catch(e){}sessionStorage.removeItem('ms-pkce');
+  const clean=()=>{};
   if(!pk||u.get('state')!==pk.state){clean();return}
   if(u.get('error')){window.__msErr=(u.get('error_description')||u.get('error')||'').split(/\r?\n/)[0];clean();return}
   try{const t=await msTokenCall({grant_type:'authorization_code',code:u.get('code'),redirect_uri:msRedirect(),code_verifier:pk.verifier});try{localStorage.setItem('ms-tok:'+(pk.uid||'anon'),JSON.stringify(t))}catch(e){}window.__msJust=true}
