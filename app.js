@@ -442,7 +442,7 @@ function renderNow(){if(typeof S!=='undefined'&&S.quotes&&!sbxOn()&&S.quotes.som
   if(role()==='pending'){top.hidden=true;main.innerHTML=pendingScreen();return}
   top.hidden=false;if(S.settings.company!==coApply.last){coApply.last=S.settings.company;coApply(S.settings.company)}renderTop();
   const a=document.activeElement;const fid=a&&a.id&&main.contains(a)?a.id:null;const pos=fid?a.selectionStart:null;const pe=fid?a.selectionEnd:null;const raw=fid&&a.tagName==='INPUT'&&a.type==='text'?a.value:null;
-  const views={email:vMail,chores:vChores,reports:vReports,awards:vAwards,award:vAward,admin:vAdmin,btpl:vBtpl,workload:vWorkload,positions:vPositions,grabs:vGrabs,lists:vLists,vendor:vVendor,vboard:vVboard,plan:vPlan,fun:vFun,help:vHelp,dev:vDev,teampm:vTeamPm,teamoffice:vTeamOffice,access:vAccess,acct:vAcct,dashboard:vDashboard,pipeline:vPipeline,jobs:vJobs,job:vJob,estimators:vEstimators,clients:vClients,vendors:vVendors,scopes:vScopes,team:vTeam,calc:vCalc,cb:vCb,tw:vTw,estimate:vEstimate,estimates:vEstimates,settings:vSettings};
+  const views={email:vMail,files:vFiles,chores:vChores,reports:vReports,awards:vAwards,award:vAward,admin:vAdmin,btpl:vBtpl,workload:vWorkload,positions:vPositions,grabs:vGrabs,lists:vLists,vendor:vVendor,vboard:vVboard,plan:vPlan,fun:vFun,help:vHelp,dev:vDev,teampm:vTeamPm,teamoffice:vTeamOffice,access:vAccess,acct:vAcct,dashboard:vDashboard,pipeline:vPipeline,jobs:vJobs,job:vJob,estimators:vEstimators,clients:vClients,vendors:vVendors,scopes:vScopes,team:vTeam,calc:vCalc,cb:vCb,tw:vTw,estimate:vEstimate,estimates:vEstimates,settings:vSettings};
   const navOk=v=>navGroups().some(g=>g[2].includes(v));
   if(!navOk(S.view))S.view=navItems()[0][0];
   const keep=[...main.querySelectorAll('[data-keepscroll]')].map(e=>[e.id,e.scrollTop,e.scrollLeft,e.dataset.ksel||'']);
@@ -2034,7 +2034,7 @@ const folderBad=v=>/^([a-z]:[\\/]|\\\\|file:)/i.test(String(v||'').trim());
 const folderOk=v=>/^https?:\/\/\S+$/i.test(String(v||'').trim());
 function folderCard(b,work){const r=rfqOf(b);const v=String(r.folder||'').trim();const ed=M&&M.fEdit;const dis=work?'':' disabled';
   const help=`<details class="fold-help"><summary>How do I get the link?</summary><ol><li>In File Explorer, right-click the bid’s folder.</li><li>Choose <b>OneDrive → Copy link</b> (or <b>View online</b> and copy the address from the browser).</li><li>Paste it here. It starts with <b>https://</b>.</li></ol><p>Anyone with access to the SharePoint site can open it, then use <b>Sync</b> or <b>Open in File Explorer</b> to work from their own computer.</p></details>`;
-  if(v&&folderOk(v)&&!ed)return `<div class="bp-card fold-card"><h4>Project folder</h4><a class="btn primary fold-open" href="${esc(v)}" target="_blank" rel="noopener">📁 Open project folder</a><div class="fold-meta small dim">${esc(/sharepoint\.com/i.test(v)?'SharePoint':(()=>{try{return new URL(v).hostname}catch(e){return 'Link'}})())}${work?` · <button class="linkbtn small" data-act="fold-ed">Change</button>`:''}</div></div>`;
+  if(v&&folderOk(v)&&!ed)return `<div class="bp-card fold-card"><h4>Project folder</h4><a class="btn primary fold-open" href="${esc(v)}" target="_blank" rel="noopener">📁 Open project folder</a>${msTok()?`<button class="btn sm" data-act="fold-browse" style="margin-top:6px">Browse in the app</button>`:''}<div class="fold-meta small dim">${esc(/sharepoint\.com/i.test(v)?'SharePoint':(()=>{try{return new URL(v).hostname}catch(e){return 'Link'}})())}${work?` · <button class="linkbtn small" data-act="fold-ed">Change</button>`:''}</div></div>`;
   if(!work&&!v)return '';
   return `<div class="bp-card fold-card"><h4>Project folder</h4><div class="fold-row"><input class="field" id="fold-in" data-fold placeholder="Paste the SharePoint folder link" value="${esc(v)}"${dis}>${work&&v&&ed?'<button class="btn sm ghost" data-act="fold-x">Done</button>':''}</div>
     ${folderBad(v)?`<div class="notice fold-warn small"><b>That’s a File Explorer path.</b> It points to a folder on one computer, so it won’t open for anyone else (and browsers can’t open it). Paste the folder’s SharePoint link instead.</div>`:v&&!folderOk(v)?`<div class="small warn-t">This doesn’t look like a web link. It should start with https://</div>`:''}${help}</div>`}
@@ -8886,7 +8886,7 @@ function navGroups(){const g=[];
   if(can('dash'))g.push(['dashboard',onlyMine()?'My dashboard':scopeView()?'Dashboard':role()==='board'?'Board dashboard':'Dashboard',['dashboard']]);
   if(!can('dash')&&!tabOff('reports'))g.push(['reports','Reports',['reports']]);
   if(can('bids')){const n=typeof grabCount==='function'?grabCount():0;SUBNAV_LABEL.pipeline=onlyMine()?'My bids':'Pipeline';SUBNAV_LABEL.grabs='Up for grabs'+(n?` (${n})`:'');SUBNAV_LABEL.workload='Workload';SUBNAV_LABEL.btpl='Bid templates';{const me=myEst();const lt=(S.chores||[]).filter(c=>!c.lib&&!crDone(c)&&c.due_date&&daysUntil(c.due_date)<0&&(crMgr()||(me&&c.estimator_id===me.id))).length;SUBNAV_LABEL.chores=(crMgr()?'Chores':'My chores')+(lt?` (${lt} late)`:'')}g.push(['pipeline',(onlyMine()?'My bids':'Pipeline')+(n?` <span class="nav-badge" title="${n} up for grabs">${n}</span>`:''),['pipeline','grabs','workload','chores',...(btplCan()||btplList().length?['btpl']:[])]])}
-  if(can('bids'))g.push(['email','Email',['email']]);
+  if(can('bids')){SUBNAV_LABEL.email='✉ Email';SUBNAV_LABEL.files='📁 Files (SharePoint)';g.push(['email','Email',['email','files']])}
   const twFree=!!(S.twBid&&!byId(S.bids,S.twBid));const est=[...(can('estimates')?['estimates','estimate',...(twFree?[]:['tw'])]:[]),...(can('codebook')?['cb']:[]),...(can('codebook','edit')?['settings','scopes']:[])];
   if(est.length)g.push([est[0],'Estimates',est.includes('cb')&&!est.includes('estimates')?[...est]:est]);
   if(can('awards'))g.push(['awards','Awarded',['awards','award']]);
@@ -9547,7 +9547,7 @@ function msPanel(){const X=S.ms||(S.ms={});const t=msTok();
     ${!t?`<p class="small">Connect your Dogwood Microsoft account so the app can work with your Outlook email, calendar and SharePoint. You sign in on Microsoft’s own page; the app never sees your password, and it can only do what you can already do in Outlook.</p>
       <button class="btn primary" data-act="ms-connect">Connect Microsoft</button>`
     :`<p class="small">${X.me?`Signed in as <b>${esc(X.me.displayName||'')}</b> · ${esc(X.me.mail||X.me.userPrincipalName||'')}`:'Checking…'}</p>
-      <div class="adders"><button class="btn" data-act="ms-test"${X.testing?' disabled':''}>${X.testing?'Testing…':'Run connection test'}</button><button class="btn ghost" data-act="ms-off">Disconnect</button></div>
+      <div class="adders"><button class="btn" data-act="sig-open">✍ Email signature</button><button class="btn" data-act="ms-test"${X.testing?' disabled':''}>${X.testing?'Testing…':'Run connection test'}</button><button class="btn ghost" data-act="ms-off">Disconnect</button></div>
       ${Object.keys(T).length?`<ul class="ms-tests">${row('me','Your account')}${row('inbox','Your inbox')}${row('shared','Estimating@ mailbox')}${row('cal','Your calendar')}${row('sp','SharePoint')}${row('send','Send a test email')}</ul>`:''}
       <p class="hint">The test reads a few counts and sends one email to yourself. Nothing else changes.</p>`}</div>`}
 async function msTest(){const X=S.ms;X.testing=true;X.test={};render();const T=X.test;const shared=(S.settings.general&&S.settings.general.msShared)||'estimating@dogwoodsite.com';
@@ -9627,7 +9627,7 @@ function vMail(){const E=emS();const t=msTok();
     return `<button class="em-row${unread?' unread':''}${E.sel===m.id?' on':''}" data-act="em-open" data-id="${m.id}"><div class="em-r1"><b>${esc(from)}</b><time>${emWhen(g?m.lastDeliveredDateTime:m.receivedDateTime)}</time></div><div class="em-r2">${!g&&m.flag&&m.flag.flagStatus==='flagged'?'<span class="em-flag">⚑</span>':''}${esc(emTidySubj(subj)||'(no subject)')}${m.hasAttachments?' <span title="Attachments">📎</span>':''}</div><div class="em-r3">${bid?`<span class="em-bid">${esc(bid.name)}</span>`:''}${esc(emTidyPrev(prev).slice(0,120))}</div></button>`}).join('');
   const fname=E.box==='grp'?emGroupMail():E.q?`Search: “${E.q}”`:((F.find(f=>f.id===E.folder||(E.folder==='inbox'&&f.id===E.inboxId))||Object.values(E.kids).flat().find(f=>f.id===E.folder)||{}).displayName||'Inbox');
   const list=`<div class="em-list"><div class="em-lh"><input class="field sm" type="search" id="em-q" data-emq value="${esc(E.qDraft??E.q)}" placeholder="Search all mail (Enter)" aria-label="Search mail"><div class="em-lt"><b>${esc(fname)}</b><button class="linkbtn small" data-act="em-refresh" title="Check for new mail">↻ Refresh</button></div></div>
-    <div class="em-rows" id="em-rows" data-keepscroll>${E.needGroup&&E.box==='grp'?emNeedGroup():E.err&&!E.list.length?`<div class="notice bad" style="margin:10px">${esc(E.err)}</div>`:items||(E.loading?'<p class="dim small" style="padding:14px">Loading…</p>':'<p class="dim small" style="padding:14px">Nothing here.</p>')}
+    <div class="em-rows" id="em-rows" data-keepscroll title="Right-click an email for more options">${E.needGroup&&E.box==='grp'?emNeedGroup():E.err&&!E.list.length?`<div class="notice bad" style="margin:10px">${esc(E.err)}</div>`:items||(E.loading?'<p class="dim small" style="padding:14px">Loading…</p>':'<p class="dim small" style="padding:14px">Nothing here.</p>')}
     ${E.next?`<button class="btn sm em-more" data-act="em-more"${E.loading?' disabled':''}>${E.loading?'Loading…':'Load more'}</button>`:''}</div></div>`;
   return `<div class="em">${rail}${list}<div class="em-read">${emRead()}</div></div>`}
 function emNeedGroup(){return `<div class="em-need"><b>The ${esc(emGroupMail())} group needs one more Microsoft approval</b><p>Add the <b>Group.ReadWrite.All</b> delegated permission to the Bid Pipeline app in Entra (API permissions), then have Vector Choice click <b>Grant admin consent</b>. After that, click below. No new sign-in needed.</p><button class="btn sm" data-act="em-grp">Try again</button></div>`}
@@ -9644,7 +9644,7 @@ function emRead(){const E=emS();const m=E.msg;if(E.compose)return emComposeHtml(
       <div class="small dim">To ${esc((m.toRecipients||[]).map(emWho).join(', ')||'—')}${(m.ccRecipients||[]).length?' · Cc '+esc(m.ccRecipients.map(emWho).join(', ')):''} · ${new Date(m.receivedDateTime).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div></div></div>
     ${emBidBar(bid)}
     <div class="ibx-tools"><button class="btn sm" data-act="em-reply" data-v="reply">↩ Reply</button><button class="btn sm" data-act="em-reply" data-v="replyAll">↩↩ Reply all</button><button class="btn sm" data-act="em-reply" data-v="forward">↪ Forward</button>
-      <span class="em-sep"></span><button class="btn sm ghost" data-act="em-unread" title="Mark as unread">● Unread</button><button class="btn sm ghost${fl?' on-soft':''}" data-act="em-flagit">⚑ ${fl?'Flagged':'Flag'}</button><button class="btn sm ghost" data-act="em-del" title="Move to Deleted Items">🗑 Delete</button>${m.webLink?`<a class="btn sm ghost" href="${esc(m.webLink)}" target="_blank" rel="noopener">Open in Outlook ↗</a>`:''}</div></div>
+      <span class="em-sep"></span><button class="btn sm ghost" data-act="em-unread" title="Mark as unread">● Unread</button><button class="btn sm ghost${fl?' on-soft':''}" data-act="em-flagit">⚑ ${fl?'Flagged':'Flag'}</button><button class="btn sm ghost" data-act="em-movebtn" title="Move to a folder">📂 Move</button><button class="btn sm ghost" data-act="em-del" title="Move to Deleted Items (Del)">🗑 Delete</button>${m.webLink?`<a class="btn sm ghost" href="${esc(m.webLink)}" target="_blank" rel="noopener">Open in Outlook ↗</a>`:''}</div></div>
     ${emAttHtml(m.att||[],{})}${emFrame(m.html,m.body&&m.body.contentType)}`}
 function emBidBar(b){if(!b)return '';const st=stLabelB(b);return `<div class="em-bidbar"><span>📁 <b>${esc(b.name)}</b> <span class="dim">· ${esc(st)}${b.due_date?' · due '+fmtShort(b.due_date):''}${b.client_ids&&b.client_ids.length?' · '+esc(clientsLine(b,2)):''}</span></span><span><button class="btn sm" data-act="open-bid" data-id="${b.id}">Open bid</button>${folderOk(rfqOf(b).folder)?`<a class="btn sm ghost" href="${esc(rfqOf(b).folder)}" target="_blank" rel="noopener">📁 Folder</a>`:''}</span></div>`}
 function emAttHtml(L,o){if(!L.length)return '';const E=emS();
@@ -9677,29 +9677,114 @@ async function emUpload(t,name,blob){const nm=String(name).replace(/[\\/:*?"<>|#
   if(blob.size<=4e6){return msJ(`/drives/${t.drive}/items/${t.id}:/${encodeURIComponent(nm)}:/content?@microsoft.graph.conflictBehavior=rename`,{method:'PUT',body:blob,headers:{'Content-Type':blob.type||'application/octet-stream'}})}
   const s=await msJ(`/drives/${t.drive}/items/${t.id}:/${encodeURIComponent(nm)}:/createUploadSession`,{method:'POST',body:JSON.stringify({item:{'@microsoft.graph.conflictBehavior':'rename'}})});
   const CH=320*1024*16;for(let p=0;p<blob.size;p+=CH){const end=Math.min(p+CH,blob.size);const r=await fetch(s.uploadUrl,{method:'PUT',headers:{'Content-Range':`bytes ${p}-${end-1}/${blob.size}`},body:blob.slice(p,end)});if(!r.ok&&r.status!==202)throw new Error('Upload stopped at '+Math.round(p/blob.size*100)+'%')}}
-/* ----- compose ----- */
-const emSigKey=()=>'em-sig:'+(S.session&&S.session.user.id);
-const emSig=()=>{try{return localStorage.getItem(emSigKey())||''}catch(e){return ''}};
-function emComposeHtml(){const c=emS().compose;const m=emS().msg;const kind={new:'New email',reply:'Reply',replyAll:'Reply all',forward:'Forward',greply:'Reply to the group'}[c.kind];
-  return `<div class="em-compose"><div class="em-ch"><h3>${kind}</h3>${c.kind!=='new'&&m?`<span class="dim small">${esc(m.subject||'')}</span>`:''}</div>
+/* ----- compose: formatting toolbar, links from SharePoint, Outlook-style signature ----- */
+const RTE_TOOLS=[['bold','<b>B</b>','Bold (Ctrl+B)'],['italic','<i>I</i>','Italic (Ctrl+I)'],['underline','<u>U</u>','Underline (Ctrl+U)'],['strikeThrough','<s>S</s>','Strikethrough'],['|'],['insertUnorderedList','• List','Bulleted list'],['insertOrderedList','1. List','Numbered list'],['outdent','⇤','Decrease indent'],['indent','⇥','Increase indent'],['|'],['justifyLeft','⯇','Align left'],['justifyCenter','≡','Center'],['|'],['removeFormat','⌫ Format','Clear formatting']];
+function rteBar(tg,extra){return `<div class="rte-bar" data-rte-for="${tg}">${RTE_TOOLS.map(x=>x[0]==='|'?'<span class="rte-sep"></span>':`<button type="button" class="rte-b" data-rte="${x[0]}" data-tg="${tg}" title="${x[2]}">${x[1]}</button>`).join('')}
+  <select class="rte-sel" data-rte-size="${tg}" title="Text size"><option value="">Size</option><option value="2">Small</option><option value="3">Normal</option><option value="4">Large</option><option value="5">Larger</option></select>
+  <label class="rte-b rte-color" title="Text color">A<input type="color" data-rte-color="${tg}" value="#1f4e79"></label>
+  <button type="button" class="rte-b" data-rte="link" data-tg="${tg}" title="Make the selected text a link">🔗 Link</button>${extra||''}</div>`}
+const rteRanges={};
+function rteSave(tg){const ed=document.querySelector(`[data-rte-ed="${tg}"]`);const s=getSelection();if(ed&&s.rangeCount&&ed.contains(s.getRangeAt(0).commonAncestorContainer))rteRanges[tg]=s.getRangeAt(0).cloneRange()}
+function rteRestore(tg){const ed=document.querySelector(`[data-rte-ed="${tg}"]`);if(!ed)return null;ed.focus();const r=rteRanges[tg];const s=getSelection();s.removeAllRanges();if(r&&ed.contains(r.commonAncestorContainer))s.addRange(r);else{const x=document.createRange();x.selectNodeContents(ed);x.collapse(false);s.addRange(x)}return ed}
+function rteSync(tg){const ed=document.querySelector(`[data-rte-ed="${tg}"]`);if(!ed)return;if(tg==='compose'&&S.em&&S.em.compose)S.em.compose.html=ed.innerHTML;if(tg==='sig'&&S.sigEd)S.sigEd.html=ed.innerHTML}
+function rteInsertLink(tg,url,text){const ed=rteRestore(tg);if(!ed)return;const s=getSelection();const sel=s.rangeCount&&!s.getRangeAt(0).collapsed;
+  document.execCommand('styleWithCSS',false,false);if(sel)document.execCommand('createLink',false,url);else document.execCommand('insertHTML',false,`<a href="${esc(url)}">${esc(text||url)}</a>&nbsp;`);rteSync(tg)}
+document.addEventListener('mousedown',e=>{const b=e.target.closest('[data-rte]');if(!b)return;e.preventDefault();const tg=b.dataset.tg;const cmd=b.dataset.rte;
+  if(cmd==='link'){rteSave(tg);const u=prompt('Link address (https://…)');if(!u)return;rteInsertLink(tg,/^https?:\/\//i.test(u)?u:'https://'+u,'');return}
+  if(cmd==='attach'){rteSave(tg);spPickOpen(({url,text,folder})=>rteInsertLink(tg,url,(folder?'📁 ':'📄 ')+text));return}
+  rteRestore(tg);document.execCommand(cmd,false,null);rteSave(tg);rteSync(tg)},true);
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.rteSize!=null&&t.value){const tg=t.dataset.rteSize;rteRestore(tg);document.execCommand('fontSize',false,t.value);t.value='';rteSave(tg);rteSync(tg)}
+  if(t.dataset.rteColor!=null){const tg=t.dataset.rteColor;rteRestore(tg);document.execCommand('foreColor',false,t.value);rteSave(tg);rteSync(tg)}});
+document.addEventListener('input',e=>{const t=e.target.closest&&e.target.closest('[data-rte-ed]');if(t)rteSync(t.dataset.rteEd)});
+['keyup','mouseup'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target.closest&&e.target.closest('[data-rte-ed]');if(t)rteSave(t.dataset.rteEd)}));
+// paste as clean text with line breaks (keeps Word / web junk out of the email)
+document.addEventListener('paste',e=>{const t=e.target.closest&&e.target.closest('[data-rte-ed]');if(!t)return;const html=e.clipboardData.getData('text/html');if(html&&/<(b|strong|i|em|u|a|ul|ol|li|table)\b/i.test(html)&&!/urn:schemas-microsoft-com/i.test(html))return;
+  e.preventDefault();const txt=e.clipboardData.getData('text/plain');document.execCommand('insertHTML',false,esc(txt).replace(/\r?\n/g,'<br>'));rteSync(t.dataset.rteEd)});
+/* signature: saved per person (follows you to any computer) */
+async function sigLoad(){if(S.sig!==undefined)return S.sig;try{const {data}=await sb.from('fun_stats').select('data').eq('user_id',myId()).eq('key','email_sig').maybeSingle();S.sig=(data&&data.data)||{html:'',on:true}}catch(e){S.sig={html:'',on:true}}return S.sig}
+async function sigSave(sig){const {error}=await sb.from('fun_stats').upsert({user_id:myId(),key:'email_sig',value:0,data:sig,updated_at:new Date().toISOString()},{onConflict:'user_id,key'});if(error)throw error;S.sig=sig}
+const sigHtml=()=>S.sig&&S.sig.on!==false&&S.sig.html?`<br><div class="sig">${S.sig.html}</div>`:'';
+function sigTemplate(){const p=S.profile||{};const me=myEst()||{};const co=COMPANY||{};const logo=BRAND&&BRAND.loginLogo?new URL(BRAND.loginLogo,location.href).href:'';const ac=(getComputedStyle(document.documentElement).getPropertyValue('--accent')||'#2f6b45').trim();
+  return `<p style="margin:0;font-family:Arial,sans-serif;font-size:13px;line-height:1.45;color:#222"><b style="font-size:14px">${esc(p.full_name||myName())}</b><br>${esc(p.title||me.title||'')}</p>
+<p style="margin:8px 0 0;font-family:Arial,sans-serif;font-size:13px;line-height:1.45;color:#222"><b style="color:${ac}">${esc(co.name||CFG.companyName||'')}</b><br>${esc(co.street||'')}${co.street?'<br>':''}${esc(co.city||'')}</p>
+<p style="margin:8px 0 0;font-family:Arial,sans-serif;font-size:13px;line-height:1.45;color:#222">${co.phone?'O: '+esc(co.phone):''}${(p.phone||me.phone)?(co.phone?' &nbsp;|&nbsp; ':'')+'M: '+esc(p.phone||me.phone):''}<br>${co.web?`<a href="https://${esc(String(co.web).replace(/^https?:\/\//,''))}" style="color:${ac}">${esc(String(co.web).replace(/^https?:\/\//,''))}</a>`:''}</p>${logo?`<p style="margin:10px 0 0"><img src="${esc(logo)}" alt="${esc(co.name||'')}" style="height:46px;width:auto"></p>`:''}`}
+async function sigOpen(){await sigLoad();S.sigEd={html:S.sig.html||'',on:S.sig.on!==false};sigDraw()}
+function sigDraw(){let el=document.getElementById('sig-ed');const x=S.sigEd;if(!x){if(el)el.remove();return}if(!el){el=document.createElement('div');el.id='sig-ed';document.body.appendChild(el)}
+  el.innerHTML=`<div class="ct-modal"><div class="ct-box sig-box"><div class="ct-bh"><h2>Your email signature</h2><button class="x" data-act="sig-x" aria-label="Close">×</button></div>
+    <p class="small dim">Added to the bottom of emails you send from the app: new emails, replies, RFQs and follow-ups. Saved to your account, so it follows you to any computer.</p>
+    <div class="adders" style="margin:8px 0"><button class="btn sm" data-act="sig-tpl">Start from a template</button><span class="small dim">Uses your name, title and phone from My profile, and the company details.</span></div>
+    ${rteBar('sig')}<div class="rte rte-sig" contenteditable="true" data-rte-ed="sig">${x.html}</div>
+    <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="sig-on"${x.on?' checked':''}> Add my signature to emails automatically</label>
+    <div class="ct-foot"><button class="btn" data-act="sig-x">Cancel</button><button class="btn primary" data-act="sig-save"${x.busy?' disabled':''}>${x.busy?'Saving…':'Save signature'}</button></div></div></div>`}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;if(!a.startsWith('sig-'))return;const x=S.sigEd;
+  if(a==='sig-open'){sigOpen();return}if(!x)return;
+  if(a==='sig-x'){S.sigEd=null;sigDraw();return}
+  if(a==='sig-tpl'){if(x.html&&!confirm('Replace what you have with the template?'))return;x.html=sigTemplate();sigDraw();return}
+  if(a==='sig-save'){rteSync('sig');x.on=!!($('#sig-on')||{}).checked;x.busy=true;sigDraw();try{await sigSave({html:x.html.trim(),on:x.on});S.sigEd=null;sigDraw();toast('Signature saved');render()}catch(er){x.busy=false;sigDraw();toast(errMsg(er))}}});
+function emComposeHtml(){const E=emS();const c=E.compose;const m=E.msg;const kind={new:'New email',reply:'Reply',replyAll:'Reply all',forward:'Forward',greply:'Reply to the group'}[c.kind];
+  if(S.sig===undefined)sigLoad().then(()=>{if(S.em&&S.em.compose)render()});
+  return `<div class="em-compose"><div class="em-ch"><h3>${kind}</h3>${c.kind!=='new'&&m?`<span class="dim small">${esc(emTidySubj(m.subject||''))}</span>`:''}</div>
     ${c.kind==='new'||c.kind==='forward'?`<label class="f"><span class="f-lab">To</span><input class="field" data-emc="to" value="${esc(c.to||'')}" placeholder="name@company.com, another@company.com"></label>`:''}
     ${c.kind==='new'?`<label class="f"><span class="f-lab">Cc</span><input class="field" data-emc="cc" value="${esc(c.cc||'')}"></label><label class="f"><span class="f-lab">Subject</span><input class="field" data-emc="subject" value="${esc(c.subject||'')}"></label>`:''}
-    <label class="f"><span class="f-lab">Message</span><textarea class="field em-body" data-emc="body" rows="12">${esc(c.body||'')}</textarea></label>
-    ${c.kind==='new'?`<label class="f"><span class="f-lab">Attach files <em class="dim">(up to 3 MB in all)</em></span><input type="file" multiple data-emfiles></label>${(c.files||[]).length?`<div class="small">${c.files.map(f=>esc(f.name)+' · '+emSize(f.size)).join('<br>')}</div>`:''}`:''}
-    <details class="em-sigbox"${c.sigOpen?' open':''}><summary class="small">Signature</summary><textarea class="field" data-emsig rows="4" placeholder="Your name, title, phone…">${esc(emSig())}</textarea><p class="hint">Added to the bottom of every email you send from here. Saved on this computer.</p></details>
+    <div class="rte-wrap">${rteBar('compose',`<span class="rte-sep"></span><button type="button" class="rte-b rte-attach" data-rte="attach" data-tg="compose" title="Link a file or folder from SharePoint, or paste a link">📎 Attach link</button>`)}
+      <div class="rte em-rte" contenteditable="true" data-rte-ed="compose">${c.html||''}</div>
+      <div class="em-sigprev">${S.sig&&S.sig.html?`<div class="em-sigh"><label class="small"><input type="checkbox" data-emsigon${c.noSig?'':' checked'}> Signature</label><button class="linkbtn small" data-act="sig-open">Edit</button></div>${c.noSig?'':`<div class="em-sigbody">${S.sig.html}</div>`}`:`<button class="linkbtn small" data-act="sig-open">+ Create your signature</button>`}</div></div>
+    ${c.kind==='new'?`<label class="f"><span class="f-lab">Attach files from your computer <em class="dim">(up to 3 MB in all; use 📎 Attach link for plans and big files)</em></span><input type="file" multiple data-emfiles></label>${(c.files||[]).length?`<div class="small">${c.files.map(f=>esc(f.name)+' · '+emSize(f.size)).join('<br>')}</div>`:''}`:''}
     ${c.err?`<div class="notice bad">${esc(c.err)}</div>`:''}
     <div class="adders"><button class="btn primary" data-act="em-send"${c.busy?' disabled':''}>${c.busy?'Sending…':'Send'}</button><button class="btn ghost" data-act="em-cancel">Discard</button></div>
-    ${c.kind!=='new'&&c.kind!=='greply'?'<p class="hint">The original email is included below your message automatically, like Outlook.</p>':''}</div>`}
+    ${c.kind!=='new'&&c.kind!=='greply'?'<p class="hint">The original email and its attachments are included below your message, like Outlook.</p>':''}</div>`}
 const emAddrs=v=>String(v||'').split(/[;,\s]+/).map(x=>x.trim()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).map(a=>({emailAddress:{address:a}}));
 const emHtml=t=>esc(t).replace(/\n/g,'<br>');
-async function emSend(){const E=emS();const c=E.compose;const m=E.msg;c.err='';const sig=emSig();const text=(c.body||'')+(sig?'\n\n'+sig:'');
-  try{if(c.kind==='new'){const to=emAddrs(c.to);if(!to.length)throw new Error('Add at least one email address in To.');const files=c.files||[];if(files.reduce((t,f)=>t+f.size,0)>3e6)throw new Error('Attachments are over 3 MB. Send a SharePoint link instead.');
+const emWrap=h=>`<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.45">${h}</div>`;
+async function emSend(){const E=emS();const c=E.compose;const m=E.msg;c.err='';rteSync('compose');await sigLoad();const mine=(c.html||'').trim();const sig=c.noSig?'':sigHtml();
+  if(!mine.replace(/<[^>]+>|&nbsp;/g,'').trim()&&c.kind!=='forward'){c.err='Write a message first.';render();return}
+  try{if(c.kind==='new'){const to=emAddrs(c.to);if(!to.length)throw new Error('Add at least one email address in To.');const files=c.files||[];if(files.reduce((t,f)=>t+f.size,0)>3e6)throw new Error('Attachments are over 3 MB. Use 📎 Attach link instead.');
       const atts=[];for(const f of files){const b=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));atts.push({'@odata.type':'#microsoft.graph.fileAttachment',name:f.name,contentType:f.type||'application/octet-stream',contentBytes:btoa(s)})}
-      c.busy=true;render();await msJ('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject:c.subject||'',body:{contentType:'HTML',content:emHtml(text)},toRecipients:to,ccRecipients:emAddrs(c.cc),attachments:atts},saveToSentItems:true})})}
-    else if(c.kind==='greply'){const g=await emGroup();c.busy=true;render();await msJ(`/groups/${g.id}/threads/${m.id}/reply`,{method:'POST',body:JSON.stringify({post:{body:{contentType:'html',content:emHtml(text)}}})},true)}
-    else{const body={comment:text};if(c.kind==='forward'){body.toRecipients=emAddrs(c.to);if(!body.toRecipients.length)throw new Error('Add who to forward it to.')}c.busy=true;render();await msJ(`/me/messages/${m.id}/${c.kind}`,{method:'POST',body:JSON.stringify(body)})}
+      c.busy=true;render();await msJ('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject:c.subject||'',body:{contentType:'HTML',content:emWrap(mine+sig)},toRecipients:to,ccRecipients:emAddrs(c.cc),attachments:atts},saveToSentItems:true})})}
+    else if(c.kind==='greply'){const g=await emGroup();c.busy=true;render();await msJ(`/groups/${g.id}/threads/${m.id}/reply`,{method:'POST',body:JSON.stringify({post:{body:{contentType:'html',content:emWrap(mine+sig)}}})},true)}
+    else{let to=null;if(c.kind==='forward'){to=emAddrs(c.to);if(!to.length)throw new Error('Add who to forward it to.')}c.busy=true;render();
+      const fn={reply:'createReply',replyAll:'createReplyAll',forward:'createForward'}[c.kind];const d=await msJ(`/me/messages/${m.id}/${fn}`,{method:'POST',body:'{}'});
+      const patch={body:{contentType:'HTML',content:emWrap(mine+sig)+'<br>'+(d.body&&d.body.content||'')}};if(to)patch.toRecipients=to;
+      await msJ(`/me/messages/${d.id}`,{method:'PATCH',body:JSON.stringify(patch)});await msJ(`/me/messages/${d.id}/send`,{method:'POST',body:'{}'})}
     E.compose=null;toast('Sent');render()}
   catch(e){c.busy=false;c.err=errMsg(e);render()}}
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.emsigon!=null&&S.em&&S.em.compose){rteSync('compose');S.em.compose.noSig=!e.target.checked;render()}});
+// send straight from other screens (RFQ, follow-ups): one call, signature added, lands in Sent Items
+async function msSendNow({to=[],cc=[],bcc=[],subject='',html='',text=''}){await sigLoad();const body=html||emHtml(text);
+  const R=x=>(Array.isArray(x)?x:String(x||'').split(/[;,\s]+/)).map(a=>String(a).trim()).filter(a=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)).map(a=>({emailAddress:{address:a}}));
+  const T=R(to),C=R(cc),B=R(bcc);if(!T.length&&!C.length&&!B.length)throw new Error('No email addresses to send to.');
+  await msJ('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject,body:{contentType:'HTML',content:emWrap(body+sigHtml())},toRecipients:T,ccRecipients:C,bccRecipients:B},saveToSentItems:true})})}
+/* ----- right-click menu on an email, Move to folder, keyboard shortcuts ----- */
+const emAllFolders=()=>{const E=emS();const out=[];const walk=(L,d)=>(L||[]).forEach(f=>{out.push({...f,depth:d});if(E.kids[f.id])walk(E.kids[f.id],d+1)});walk(E.folders,0);return out};
+async function emAct(kind,id,arg){const E=emS();const l=E.list.find(x=>x.id===id);
+  if(kind==='read'||kind==='unread'){const v=kind==='read';await msJ(`/me/messages/${id}`,{method:'PATCH',body:JSON.stringify({isRead:v})});if(l&&l.isRead!==v){l.isRead=v;emFolderBump(v?-1:1)}if(!v&&E.sel===id){E.sel=null;E.msg=null}}
+  else if(kind==='flag'){const on=!(l&&l.flag&&l.flag.flagStatus==='flagged');const flag={flagStatus:on?'flagged':'notFlagged'};await msJ(`/me/messages/${id}`,{method:'PATCH',body:JSON.stringify({flag})});if(l)l.flag=flag;if(E.msg&&E.msg.id===id)E.msg.flag=flag}
+  else if(kind==='delete'||kind==='move'){const dest=kind==='delete'?'deleteditems':arg;await msJ(`/me/messages/${id}/move`,{method:'POST',body:JSON.stringify({destinationId:dest})});if(l&&!l.isRead)emFolderBump(-1);E.list=E.list.filter(x=>x.id!==id);if(E.sel===id){E.sel=null;E.msg=null}
+    const f=kind==='move'&&emAllFolders().find(x=>x.id===arg);toast(kind==='delete'?'Moved to Deleted Items':`Moved to ${f?f.displayName:'folder'}`)}
+  render()}
+function emCtxDraw(){let el=document.getElementById('em-ctx');const c=S.emCtx;if(!c){if(el)el.remove();return}if(!el){el=document.createElement('div');el.id='em-ctx';document.body.appendChild(el)}
+  const E=emS();const l=E.list.find(x=>x.id===c.id)||{};const fl=l.flag&&l.flag.flagStatus==='flagged';const it=(a,lab,k)=>`<button data-act="emx" data-v="${a}">${lab}${k?`<kbd>${k}</kbd>`:''}</button>`;
+  el.innerHTML=`<div class="em-ctx" style="left:${c.x}px;top:${c.y}px">${c.move?`<div class="em-ctx-h"><button data-act="emx" data-v="back">‹ Back</button><b>Move to</b></div><div class="em-ctx-fl">${emAllFolders().map(f=>`<button data-act="emx" data-v="to" data-f="${f.id}" style="padding-left:${12+f.depth*14}px">${esc(f.displayName)}</button>`).join('')}</div>`
+    :`${it('reply','↩ Reply','R')}${it('replyAll','↩↩ Reply all')}${it('forward','↪ Forward','F')}<hr>${it(l.isRead?'unread':'read',l.isRead?'● Mark as unread':'○ Mark as read','U')}${it('flag',fl?'⚑ Clear flag':'⚑ Flag')}${it('movemenu','📂 Move to folder ›')}<hr>${it('delete','🗑 Delete','Del')}${l.webLink?it('outlook','Open in Outlook ↗'):''}`}</div>`;
+  const box=el.firstChild.getBoundingClientRect();if(box.bottom>innerHeight-8)el.firstChild.style.top=Math.max(8,innerHeight-box.height-8)+'px';if(box.right>innerWidth-8)el.firstChild.style.left=Math.max(8,innerWidth-box.width-8)+'px'}
+document.addEventListener('contextmenu',e=>{const row=e.target.closest&&e.target.closest('.em-row[data-id]');if(!row||!S.em||S.em.box!=='me')return;e.preventDefault();S.emCtx={id:row.dataset.id,x:e.clientX,y:e.clientY};emCtxDraw()});
+document.addEventListener('click',async e=>{if(S.emCtx&&!e.target.closest('.em-ctx')){S.emCtx=null;emCtxDraw()}const t=e.target.closest('[data-act=emx],[data-act=em-movebtn]');if(!t)return;const E=emS();
+  if(t.dataset.act==='em-movebtn'){const r=t.getBoundingClientRect();S.emCtx={id:E.msg.id,x:r.left,y:r.bottom+4,move:true};emCtxDraw();e.stopPropagation();return}
+  const c=S.emCtx;if(!c)return;const v=t.dataset.v;e.stopPropagation();
+  if(v==='movemenu'){c.move=true;emCtxDraw();return}if(v==='back'){c.move=false;emCtxDraw();return}
+  S.emCtx=null;emCtxDraw();
+  try{if(v==='reply'||v==='replyAll'||v==='forward'){await emOpen(c.id);E.compose={kind:v};render();setTimeout(()=>document.querySelector(v==='forward'?'[data-emc=to]':'[data-rte-ed=compose]')?.focus(),30)}
+    else if(v==='outlook'){const l=E.list.find(x=>x.id===c.id);if(l&&l.webLink)window.open(l.webLink,'_blank','noopener')}
+    else if(v==='to')await emAct('move',c.id,t.dataset.f);
+    else await emAct(v,c.id)}catch(er){toast(errMsg(er))}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.emCtx){S.emCtx=null;emCtxDraw();return}
+  if(S.view!=='email'||!S.em||S.em.box!=='me'||S.em.compose||!S.em.msg||!S.em.msg.id||M)return;const tg=e.target;if(tg&&(/^(INPUT|SELECT|TEXTAREA)$/.test(tg.tagName)||tg.isContentEditable))return;if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const E=S.em;const id=E.msg.id;const k=e.key.toLowerCase();
+  if(e.key==='Delete'){e.preventDefault();emAct('delete',id).catch(er=>toast(errMsg(er)))}
+  else if(k==='r'){e.preventDefault();E.compose={kind:'reply'};render();setTimeout(()=>document.querySelector('[data-rte-ed=compose]')?.focus(),30)}
+  else if(k==='f'){e.preventDefault();E.compose={kind:'forward'};render();setTimeout(()=>document.querySelector('[data-emc=to]')?.focus(),30)}
+  else if(k==='u'){e.preventDefault();emAct('unread',id).catch(er=>toast(errMsg(er)))}
+  else if(k==='j'||k==='k'){const i=E.list.findIndex(x=>x.id===id);const n=E.list[i+(k==='j'?1:-1)];if(n){e.preventDefault();emOpen(n.id)}}});
 /* ----- events ----- */
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;if(!a.startsWith('em-'))return;const E=emS();
   try{switch(a){
@@ -9710,7 +9795,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     case 'em-more':emLoadList(true);break;
     case 'em-refresh':emLoadList();emLoadFolders();break;
     case 'em-new':E.compose={kind:'new'};render();break;
-    case 'em-reply':{const m=E.msg;E.compose={kind:t.dataset.v};render();setTimeout(()=>document.querySelector(t.dataset.v==='forward'?'[data-emc=to]':'[data-emc=body]')?.focus(),30);break}
+    case 'em-reply':{const m=E.msg;E.compose={kind:t.dataset.v};render();setTimeout(()=>document.querySelector(t.dataset.v==='forward'?'[data-emc=to]':'[data-rte-ed=compose]')?.focus(),30);break}
     case 'em-greply':E.compose={kind:'greply'};render();break;
     case 'em-cancel':E.compose=null;render();break;
     case 'em-send':emSend();break;
@@ -9737,6 +9822,94 @@ FOCUS_ATTRS.push('data-emc','data-emsig','data-ems','data-emq');
 setInterval(async()=>{const E=S.em;if(!E||S.view!=='email'||document.hidden||!msTok()||E.loading||E.compose||E.q||E.box!=='me')return;
   try{const r=await msJ(`/me/mailFolders/${E.folder}/messages?$top=40&$select=${EM_SEL}&$orderby=receivedDateTime desc`);const v=r.value||[];const sig=L=>L.slice(0,40).map(x=>x.id+(x.isRead?1:0)).join();
     if(sig(v)!==sig(E.list)){const fresh=v.filter(x=>!E.list.some(y=>y.id===x.id)&&!x.isRead).length;E.list=v.concat(E.list.slice(40));E.next=r['@odata.nextLink']||E.next;emLoadFolders();if(fresh)toast(`✉ ${fresh} new email${fresh===1?'':'s'}`)}}catch(er){}},60000);
+
+/* ===================================================================================================
+   SHAREPOINT FILES (Microsoft Graph). Browse sites, libraries and folders; open, download, upload,
+   make folders, search and copy links. Files move between SharePoint and your browser only.
+   The same browser works as a picker for "Attach link" in emails.
+   =================================================================================================== */
+const spS=()=>S.sp||(S.sp={ctx:'view'});
+const spIcon=it=>{if(it.folder)return '📁';const n=String(it.name||'').toLowerCase();if(/\.pdf$/.test(n))return '📕';if(/\.(xlsx?|xlsm|csv)$/.test(n))return '📗';if(/\.(docx?)$/.test(n))return '📘';if(/\.(pptx?)$/.test(n))return '📙';if(/\.(dwg|dxf|xml|tin|pro)$/.test(n))return '📐';if(/\.(png|jpe?g|gif|bmp|tiff?|heic)$/.test(n))return '🖼';if(/\.(zip|7z|rar)$/.test(n))return '🗜';if(/\.(msg|eml)$/.test(n))return '✉';return '📄'};
+function spNew(ctx){return {ctx,sites:null,site:null,drives:null,drive:null,path:[],items:null,q:'',loading:false,err:null,sel:null}}
+async function spSites(X,q){X.loading=true;X.err=null;spDraw(X);try{
+    if(q){const r=await msJ(`/sites?search=${encodeURIComponent(q)}&$select=id,displayName,webUrl,name`);X.sites=r.value||[];X.siteQ=q}
+    else{const [f,root]=await Promise.all([msJ('/me/followedSites?$select=id,displayName,webUrl,name').catch(()=>({value:[]})),msJ('/sites/root?$select=id,displayName,webUrl,name').catch(()=>null)]);
+      const L=[...(root?[root]:[]),...(f.value||[])];X.sites=L.filter((s,i)=>L.findIndex(y=>y.id===s.id)===i);X.siteQ=''}}catch(e){X.err=errMsg(e)}X.loading=false;spDraw(X)}
+async function spOpenSite(X,site){X.site=site;X.drive=null;X.drives=null;X.path=[];X.items=null;X.loading=true;spDraw(X);
+  try{if(site.id==='me'){const d=await msJ('/me/drive?$select=id,name,driveType,webUrl');X.drives=[{...d,name:'My files'}];return spOpenDrive(X,X.drives[0])}
+    const r=await msJ(`/sites/${site.id}/drives?$select=id,name,driveType,webUrl`);X.drives=r.value||[];if(X.drives.length===1)return spOpenDrive(X,X.drives[0])}catch(e){X.err=errMsg(e)}X.loading=false;spDraw(X)}
+async function spOpenDrive(X,d){X.drive=d;X.path=[];X.q='';return spOpenFolder(X,'root',d.name)}
+async function spOpenFolder(X,id,name,keep){if(!keep){const i=X.path.findIndex(p=>p.id===id);if(i>=0)X.path=X.path.slice(0,i+1);else X.path.push({id,name})}X.q='';X.sel=null;return spList(X)}
+async function spList(X){X.loading=true;X.err=null;spDraw(X);const cur=X.path[X.path.length-1];
+  try{let all=[],url=X.q?`/drives/${X.drive.id}/root/search(q='${encodeURIComponent(X.q.replace(/'/g,"''"))}')?$top=200`:`/drives/${X.drive.id}/items/${cur.id}/children?$top=200&$orderby=name`;
+    for(let n=0;url&&n<5;n++){const r=await msJ(url);all=all.concat(r.value||[]);url=r['@odata.nextLink']}
+    X.items=all.sort((a,b)=>(!!b.folder-!!a.folder)||String(a.name).localeCompare(b.name,undefined,{numeric:true}))}catch(e){X.err=errMsg(e);X.items=X.items||[]}X.loading=false;spDraw(X)}
+// open any SharePoint/OneDrive link (a bid's project folder) right in the browser
+async function spGoLink(X,link){X.loading=true;X.err=null;spDraw(X);try{const enc='u!'+btoa(unescape(encodeURIComponent(String(link).trim()))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-');
+    const it=await msJ(`/shares/${enc}/driveItem?$select=id,name,folder,parentReference,webUrl`);const dr=it.parentReference.driveId;
+    X.site={id:it.parentReference.siteId||'link',displayName:'Shared link'};X.drive={id:dr,name:it.parentReference.name||'Library'};X.drives=null;
+    if(it.folder){X.path=[{id:it.id,name:it.name}];return spList(X)}X.path=[{id:it.parentReference.id,name:'Folder'}];await spList(X);X.sel=it.id;spDraw(X)}catch(e){X.err='Couldn’t open that link: '+errMsg(e);X.loading=false;spDraw(X)}}
+async function spShareLink(X,it,scope){try{const r=await msJ(`/drives/${X.drive.id}/items/${it.id}/createLink`,{method:'POST',body:JSON.stringify({type:'view',scope:scope||'anonymous'})});return r.link&&r.link.webUrl}
+  catch(e){if((scope||'anonymous')==='anonymous'){try{const r=await msJ(`/drives/${X.drive.id}/items/${it.id}/createLink`,{method:'POST',body:JSON.stringify({type:'view',scope:'organization'})});X.linkNote='Anyone-with-the-link sharing is turned off for this site, so this link only works for Dogwood accounts.';return r.link&&r.link.webUrl}catch(_){}}return it.webUrl}}
+function spHtml(X){const pick=X.ctx==='pick';
+  const crumbs=X.drive?`<div class="sp-crumbs"><button class="linkbtn" data-act="sp-home" data-ctx="${X.ctx}">${esc(X.site&&X.site.displayName||'Sites')}</button>${X.drives&&X.drives.length>1?` › <button class="linkbtn" data-act="sp-site" data-ctx="${X.ctx}">${esc(X.drive.name)}</button>`:''}${X.path.map((p,i)=>` › ${i===X.path.length-1?`<b>${esc(i===0&&p.id==='root'?X.drive.name:p.name)}</b>`:`<button class="linkbtn" data-act="sp-crumb" data-ctx="${X.ctx}" data-id="${p.id}">${esc(i===0&&p.id==='root'?X.drive.name:p.name)}</button>`}`).join('')}</div>`:'';
+  let body;
+  if(!X.site||(!X.drive&&!X.drives)){const L=X.sites||[];body=`<div class="sp-sites"><div class="sp-bar"><input class="field sm" data-spq="site" data-ctx="${X.ctx}" value="${esc(X.siteQ||'')}" placeholder="Search SharePoint sites (Enter)"></div>
+      <button class="sp-site" data-act="sp-pick-site" data-ctx="${X.ctx}" data-id="me"><span>☁</span><div><b>My OneDrive</b><small>Your own files</small></div></button>
+      ${L.map(s=>`<button class="sp-site" data-act="sp-pick-site" data-ctx="${X.ctx}" data-id="${esc(s.id)}"><span>🏢</span><div><b>${esc(s.displayName||s.name)}</b><small>${esc(String(s.webUrl||'').replace(/^https:\/\//,''))}</small></div></button>`).join('')||(X.loading?'<p class="dim small">Loading sites…</p>':'<p class="dim small">No followed sites. Search for one above, or follow sites in SharePoint (☆ Follow) to see them here.</p>')}
+      ${!pick?`<div class="sp-bidjump"><span class="small dim">Or jump to a bid’s project folder:</span> ${spBidSelect(X)}</div>`:''}</div>`}
+  else if(!X.drive){body=`<div class="sp-sites">${(X.drives||[]).map(d=>`<button class="sp-site" data-act="sp-drive" data-ctx="${X.ctx}" data-id="${d.id}"><span>📚</span><div><b>${esc(d.name)}</b><small>Document library</small></div></button>`).join('')||'<p class="dim small">Loading…</p>'}</div>`}
+  else{const L=X.items||[];
+    body=`<div class="sp-bar">${!pick?`<label class="btn sm primary">⬆ Upload<input type="file" multiple data-spup="${X.ctx}" hidden></label><button class="btn sm" data-act="sp-mkdir" data-ctx="${X.ctx}">+ New folder</button>`:''}
+        <input class="field sm" data-spq="file" data-ctx="${X.ctx}" value="${esc(X.q||'')}" placeholder="Search this library (Enter)">${X.q?`<button class="linkbtn small" data-act="sp-clearq" data-ctx="${X.ctx}">Clear search</button>`:''}
+        ${!pick&&X.path.length?`<button class="btn sm ghost" data-act="sp-openweb" data-ctx="${X.ctx}" title="Open this folder in SharePoint">Open in SharePoint ↗</button>`:''}${pick&&X.path.length&&!X.q?`<button class="btn sm" data-act="sp-pick-this" data-ctx="pick">Link this folder</button>`:''}</div>
+      ${X.up?`<div class="sp-up small">${esc(X.up)}</div>`:''}
+      <div class="sp-list"><div class="sp-row sp-hd"><span>Name</span><span>Modified</span><span>By</span><span>Size</span><span></span></div>
+      ${L.map(it=>`<div class="sp-row${X.sel===it.id?' on':''}" data-act="sp-item" data-ctx="${X.ctx}" data-id="${it.id}"><span class="sp-nm">${spIcon(it)} ${esc(it.name)}${X.q&&it.parentReference&&it.parentReference.path?`<small class="dim"> · ${esc(decodeURIComponent(String(it.parentReference.path).split('root:')[1]||'/'))}</small>`:''}</span><span class="small dim">${it.lastModifiedDateTime?emWhen(it.lastModifiedDateTime):''}</span><span class="small dim">${esc((it.lastModifiedBy&&it.lastModifiedBy.user&&it.lastModifiedBy.user.displayName)||'')}</span><span class="small dim">${it.folder?(it.folder.childCount+' item'+(it.folder.childCount===1?'':'s')):emSize(it.size||0)}</span>
+        <span class="sp-acts">${pick?`<button class="btn xs" data-act="sp-pick-item" data-ctx="pick" data-id="${it.id}">Link</button>`:`${it.file?`<button class="linkbtn small" data-act="sp-dl" data-ctx="${X.ctx}" data-id="${it.id}">Download</button>`:''}<button class="linkbtn small" data-act="sp-link" data-ctx="${X.ctx}" data-id="${it.id}">Copy link</button>`}</span></div>`).join('')||`<p class="dim small" style="padding:12px">${X.loading?'Loading…':X.q?'Nothing found.':'This folder is empty.'}</p>`}</div>`}
+  return `${X.err?`<div class="notice bad">${esc(X.err)}</div>`:''}${X.linkNote?`<div class="notice">${esc(X.linkNote)}</div>`:''}${crumbs}${body}`}
+function spBidSelect(X){const bids=S.bids.filter(b=>!b._new&&!b.archived_at&&folderOk(rfqOf(b).folder)).sort((a,b)=>String(a.name).localeCompare(b.name));
+  return bids.length?`<select class="field sm" data-spbid="${X.ctx}"><option value="">Pick a bid…</option>${bids.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select>`:'<span class="small dim">(no bids have a project folder link yet)</span>'}
+function vFiles(){const X=S.spv||(S.spv=spNew('view'));
+  if(!msTok())return `<div class="page-h"><h1>Files</h1></div><div class="panel pad em-connect"><h3>Connect your Microsoft account</h3><p>Browse Dogwood’s SharePoint sites and your OneDrive here: open, download and upload files, make folders, and copy share links.</p><button class="btn primary" data-act="ms-connect">Connect Microsoft</button></div>`;
+  if(X.sites==null&&!X.loading)setTimeout(()=>spSites(X),0);
+  return `<div class="page-h"><h1>Files</h1><p class="dim">SharePoint and OneDrive. Files go straight between Microsoft and your computer.</p></div><div class="panel pad sp-wrap" id="sp-view">${spHtml(X)}</div>`}
+function spDraw(X){if(X.ctx==='pick'){spPickDraw();return}const el=document.getElementById('sp-view');if(el&&S.view==='files')el.innerHTML=spHtml(X);else if(S.view==='files')render()}
+const spCtx=c=>c==='pick'?S.spp:(S.spv||(S.spv=spNew('view')));
+/* ----- picker overlay (for Attach link). Lives outside the page so the email being written isn't redrawn ----- */
+function spPickOpen(onPick){S.spp=spNew('pick');S.spp.onPick=onPick;S.spp.tab=S.spp.tab||'sp';spPickDraw();const b=byId(S.bids,emS().compose&&emS().compose.bidId);spSites(S.spp)}
+function spPickClose(){S.spp=null;spPickDraw()}
+function spPickDraw(){let el=document.getElementById('sp-pick');const X=S.spp;if(!X){if(el)el.remove();return}if(!el){el=document.createElement('div');el.id='sp-pick';document.body.appendChild(el)}
+  el.innerHTML=`<div class="ct-modal"><div class="ct-box sp-pickbox"><div class="ct-bh"><h2>Attach a link</h2><button class="x" data-act="sp-pclose" aria-label="Close">×</button></div>
+    <div class="seg sm" style="margin:10px 0"><button class="${X.tab==='sp'?'on':''}" data-act="sp-ptab" data-v="sp">From SharePoint</button><button class="${X.tab==='url'?'on':''}" data-act="sp-ptab" data-v="url">Paste a link</button></div>
+    ${X.tab==='url'?`<label class="f"><span class="f-lab">Link</span><input class="field" id="sp-purl" placeholder="https://"></label><label class="f"><span class="f-lab">Text to show <em class="dim">(optional)</em></span><input class="field" id="sp-ptxt" placeholder="e.g. Plans and specs"></label><div class="adders"><button class="btn primary" data-act="sp-purl-go">Insert link</button></div>`
+      :`<label class="small sp-scope"><input type="checkbox" id="sp-anyone" checked> Anyone with the link can open it (for GCs and vendors outside Dogwood)</label>${X.busy?'<p class="small">Making the link…</p>':''}${spHtml(X)}`}</div></div>`}
+async function spPickItem(X,it){X.busy=true;spPickDraw();const anyone=document.getElementById('sp-anyone');const url=await spShareLink(X,it,anyone&&!anyone.checked?'organization':'anonymous');X.busy=false;
+  if(!url){toast('Couldn’t make a link for that');spPickDraw();return}const cb=X.onPick;const note=X.linkNote;spPickClose();cb&&cb({url,text:it.name,folder:!!it.folder});if(note)toast(note)}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;if(!a.startsWith('sp-'))return;const X=spCtx(t.dataset.ctx);
+  try{switch(a){
+    case 'sp-pclose':spPickClose();break;
+    case 'sp-ptab':S.spp.tab=t.dataset.v;spPickDraw();break;
+    case 'sp-purl-go':{const u=($('#sp-purl')||{}).value||'';if(!/^https?:\/\//i.test(u.trim())){toast('Links start with https://');break}const tx=($('#sp-ptxt')||{}).value||'';const cb=S.spp.onPick;spPickClose();cb&&cb({url:u.trim(),text:tx.trim()||u.trim()});break}
+    case 'sp-home':X.site=null;X.drive=null;X.drives=null;X.path=[];X.items=null;if(!X.sites)spSites(X);else spDraw(X);break;
+    case 'sp-site':X.drive=null;X.path=[];spDraw(X);break;
+    case 'sp-pick-site':{const s=t.dataset.id==='me'?{id:'me',displayName:'My OneDrive'}:(X.sites||[]).find(x=>x.id===t.dataset.id);if(s)spOpenSite(X,s);break}
+    case 'sp-drive':{const d=(X.drives||[]).find(x=>x.id===t.dataset.id);if(d)spOpenDrive(X,d);break}
+    case 'sp-crumb':spOpenFolder(X,t.dataset.id);break;
+    case 'sp-clearq':X.q='';spList(X);break;
+    case 'sp-item':{if(e.target.closest('.sp-acts'))return;const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(!it)break;if(it.folder){X.path.push({id:it.id,name:it.name});X.q='';X.sel=null;spList(X)}else if(X.ctx==='pick')spPickItem(X,it);else window.open(it.webUrl,'_blank','noopener');break}
+    case 'sp-pick-item':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(it)spPickItem(X,it);break}
+    case 'sp-pick-this':{const cur=X.path[X.path.length-1];const it=cur.id==='root'?await msJ(`/drives/${X.drive.id}/root?$select=id,name,webUrl,folder`):await msJ(`/drives/${X.drive.id}/items/${cur.id}?$select=id,name,webUrl,folder`);spPickItem(X,it);break}
+    case 'sp-dl':{const it=await msJ(`/drives/${X.drive.id}/items/${t.dataset.id}?$select=id,name,@microsoft.graph.downloadUrl`);const u=it['@microsoft.graph.downloadUrl'];if(!u)throw new Error('No download link for that file');const x=document.createElement('a');x.href=u;x.download=it.name;document.body.appendChild(x);x.click();x.remove();break}
+    case 'sp-link':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);const u=await spShareLink(X,it,'organization');if(u){await navigator.clipboard.writeText(u).catch(()=>{});toast('Link copied (works for Dogwood accounts)')}spDraw(X);break}
+    case 'sp-openweb':{const cur=X.path[X.path.length-1];const it=cur.id==='root'?await msJ(`/drives/${X.drive.id}/root?$select=webUrl`):await msJ(`/drives/${X.drive.id}/items/${cur.id}?$select=webUrl`);window.open(it.webUrl,'_blank','noopener');break}
+    case 'sp-mkdir':{const nm=prompt('New folder name');if(!nm||!nm.trim())break;const cur=X.path[X.path.length-1];await msJ(`/drives/${X.drive.id}/items/${cur.id}/children`,{method:'POST',body:JSON.stringify({name:nm.trim().replace(/[\\/:*?"<>|]+/g,' '),folder:{},'@microsoft.graph.conflictBehavior':'rename'})});toast('Folder made');spList(X);break}
+  }}catch(er){toast(errMsg(er))}});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act=fold-browse]');if(!t||!M||M.kind!=='bid')return;const link=rfqOf(M.draft).folder;closeModal();S.view='files';S.spv=spNew('view');render();spGoLink(S.spv,link)});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||!t.dataset||t.dataset.spq==null)return;const X=spCtx(t.dataset.ctx);if(t.dataset.spq==='site')spSites(X,t.value.trim());else{X.q=t.value.trim();spList(X)}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.dataset&&t.dataset.spbid!=null){const b=byId(S.bids,t.value);if(b)spGoLink(spCtx(t.dataset.spbid),rfqOf(b).folder);return}
+  if(!t.dataset||t.dataset.spup==null||!t.files.length)return;const X=spCtx(t.dataset.spup);const cur=X.path[X.path.length-1];const files=[...t.files];let n=0;
+  try{for(const f of files){X.up=`Uploading ${f.name} (${n+1} of ${files.length}, ${emSize(f.size)})…`;spDraw(X);await emUpload({drive:X.drive.id,id:cur.id},f.name,f);n++}X.up='';toast(`Uploaded ${n} file${n===1?'':'s'}`)}catch(er){X.up='';toast(errMsg(er))}spList(X)});
 
 function funProfile(){const F=S.fun;const me=crewOf(myId())||{id:myId(),full_name:myName(),profile:{}};if(!F.draft)F.draft={full_name:S.profile.full_name||'',title:S.profile.title||'',phone:S.profile.phone||'',profile:clone(S.profile.profile||{})};const d=F.draft;const pr=d.profile;
   const dirty=JSON.stringify(d)!==JSON.stringify({full_name:S.profile.full_name||'',title:S.profile.title||'',phone:S.profile.phone||'',profile:S.profile.profile||{}});
@@ -10461,7 +10634,7 @@ function trackModal(){const x=trkCtx();const inBid=M.kind==='bid';const c=byId(S
     ${trkSentHtml(x,c)}
     <fieldset><legend>Link</legend><div class="pt-row"><input class="field" id="trk-url" readonly value="${esc(url)}" onfocus="this.select()"><button class="btn primary" data-act="trk-copy" data-v="url">Copy link</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Preview</a></div></fieldset>
     <fieldset><legend>Email to send them</legend><label class="f">Subject<input class="field" id="trk-subj" data-trk="subject" value="${esc(x.subject??em.subject)}"></label><label class="f">Message<textarea class="field" id="trk-body" data-trk="body" rows="11">${esc(x.body??em.body)}</textarea></label>
-      <div class="adders"><button class="btn primary" data-act="trk-copy" data-v="email">Copy email</button><button class="btn" data-act="trk-mail">Open in my email</button></div>
+      <div class="adders">${msTok()?`<button class="btn primary" data-act="trk-send"${x.busy?' disabled':''}>${x.busy?'Sending…':'✉ Send now'}</button>`:''}<button class="btn${msTok()?'':' primary'}" data-act="trk-copy" data-v="email">Copy email</button><button class="btn" data-act="trk-mail">Open in my email</button></div>
       <p class="hint">Paste it into Outlook or Gmail and send it yourself. The client sees stages, dates, acknowledged addenda and the lead estimator’s contact — never prices, other GCs or your notes.</p></fieldset>
     ${isAdmin()?`<button class="btn sm ghost${x.arm2?' danger':''}" data-act="trk-new">${x.arm2?'Click again — the old link stops working':'Replace this link (turns the old one off)'}</button>`:''}`}</div>
   <div class="mfoot"><div></div><div class="r"><button class="btn" data-act="${inBid?'trk-back':'close'}">${inBid?'Back to the bid':x.bidId?'Done':'Close'}</button></div></div>`}
@@ -10477,6 +10650,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
     case 'trk-sent':if(x)trkMarkSent(x);break;
     case 'trk-pick':if(x){x.cur=t.dataset.id;x.subject=x.body=undefined;x.arm2=false;renderModal();if(!x.links[x.cur])trackLoad(x.cur)}break;
     case 'trk-copy':if(x&&x.links[x.cur]){if(t.dataset.v==='url')copy(trackUrl(x.links[x.cur]),'Link copied');else{const m=cur();copy(`Subject: ${m.subject}\n\n${m.body}`,'Email copied')}x.ask=true;renderModal()}break;
+    case 'trk-send':if(x&&x.links[x.cur]){const m=cur();const to=(/[^\s<>(),;]+@[^\s<>(),;]+/.exec(String((m.b&&(m.b.client_contacts||{})[m.c.id])||'')+' '+String(m.c.email||''))||[''])[0];if(!to){toast(`No email on file for ${m.c.company||'this client'}. Add one on the client or the bid.`);break}
+      x.busy=true;renderModal();msSendNow({to:[to],subject:m.subject,text:m.body}).then(()=>{x.busy=false;toast(`Tracker link sent to ${to}`);trkMarkSent(x)}).catch(er=>{x.busy=false;renderModal();toast(errMsg(er))})}break;
     case 'trk-mail':if(x&&x.links[x.cur]){const m=cur();const to=(/[^\s<>(),;]+@[^\s<>(),;]+/.exec(String((m.b&&(m.b.client_contacts||{})[m.c.id])||'')+' '+String(m.c.email||''))||[''])[0];location.href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;x.ask=true;renderModal()}break;
     case 'trk-new':if(x&&isAdmin()){if(!x.arm2){x.arm2=true;renderModal();break}x.arm2=false;x.subject=x.body=undefined;delete x.links[x.cur];renderModal();trackLoad(x.cur,true).then(()=>toast('New link made. The old one no longer works.'))}break;
   }});
@@ -10565,7 +10740,7 @@ function fuModal(){const x=M;const b=byId(S.bids,x.bidId);if(!b)return mhead('Fo
       <div class="fg"><label class="f s2">To<select class="field" data-fu="cid"${dis}>${propIds(b).map(id=>`<option value="${id}"${x.cid===id?' selected':''}>${esc(clientName(id))}${(b.client_contacts||{})[id]?' — '+esc(b.client_contacts[id]):''}</option>`).join('')||'<option value="">No GC on this bid</option>'}</select></label>
       <label class="f s2">Kind<select class="field" data-fu="type"${dis}><option value="nudge"${x.type==='nudge'?' selected':''}>Follow-up ${Math.min(st.n+1,Math.max(P.rounds,1))}</option><option value="meeting"${x.type==='meeting'?' selected':''}>Ask for a Teams / Zoom review</option>${m&&m.date&&!m.held?`<option value="confirm"${x.type==='confirm'?' selected':''}>Confirm the meeting</option>`:''}</select></label></div>
       ${em?`<label class="f">Subject<input class="field" id="fu-subj" data-fu="subject" value="${esc(x.subject??em.subject)}"${dis}></label><label class="f">Message<textarea class="field" id="fu-body" data-fu="body" rows="9"${dis}>${esc(x.body??em.body)}</textarea></label>
-      <div class="adders"><button class="btn" data-act="fu-copy">Copy email</button><button class="btn" data-act="fu-mail">Open in my email</button>${work?`<button class="btn primary" data-act="fu-sent">I sent it — log it</button>`:''}</div><p class="hint">Send it from your own email, then click <b>I sent it</b>. That logs the follow-up and starts the clock for the next one.</p>`:''}</fieldset>
+      <div class="adders"><button class="btn" data-act="fu-copy">Copy email</button><button class="btn" data-act="fu-mail">Open in my email</button>${work?`<button class="btn${msTok()?'':' primary'}" data-act="fu-sent">I sent it — log it</button>`:''}${work&&msTok()?`<button class="btn primary" data-act="fu-send"${x.busy?' disabled':''}>${x.busy?'Sending…':'✉ Send now'}</button>`:''}</div><p class="hint">Send it from your own email, then click <b>I sent it</b>. That logs the follow-up and starts the clock for the next one.</p>`:''}</fieldset>
     <fieldset><legend>Teams / Zoom meeting</legend><div class="fg"><label class="f">Date<input type="date" class="field" id="fum-date" data-fum="date" value="${esc(x.mt.date)}"${dis}></label><label class="f">Time<input type="time" class="field" id="fum-time" data-fum="time" value="${esc(x.mt.time)}"${dis}></label><label class="f s2">Meeting link<input class="field" id="fum-link" data-fum="link" value="${esc(x.mt.link)}" placeholder="Paste the Teams or Zoom link"${dis}></label></div>
       ${work?`<div class="adders"><button class="btn" data-act="fu-meet">${m&&m.date&&!m.held?'Update meeting':'Meeting scheduled'}</button>${m&&m.date&&!m.held?'<button class="btn ghost" data-act="fu-nomeet">Cancel meeting</button>':''}</div>`:''}
       ${m&&m.held&&m.outcome?`<p class="small" style="margin:8px 0 0"><b>Last meeting ${fmtShort(m.date)}:</b> ${esc(m.outcome.standing||'')}${m.outcome.comp?' · also bidding: '+esc(m.outcome.comp):''}${m.outcome.notes?' · '+esc(m.outcome.notes):''}</p>`:''}</fieldset>
@@ -10591,6 +10766,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   const x=M&&M.kind==='fu'?M:null;if(!x)return;const b=byId(S.bids,x.bidId);if(!b)return;const st=fuState(b);const em=x.cid?fuEmail(b,x.cid,x.type,st):{subject:'',body:''};const subj=x.subject??em.subject,body=x.body??em.body;const gc=clientName(x.cid)||'the GC';
   const copy=(txt,msg)=>(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast(msg)).catch(()=>toast('Couldn’t copy — select the text and copy it by hand.'));
   if(a==='fu-copy'){copy(`Subject: ${subj}\n\n${body}`,'Email copied');return}
+  if(a==='fu-send'){const c=byId(S.clients,x.cid)||{};const to=(/[^\s<>(),;]+@[^\s<>(),;]+/.exec(String((b.client_contacts||{})[x.cid]||'')+' '+String(c.email||''))||[''])[0];if(!to){toast(`No email on file for ${gc}. Add one on the client or the bid.`);return}
+    x.busy=true;renderModal();msSendNow({to:[to],subject:subj,text:body}).then(()=>{x.busy=false;toast(`Sent to ${to}`);const btn=document.querySelector('[data-act=fu-sent]');if(btn)btn.click();else renderModal()}).catch(er=>{x.busy=false;renderModal();toast(errMsg(er))});return}
   if(a==='fu-mail'){const c=byId(S.clients,x.cid)||{};const to=(/[^\s<>(),;]+@[^\s<>(),;]+/.exec(String((b.client_contacts||{})[x.cid]||'')+' '+String(c.email||''))||[''])[0];location.href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;return}
   if(a==='fu-bid'){closeModal();openBid(b.id);return}
   if(a==='fu-default'&&isAdmin()){const D=fuDefaults();const d=prompt('Days between follow-ups (company default)',D.days);if(d===null)return;const r=prompt('How many follow-ups (company default)',D.rounds);if(r===null)return;
@@ -13847,13 +14024,13 @@ function rfqView(){const b=M.draft;const R=M.rfq;const T=rfqTpl();const r=rfqOf(
      <div class="adders"><button class="btn sm" data-act="rfq-copy" data-v="html">Copy message</button>${isAdmin()?'<button class="btn sm ghost" data-act="rfq-edit">✎ Edit template</button>':''}<label class="small" style="display:flex;gap:6px;align-items:center;margin-left:auto"><input type="checkbox" data-rfqplain${R.plain?' checked':''}> Put plain text in the email instead</label></div>
      ${R.copied?`<p class="small good">✓ ${esc(R.copied)} copied</p>`:''}
    </fieldset>
-   ${R.sent?`<div class="rfq-next"><b>${R.sent==='eml'?'Your Outlook draft downloaded.':'Your email is open in a new window.'}</b><ol>${R.sent==='eml'?'<li>Open the downloaded file (bottom of your browser, or your Downloads folder). It opens as a new Outlook email with Cc, Bcc, subject and the formatted message filled in.</li><li>Check it and hit <b>Send</b>.</li>':`<li>Cc, Bcc and the subject are filled in.</li><li>${R.sentPlain?'The message is in the body as plain text.':'Click in the message body and press <b>Ctrl+V</b> (⌘V on a Mac) to paste the formatted message. It’s already copied.'}</li><li>Hit <b>Send</b>.</li>`}</ol>
+   ${R.sent==='graph'?`<div class="rfq-next"><b>✓ Sent from your Outlook.</b><p class="small">It went to you with the vendors on Bcc, so they don’t see each other, and it’s in your Sent Items. The quotes are marked Requested.</p><div class="adders"><button class="btn sm" data-act="rfq-cancel">Done, back to the bid</button></div></div>`:R.sent?`<div class="rfq-next"><b>${R.sent==='eml'?'Your Outlook draft downloaded.':'Your email is open in a new window.'}</b><ol>${R.sent==='eml'?'<li>Open the downloaded file (bottom of your browser, or your Downloads folder). It opens as a new Outlook email with Cc, Bcc, subject and the formatted message filled in.</li><li>Check it and hit <b>Send</b>.</li>':`<li>Cc, Bcc and the subject are filled in.</li><li>${R.sentPlain?'The message is in the body as plain text.':'Click in the message body and press <b>Ctrl+V</b> (⌘V on a Mac) to paste the formatted message. It’s already copied.'}</li><li>Hit <b>Send</b>.</li>`}</ol>
      <div class="adders"><button class="btn sm" data-act="rfq-copy" data-v="html">Copy the message again</button><button class="btn sm" data-act="rfq-cancel">Done, back to the bid</button></div>
      ${R.sent!=='eml'?'<p class="hint">Nothing showed up? Try <b>⬇ Outlook draft file</b>. It carries everything, formatting included.</p>':''}</div>`:''}
    </div></div></div>
   <div class="mfoot"><div><button class="btn" data-act="rfq-cancel">Back to the bid</button></div><div class="r">
     <button class="btn" data-act="rfq-mark"${qs.some(q=>(q.status||'Not requested')==='Not requested')?'':' disabled'}>Mark ${qs.filter(q=>(q.status||'Not requested')==='Not requested').length} requested</button>
-    ${(()=>{const how=rfqHow();const B=(k,l,cls)=>`<button class="btn ${cls}" data-act="rfq-open" data-v="${k}"${bcc.length?'':' disabled'}>${l}</button>`;const opts=[['owa','✉ Open in Outlook (web)'],['eml','⬇ Outlook draft file'],['mailto','Open in mail app']];return opts.filter(o=>o[0]!==how).map(o=>B(o[0],o[1],'')).join('')+B(how,opts.find(o=>o[0]===how)[1],'primary')})()}</div></div>`}
+    ${(()=>{const how=rfqHow();const ms=!!msTok();const B=(k,l,cls)=>`<button class="btn ${cls}" data-act="rfq-open" data-v="${k}"${bcc.length?'':' disabled'}>${l}</button>`;const opts=[['owa','✉ Open in Outlook (web)'],['eml','⬇ Outlook draft file'],['mailto','Open in mail app']];return (ms?opts.map(o=>B(o[0],o[1],'ghost')).join('')+`<button class="btn primary" data-act="rfq-sendnow"${bcc.length&&!R.busy?'':' disabled'}>${R.busy?'Sending…':`✉ Send now (${bcc.length})`}</button>`:opts.filter(o=>o[0]!==how).map(o=>B(o[0],o[1],'')).join('')+B(how,opts.find(o=>o[0]===how)[1],'primary'))})()}</div></div>`}
 function rfqEditView(){const R=M.rfq;const T=R.tpl;
   return mhead('RFQ email template','Shared by the whole team. **bold**, __underline__, and {fields} filled in from the bid.').replace('data-act="close"','data-act="rfq-edit-cancel"')+`<div class="mbody">
    <fieldset><legend>Template</legend>
@@ -13872,6 +14049,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   if(a==='rfq-cancel'){M.rfq=null;renderModal();return}
   if(a==='rfq-copy'){const o=M.rfq.out||{};const v=t.dataset.v;let ok;if(v==='bcc')ok=await rfqClip('',o.bcc.join('; '));else ok=await rfqClip(o.html,o.text);M.rfq.copied=ok?(v==='bcc'?'Bcc list':'Formatted message'):'';if(!ok)toast('Couldn’t copy. Select the message and copy it by hand.');renderModal();return}
   if(a==='rfq-mark'){const n=rfqMark();toast(`${n} marked requested.`);renderModal();return}
+  if(a==='rfq-sendnow'){const o=M.rfq.out||{};if(!(o.bcc||[]).length){toast('None of the picked vendors have an email on file.');return}M.rfq.busy=true;renderModal();
+    try{await msSendNow({to:[(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email],cc:o.cc||'',bcc:o.bcc,subject:o.subj,html:M.rfq.plain?'':o.html,text:o.text});const n=rfqMark(true);M.rfq.busy=false;M.rfq.sent='graph';renderModal();toast(`RFQ sent to ${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)${n?` · ${n} marked requested`:''}`)}catch(er){M.rfq.busy=false;renderModal();toast(errMsg(er))}return}
   if(a==='rfq-open'){const o=M.rfq.out||{};if(!(o.bcc||[]).length){toast('None of the picked vendors have an email on file.');return}
     const how=t.dataset.v||rfqHow();try{localStorage.setItem('rfqHow',how)}catch(_){}
     const plain=M.rfq.plain;let ok=true;
