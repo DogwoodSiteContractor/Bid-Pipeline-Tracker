@@ -3968,3 +3968,5 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 .sp-pref .field{width:auto;min-width:240px}
 .sp-homebtn{margin-left:10px}
 .sp-row{grid-template-columns:minmax(220px,1fr) 110px 150px 90px 210px}
+.sp-pickbox .sp-row>span:nth-child(4){white-space:nowrap}
+.fold-pickbtn{width:100%;justify-content:center}
