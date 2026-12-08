@@ -9507,7 +9507,7 @@ function funProfileCard(c,o={}){if(!c)return '';const pr=c.profile||{};const L=t
 const MS_APP={client:'54e85fef-b783-448d-b405-457a7acc49cb',tenant:'b53b0929-65cf-4353-a548-adbe9067a39a'};
 const MS_SCOPES='openid profile offline_access User.Read Mail.ReadWrite Mail.Send Mail.ReadWrite.Shared Mail.Send.Shared Calendars.ReadWrite Files.ReadWrite.All Sites.ReadWrite.All';
 const msCfg=()=>{const g=(S.settings&&S.settings.general)||{};return {client:g.msClientId||MS_APP.client,tenant:g.msTenantId||MS_APP.tenant}};
-const msRedirect=()=>location.origin+location.pathname.replace(/index\.html$/,'').toLowerCase();
+const msRedirect=()=>location.origin+location.pathname.replace(/index\.html$/,'');
 const msKey=()=>'ms-tok:'+(S.session&&S.session.user?S.session.user.id:'anon');
 const msTok=()=>{try{return JSON.parse(localStorage.getItem(msKey())||'null')}catch(e){return null}};
 const msSave=t=>{try{t?localStorage.setItem(msKey(),JSON.stringify(t)):localStorage.removeItem(msKey())}catch(e){}};
