@@ -9836,7 +9836,10 @@ const spKind=n=>{n=String(n||'').toLowerCase();if(/\.(docx?|docm|dotx)$/.test(n)
 async function spOpenItem(X,it){const pr=spOpenPref();const [k,proto]=spKind(it.name);const how=pr[k];
   if(k==='office'&&how==='desktop'){location.href=`${proto}:ofe|u|${it.webUrl}`;return}
   if((k==='pdf'||k==='other')&&how==='app'){const f=await msJ(`/drives/${X.drive.id}/items/${it.id}?$select=id,name,@microsoft.graph.downloadUrl`);const u=f['@microsoft.graph.downloadUrl'];if(u){const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();toast(`Opening ${f.name} in your ${k==='pdf'?'PDF app':'default app'}…`);return}}
-  window.open(it.webUrl,'_blank','noopener')}
+  // in the browser: Office files open in Office online; anything else gets a secure preview link that doesn't depend on how this browser is signed in to SharePoint
+  if(k==='office'){window.open(it.webUrl,'_blank','noopener');return}
+  const w=window.open('about:blank','_blank');try{const r=await msJ(`/drives/${X.drive.id}/items/${it.id}/preview`,{method:'POST',body:'{}'});if(w&&r&&r.getUrl){w.location.href=r.getUrl;return}}catch(e){}
+  if(w)w.location.href=it.webUrl;else window.open(it.webUrl,'_blank','noopener')}
 function spPrefHtml(){const p=spOpenPref();const sel=(k,opts)=>`<select class="field sm" data-spopen="${k}">${opts.map(([v,l])=>`<option value="${v}"${p[k]===v?' selected':''}>${l}</option>`).join('')}</select>`;
   return `<div class="sp-pref"><b>When I click a file</b>
     <label>Word, Excel, PowerPoint ${sel('office',[['desktop','Open in the desktop app'],['web','Open in the browser']])}</label>
@@ -9885,7 +9888,7 @@ function spHtml(X){const pick=X.ctx==='pick';
       ${X.prefs&&!pick?spPrefHtml():''}${X.up?`<div class="sp-up small">${esc(X.up)}</div>`:''}
       <div class="sp-list"><div class="sp-row sp-hd"><span>Name</span><span>Modified</span><span>By</span><span>Size</span><span></span></div>
       ${L.map(it=>`<div class="sp-row${X.sel===it.id?' on':''}" data-act="sp-item" data-ctx="${X.ctx}" data-id="${it.id}"><span class="sp-nm">${spIcon(it)} ${esc(it.name)}${X.q&&it.parentReference&&it.parentReference.path?`<small class="dim"> · ${esc(decodeURIComponent(String(it.parentReference.path).split('root:')[1]||'/'))}</small>`:''}</span><span class="small dim">${it.lastModifiedDateTime?emWhen(it.lastModifiedDateTime):''}</span><span class="small dim">${esc((it.lastModifiedBy&&it.lastModifiedBy.user&&it.lastModifiedBy.user.displayName)||'')}</span><span class="small dim">${it.folder?(it.folder.childCount+' item'+(it.folder.childCount===1?'':'s')):emSize(it.size||0)}</span>
-        <span class="sp-acts">${pick?`<button class="btn xs" data-act="sp-pick-item" data-ctx="pick" data-id="${it.id}">Link</button>`:`${it.file?`<a class="linkbtn small" href="${esc(it.webUrl||'#')}" target="_blank" rel="noopener" title="Open in the browser">Web</a><button class="linkbtn small" data-act="sp-dl" data-ctx="${X.ctx}" data-id="${it.id}">Download</button>`:''}<button class="linkbtn small" data-act="sp-link" data-ctx="${X.ctx}" data-id="${it.id}">Copy link</button>`}</span></div>`).join('')||`<p class="dim small" style="padding:12px">${X.loading?'Loading…':X.q?'Nothing found.':'This folder is empty.'}</p>`}</div>`}
+        <span class="sp-acts">${pick?`<button class="btn xs" data-act="sp-pick-item" data-ctx="pick" data-id="${it.id}">Link</button>`:`${it.file?`<button class="linkbtn small" data-act="sp-web" data-ctx="${X.ctx}" data-id="${it.id}" title="Open in the browser">Web</button><button class="linkbtn small" data-act="sp-dl" data-ctx="${X.ctx}" data-id="${it.id}">Download</button>`:''}<button class="linkbtn small" data-act="sp-link" data-ctx="${X.ctx}" data-id="${it.id}">Copy link</button>`}</span></div>`).join('')||`<p class="dim small" style="padding:12px">${X.loading?'Loading…':X.q?'Nothing found.':'This folder is empty.'}</p>`}</div>`}
   return `${X.err?`<div class="notice bad">${esc(X.err)}</div>`:''}${X.linkNote?`<div class="notice">${esc(X.linkNote)}</div>`:''}${crumbs}${body}`}
 function spBidSelect(X){const bids=S.bids.filter(b=>!b._new&&!b.archived_at&&folderOk(rfqOf(b).folder)).sort((a,b)=>String(a.name).localeCompare(b.name));
   return bids.length?`<select class="field sm" data-spbid="${X.ctx}"><option value="">Pick a bid…</option>${bids.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select>`:'<span class="small dim">(no bids have a project folder link yet)</span>'}
@@ -9912,6 +9915,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     case 'sp-purl-go':{const u=($('#sp-purl')||{}).value||'';if(!/^https?:\/\//i.test(u.trim())){toast('Links start with https://');break}const tx=($('#sp-ptxt')||{}).value||'';const cb=S.spp.onPick;spPickClose();cb&&cb({url:u.trim(),text:tx.trim()||u.trim()});break}
     case 'sp-home':X.site=null;X.drive=null;X.drives=null;X.path=[];X.items=null;if(!X.sites)spSites(X);else spDraw(X);break;
     case 'sp-site':X.drive=null;X.path=[];if(!X.drives)spOpenSite(X,X.site);else spDraw(X);break;
+    case 'sp-web':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(!it)break;const [k]=spKind(it.name);if(k==='office'){window.open(it.webUrl,'_blank','noopener');break}const w=window.open('about:blank','_blank');try{const r=await msJ(`/drives/${X.drive.id}/items/${it.id}/preview`,{method:'POST',body:'{}'});if(w&&r.getUrl){w.location.href=r.getUrl;break}}catch(_){}if(w)w.location.href=it.webUrl;break}
     case 'sp-prefs':X.prefs=!X.prefs;spDraw(X);break;
     case 'sp-gohome':spOpenSite(X,X.home,true);break;
     case 'sp-pick-site':{const s=t.dataset.id==='me'?{id:'me',displayName:'My OneDrive'}:(X.sites||[]).find(x=>x.id===t.dataset.id);if(s)spOpenSite(X,s);break}
