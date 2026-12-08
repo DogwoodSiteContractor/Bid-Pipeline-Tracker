@@ -3890,3 +3890,4 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 .em-need{margin:14px;padding:14px;border:1px solid var(--warn);border-radius:10px;font-size:13.5px}
 .em-connect{max-width:560px}
 @media (max-width:1000px){.em{grid-template-columns:1fr;height:auto}.em-rail{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}.em-list{max-height:360px;border-right:0}.em-read{min-height:400px}}
+.em-ferr{display:flex;flex-direction:column;gap:4px;padding:6px 10px;color:var(--bad)}
