@@ -1613,7 +1613,7 @@ let M=null;
 function closeModal(){const ae=document.activeElement;if(ae&&$('#modal')?.contains(ae))ae.blur();if(M&&M.kind==='bid'&&M.draft&&M.draft._sample&&!M.picker&&!M.sup&&!M.rfq&&!M.op&&!M.trk){setTimeout(()=>{if(TOUR&&TOUR.kind==='bids'){TOUR=null;tourLayer().innerHTML='';tourMark()}tourCleanup();render()},0)}if(M&&M.kind==='bid'&&!M.picker&&!M.sup){bpHash('');if(bpCanAuto()&&bpSig(M.draft)!==M.bpSig){const m=M;saveBid({auto:true},m).then(()=>toast(`Saved ${m.draft.name}`)).catch(e=>toast('Not saved: '+errMsg(e)))}}const back=M&&M.kind==='lib'&&M.back;if(back){M=back;renderModal();return}M=null;$('#modal').innerHTML='';document.body.style.overflow=''}
 function showModal(){document.body.style.overflow='hidden';renderModal(true)}
 // keep the cursor in the same field when a modal re-renders
-const FOCUS_ATTRS=['data-grab','data-rfqf','data-rfqsn','data-rfqsubj','data-rfqt','data-bprfq','data-itp','data-jip','data-itf','data-entf','data-logf','data-jobf','data-logdate','data-ef','data-bf','data-qf','data-cp','data-ad','data-rv','data-sf','data-lf','data-ctf','data-ff','data-tn','data-pickq','data-bulktype'];
+const FOCUS_ATTRS=['data-grab','data-rfqf','data-rfqpl','data-rfqsn','data-rfqsubj','data-rfqt','data-bprfq','data-itp','data-jip','data-itf','data-entf','data-logf','data-jobf','data-logdate','data-ef','data-bf','data-qf','data-cp','data-ad','data-rv','data-sf','data-lf','data-ctf','data-ff','data-tn','data-pickq','data-bulktype'];
 function focusKey(el){if(!el||!$('#modal')?.contains(el))return null;if(el.id)return '#'+CSS.escape(el.id);for(const a of FOCUS_ATTRS)if(el.hasAttribute(a))return `[${a}="${CSS.escape(el.getAttribute(a))}"]`;return null}
 function renderModal(first){if(!M||renderModal._busy)return;renderModal._busy=true;try{renderModalNow(first)}finally{renderModal._busy=false}}
 function renderModalNow(first){
@@ -14006,7 +14006,10 @@ function rfqScopeEditor(b){const R=M.rfq||{sel:new Set()};const qs=b.quotes.filt
 function rfqMap(b,qs){const r=rfqOf(b);const lead=byId(S.estimators,b.lead_estimator_id)||{};const co=S.settings.general?.companyName||CFG.companyName||'Dogwood Site Contractors';const sc=rfqScopes(b,qs);
   return {project:b.name||'',location:b.location||'',quotes_due:rfqD(rfqDue(b)),quotes_due_time:r.time||'5PM',note:r.note||'',note_short:r.note?' '+r.note.replace(/^\W+|\W+$/g,'').replace(/^(pricing and quotes needed are for )?only /i,''):'',start_date:r.start||'TBD',plans_link:'\u0001plans\u0001',details_table:'\u0001table\u0001',quote_portal:'You can upload your quote, ask questions or decline this RFQ on your quote portal (the private link we emailed you; reply if you need it again).',
     scopes:sc.map(x=>x.n).join(', '),plan_date:r.planDate?rfqD(r.planDate):'',engineer:r.engineer||'',gc:propIds(b).map(clientName).join(', '),bid_due:rfqD(b.due_date),walk_date:b.walk_date?rfqD(b.walk_date):'',rfi_date:b.rfi_date?rfqD(b.rfi_date):'',estimator:lead.name||myName(),company:co,
-    _sc:sc,_desc:r.desc||`This is a ${ptShort(b.project_type)||'Commercial'} Development which includes the following:`,_plans:r.plans||'',_plansLabel:r.plansLabel||(r.planDate?`${r.planDate.replace(/-/g,'')} - ${b.name||'Plans'} Civil Set.pdf`:'')}}
+    _sc:sc,_desc:r.desc||`This is a ${ptShort(b.project_type)||'Commercial'} Development which includes the following:`,_plans:r.plans||'',_plansLabel:r.plansLabel||(r.planDate?`${r.planDate.replace(/-/g,'')} - ${b.name||'Plans'} Civil Set.pdf`:''),_plansList:rfqPlansList(b)}}
+// every plans link on the RFQ: the main one first, then any extras
+function rfqPlansList(b){const r=rfqOf(b);const main={url:r.plans||'',label:r.plansLabel||(r.planDate?`${r.planDate.replace(/-/g,'')} - ${b.name||'Plans'} Civil Set.pdf`:'')};
+  return [main,...(Array.isArray(r.plansMore)?r.plansMore:[])].filter(x=>x&&String(x.url||'').trim()).map(x=>({url:String(x.url).trim(),label:String(x.label||'').trim()}))}
 // fill the template: drop a line when its fields came out empty and nothing else is on it
 function rfqLines(str,map){return String(str||'').split('\n').flatMap(line=>{let empty=false,any=false;const out=line.replace(/\{(\w+)\}/g,(m,k)=>{if(!(k in map))return m;any=true;const v=map[k];if(v===''||v==null)empty=true;return v??''});
   if(any&&empty&&!out.replace(/[*_\s:|–-]/g,''))return [];return [out]}).join('\n').replace(/\n{3,}/g,'\n\n').trim()}
@@ -14018,12 +14021,20 @@ function rfqTableHtml(b,map){const td='border:1px solid #000;padding:6px 8px;ver
   if(map.engineer)rows.push(['Engineer',rfqEsc(map.engineer)]);
   return `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;border:3px double #000;width:620px">${rows.map(([k,v])=>`<tr><td style="${td};width:180px">${k.endsWith(':')?`<b>${k}</b>`:`<b>${k}</b>`}</td><td style="${td}">${v}</td></tr>`).join('')}</table>`}
 function rfqHtml(b,qs,tplBody){const map=rfqMap(b,qs);const text=rfqLines(tplBody,map);
-  const plans=map._plans?`<a href="${rfqEsc(map._plans)}">${rfqEsc(map._plansLabel||map._plans)}</a>`:'<i>(add the plans link)</i>';
+  const plans=map._plansList.length?map._plansList.map(x=>`<a href="${rfqEsc(x.url)}">${rfqEsc(x.label||x.url)}</a>`).join('<br>'):'<i>(add the plans link)</i>';
   const html=text.split(/\n{2,}/).map(par=>{if(par.trim()==='\u0001table\u0001')return rfqTableHtml(b,map);return `<p style="margin:0 0 12px">${par.split('\n').map(rfqInline).join('<br>')}</p>`}).join('').replace(/\u0001plans\u0001/g,plans).replace(/\u0001table\u0001/g,'');
   return `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#000">${html}</div>`}
 function rfqText(b,qs,tplBody){const map=rfqMap(b,qs);const text=rfqLines(tplBody,map);
   const table=[`Project Address: ${b.location||''}`,`Description: ${map._desc}`,...map._sc.map(x=>`  • ${x.n}`),map.plan_date?`Plan Date: ${map.plan_date}`:'',map.engineer?`Engineer: ${map.engineer}`:''].filter(Boolean).join('\n');
-  return text.replace(/\*\*|__/g,'').replace(/\u0001plans\u0001/g,map._plans||'(link to plans)').replace(/\u0001table\u0001/g,table)}
+  return text.replace(/\*\*|__/g,'').replace(/\u0001plans\u0001/g,map._plansList.length?map._plansList.map(x=>x.label&&x.label!==x.url?`${x.label}: ${x.url}`:x.url).join('\n'):'(link to plans)').replace(/\u0001table\u0001/g,table)}
+// the message was edited by hand: put a new plans link in after the last one (or in place of the placeholder)
+function rfqEditedAddPlan(html,url,label){const a=`<a href="${rfqEsc(url)}">${rfqEsc(label||url)}</a>`;
+  if(/\(add the plans link\)/.test(html))return html.replace(/<i>\(add the plans link\)<\/i>|\(add the plans link\)/,a);
+  const d=document.createElement('div');d.innerHTML=html;const r=rfqOf(M.draft);const known=new Set(rfqPlansList(M.draft).map(x=>x.url).filter(u=>u!==url));
+  const links=[...d.querySelectorAll('a[href]')].filter(x=>known.has(x.getAttribute('href')));const last=links[links.length-1];
+  if(!last){toast('Link added. Your edited message has no plans link to put it after, so drop it in by hand or click Rebuild.');return html}
+  const t=document.createElement('template');t.innerHTML='<br>'+a;last.after(...t.content.childNodes);return d.innerHTML}
+function rfqEditedDropPlan(html,url){const d=document.createElement('div');d.innerHTML=html;d.querySelectorAll('a[href]').forEach(x=>{if(x.getAttribute('href')!==url)return;const p=x.previousSibling;if(p&&p.nodeName==='BR')p.remove();else if(x.nextSibling&&x.nextSibling.nodeName==='BR')x.nextSibling.remove();x.remove()});return d.innerHTML}
 const rfqStrip=h=>{const d=document.createElement('div');d.innerHTML=String(h||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|li|tr|h\d)>/gi,'$&\n');return d.textContent.replace(/\n{3,}/g,'\n\n').trim()};
 function rfqStart(){const b=M.draft;rfqOf(b);const pick=b.quotes.filter(q=>(q.status||'Not requested')==='Not requested').map(q=>q.id);
   M.rfq={sel:new Set(pick.length?pick:b.quotes.filter(q=>qOpen(q)).map(q=>q.id)),edit:false,tpl:null,copied:'',plain:false,subj:null};renderModal()}
@@ -14041,8 +14052,9 @@ function rfqView(){const b=M.draft;const R=M.rfq;const T=rfqTpl();const r=rfqOf(
      <label class="f">Quotes due<input type="date" class="field" id="rfq-due-modal" data-rfqdue value="${esc(due)}"></label>
      ${f('time','Due time','5PM')}
      ${f('note','Note (shows in bold, and in the subject)','e.g. Pricing and Quotes needed are for only Phase 1 & 2','s2')}
-     <div class="f s2 rfq-plans"><span>Plans link</span><div class="rfq-plans-r"><input class="field" data-rfqf="plans" value="${esc(r.plans||'')}" placeholder="Paste the SharePoint / Dropbox / plan room link">${msTok()?'<button class="btn sm" data-act="rfq-plans-pick" title="Pick the plan set or plans folder in SharePoint">📁 Pick from SharePoint</button>':''}</div></div>
+     <div class="f s2 rfq-plans"><span>Plans link</span><div class="rfq-plans-r"><input class="field" data-rfqf="plans" value="${esc(r.plans||'')}" placeholder="Paste the SharePoint / Dropbox / plan room link">${msTok()?'<button class="btn sm" data-act="rfq-plans-pick" title="Pick the plan set or plans folder in SharePoint. Pick again to add more links.">📁 Pick from SharePoint</button>':''}</div></div>
      ${f('plansLabel','Link text',r.planDate?`${r.planDate.replace(/-/g,'')} - ${b.name||'Plans'} Civil Set.pdf`:'e.g. 20260918 - River Hill Communities Civil Set.pdf','s2')}
+     <div class="f s4 rfq-more">${(r.plansMore||[]).map((x,i)=>`<div class="rfq-more-row"><span class="rfq-more-n">Link ${i+2}</span><input class="field" data-rfqpl="${i}:url" value="${esc(x.url||'')}" placeholder="Link"><input class="field" data-rfqpl="${i}:label" value="${esc(x.label||'')}" placeholder="Link text (optional)"><button class="btn sm ghost" data-act="rfq-plans-del" data-i="${i}" title="Remove this link">×</button></div>`).join('')}<button class="btn sm ghost rfq-more-add" data-act="rfq-plans-add">+ Add another link</button></div>
      ${f('engineer','Engineer','e.g. LJA Engineering')}
      ${f('start','Anticipated start','TBD')}
      ${f('desc','Description line',`This is a ${ptShort(b.project_type)||'Commercial'} Development which includes the following:`,'s2')}
@@ -14082,9 +14094,14 @@ function rfqMark(mailedOnly){const b=M.draft;const due=rfqDue(b);let n=0;b.quote
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t||!M||M.kind!=='bid')return;const a=t.dataset.act;
   if(a==='rfq-start'){rfqStart();return}
   if(a==='rfq-rebuild'){M.rfq.edited=null;renderModal();return}
-  if(a==='rfq-plans-pick'){const b=M.draft;spPickOpen(({url,text,folder})=>{if(!M||M.draft!==b||!M.rfq)return;const r=rfqOf(b);const oldLabel=r.plansLabel;r.plans=url;if(!oldLabel||oldLabel===r._autoLabel){r.plansLabel=text;r._autoLabel=text}
-      if(M.rfq.edited!=null){const a=`<a href="${rfqEsc(url)}">${rfqEsc(r.plansLabel||text)}</a>`;M.rfq.edited=M.rfq.edited.includes('(add the plans link)')?M.rfq.edited.replace(/<i>\(add the plans link\)<\/i>|\(add the plans link\)/,a):M.rfq.edited}
+  if(a==='rfq-plans-pick'){const b=M.draft;spPickOpen(({url,text,folder})=>{if(!M||M.draft!==b||!M.rfq)return;const r=rfqOf(b);let label=text;
+      if(!String(r.plans||'').trim()){const oldLabel=r.plansLabel;r.plans=url;if(!oldLabel||oldLabel===r._autoLabel){r.plansLabel=text;r._autoLabel=text}label=r.plansLabel||text}
+      else{if(rfqPlansList(b).some(x=>x.url===url)){toast('That link is already on the RFQ');return}r.plansMore=[...(r.plansMore||[]),{url,label:text}]}
+      if(M.rfq.edited!=null)M.rfq.edited=rfqEditedAddPlan(M.rfq.edited,url,label)
       M.rfq.copied='';renderModal();toast(`Plans linked: ${text}`)},{start:rfqOf(b).folder});return}
+  if(a==='rfq-plans-add'){const r=rfqOf(M.draft);r.plansMore=[...(r.plansMore||[]),{url:'',label:''}];renderModal();setTimeout(()=>{const ins=document.querySelectorAll('[data-rfqpl$=":url"]');ins[ins.length-1]?.focus()},0);return}
+  if(a==='rfq-plans-del'){const r=rfqOf(M.draft);const i=+t.dataset.i;const x=(r.plansMore||[])[i];r.plansMore=(r.plansMore||[]).filter((_,j)=>j!==i);
+    if(x&&x.url&&M.rfq&&M.rfq.edited!=null)M.rfq.edited=rfqEditedDropPlan(M.rfq.edited,x.url);if(M.rfq)M.rfq.copied='';renderModal();return}
   if(!M.rfq||!a.startsWith('rfq-'))return;
   if(a==='rfq-cancel'){M.rfq=null;renderModal();return}
   if(a==='rfq-copy'){const o=M.rfq.out||{};const v=t.dataset.v;let ok;if(v==='bcc')ok=await rfqClip('',o.bcc.join('; '));else ok=await rfqClip(o.html,o.text);M.rfq.copied=ok?(v==='bcc'?'Bcc list':'Formatted message'):'';if(!ok)toast('Couldn’t copy. Select the message and copy it by hand.');renderModal();return}
@@ -14110,6 +14127,7 @@ document.addEventListener('input',e=>{const t=e.target;if(!M||!M.rfq)return;
   if(t.dataset.rfqsubj!=null){M.rfq.subj=t.value;if(M.rfq.out)M.rfq.out.subj=t.value;return}
   if(t.dataset.rfqsn!=null){const k=t.dataset.rfqsn,v=t.value.trim();const r=rfqOf(M.draft);const sn=r.scopeNames=r.scopeNames||{};if(v&&v!==k)sn[k.toLowerCase()]=v;else delete sn[k.toLowerCase()];M.rfq.copied='';clearTimeout(rfqStart._t);rfqStart._t=setTimeout(rfqRefresh,250);
     clearTimeout(rfqStart._lib);if(can('codebook')==='edit'||isAdmin())rfqStart._lib=setTimeout(()=>rfqSaveLibName(k,v),900);return}
+  if(t.dataset.rfqpl){const [i,k]=t.dataset.rfqpl.split(':');const r=rfqOf(M.draft);const L=r.plansMore||(r.plansMore=[]);if(L[+i]){L[+i]={...L[+i],[k]:t.value}}M.rfq.copied='';clearTimeout(rfqStart._t);rfqStart._t=setTimeout(rfqRefresh,250);return}
   if(t.dataset.rfqf){const r=rfqOf(M.draft);r[t.dataset.rfqf]=t.value;M.rfq.copied='';if(t.dataset.rfqf==='note')M.rfq.subj=null;clearTimeout(rfqStart._t);rfqStart._t=setTimeout(rfqRefresh,250)}});
 document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='bid')return;
   if(t.dataset.rfqsel&&M.rfq){t.checked?M.rfq.sel.add(t.dataset.rfqsel):M.rfq.sel.delete(t.dataset.rfqsel);M.rfq.copied='';M.rfq.subj=null;renderModal();return}
@@ -14509,7 +14527,7 @@ function opHtml(b,sec){const on=k=>!!sec[k];const P=on('prices');const d=x=>x?fm
   const row=(l,v)=>v?`<tr><th>${esc(l)}</th><td>${v}</td></tr>`:'';
   const h=t=>`<h2>${esc(t)}</h2>`;let o='';
   o+=`<header class="op-h">${logo?`<img src="${esc(logo)}" alt="">`:`<b>${esc(co)}</b>`}<div><div class="op-k">Bid summary</div><h1>${esc(b.name||'Untitled bid')}</h1><div class="op-sub">${esc([b.location,normProjectType(b.project_type),b.bid_type].filter(Boolean).join(' · '))}</div></div></header>`;
-  if(on('proj'))o+=`<section>${h('Project & dates')}<table class="op-kv">${row('Stage',esc(stLabelB(b)))}${row('Bid due',d(b.due_date)+(b.due_time?' at '+esc(fmtTime(b.due_time)):''))}${row('Site walk',b.walk_date?d(b.walk_date):'')}${row('RFI deadline',b.rfi_date?d(b.rfi_date):'')}${row('Quotes due',rfqDue(b)?d(rfqDue(b)):'')}${row('Plan date',r.planDate?d(r.planDate):'')}${row('Proposal expected',b.proposal_eta?d(b.proposal_eta):'')}${row('Size',esc(b.size||''))}${row('Units',b.units?esc(String(b.units)):'')}${row('Plans',r.plans?esc(r.plansLabel||r.plans):'')}</table></section>`;
+  if(on('proj'))o+=`<section>${h('Project & dates')}<table class="op-kv">${row('Stage',esc(stLabelB(b)))}${row('Bid due',d(b.due_date)+(b.due_time?' at '+esc(fmtTime(b.due_time)):''))}${row('Site walk',b.walk_date?d(b.walk_date):'')}${row('RFI deadline',b.rfi_date?d(b.rfi_date):'')}${row('Quotes due',rfqDue(b)?d(rfqDue(b)):'')}${row('Plan date',r.planDate?d(r.planDate):'')}${row('Proposal expected',b.proposal_eta?d(b.proposal_eta):'')}${row('Size',esc(b.size||''))}${row('Units',b.units?esc(String(b.units)):'')}${row('Plans',rfqPlansList(b).map(x=>esc(x.label||x.url)).join('<br>'))}</table></section>`;
   if(on('gcs'))o+=`<section>${h('Companies & contacts')}${b.client_ids.length?`<table class="op-t"><thead><tr><th>Company</th><th>Contact</th><th>Phone</th><th>Email</th>${on('numbers')&&P?'<th class="r">Our number</th>':''}</tr></thead><tbody>${b.client_ids.map(id=>{const c=byId(S.clients,id)||{};const nm=(b.client_contacts||{})[id]||'';const ct=(c.contacts||[]).find(x=>x.name===nm)||{};const R=cRole(b,id);return `<tr><td><b>${esc(clientName(id))}</b> <span class="op-dim">${[R.gc?'GC / client':'',R.own?'Developer / owner':''].filter(Boolean).join(' · ')}</span></td><td>${esc(nm)}</td><td>${esc(ct.phone||c.phone||'')}</td><td>${esc(ct.email||'')}</td>${on('numbers')&&P?`<td class="r">${propIds(b).includes(id)&&clientAmount(b,id)?money(clientAmount(b,id)):'—'}</td>`:''}</tr>`}).join('')}</tbody></table>`:'<p class="op-dim">No GCs yet.</p>'}</section>`;
   if(on('team')){const ests=[b.lead_estimator_id,...(b.support_estimator_ids||[])].filter(Boolean).map(id=>byId(S.estimators,id)).filter(Boolean);
     o+=`<section>${h('Team')}${ests.length?`<table class="op-t"><tbody>${ests.map((e,i)=>`<tr><td><b>${esc(e.name)}</b> <span class="op-dim">${i===0&&e.id===b.lead_estimator_id?'Lead':'Helping'}</span></td><td>${esc(e.title||'')}</td><td>${esc(e.phone||'')}</td><td>${esc(e.email||'')}</td></tr>`).join('')}</tbody></table>`:'<p class="op-dim">No one assigned yet.</p>'}</section>`}
