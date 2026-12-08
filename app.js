@@ -9829,17 +9829,33 @@ setInterval(async()=>{const E=S.em;if(!E||S.view!=='email'||document.hidden||!ms
    The same browser works as a picker for "Attach link" in emails.
    =================================================================================================== */
 const spS=()=>S.sp||(S.sp={ctx:'view'});
+// how each kind of file opens when clicked (saved on this computer)
+const SP_OPEN_DEF={office:'desktop',pdf:'app',other:'web'};
+const spOpenPref=()=>{try{return {...SP_OPEN_DEF,...JSON.parse(localStorage.getItem('sp-open')||'{}')}}catch(e){return {...SP_OPEN_DEF}}};
+const spKind=n=>{n=String(n||'').toLowerCase();if(/\.(docx?|docm|dotx)$/.test(n))return ['office','ms-word'];if(/\.(xlsx?|xlsm|xlsb|csv)$/.test(n))return ['office','ms-excel'];if(/\.(pptx?|ppsx)$/.test(n))return ['office','ms-powerpoint'];if(/\.pdf$/.test(n))return ['pdf'];return ['other']};
+async function spOpenItem(X,it){const pr=spOpenPref();const [k,proto]=spKind(it.name);const how=pr[k];
+  if(k==='office'&&how==='desktop'){location.href=`${proto}:ofe|u|${it.webUrl}`;return}
+  if((k==='pdf'||k==='other')&&how==='app'){const f=await msJ(`/drives/${X.drive.id}/items/${it.id}?$select=id,name,@microsoft.graph.downloadUrl`);const u=f['@microsoft.graph.downloadUrl'];if(u){const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();toast(`Opening ${f.name} in your ${k==='pdf'?'PDF app':'default app'}…`);return}}
+  window.open(it.webUrl,'_blank','noopener')}
+function spPrefHtml(){const p=spOpenPref();const sel=(k,opts)=>`<select class="field sm" data-spopen="${k}">${opts.map(([v,l])=>`<option value="${v}"${p[k]===v?' selected':''}>${l}</option>`).join('')}</select>`;
+  return `<div class="sp-pref"><b>When I click a file</b>
+    <label>Word, Excel, PowerPoint ${sel('office',[['desktop','Open in the desktop app'],['web','Open in the browser']])}</label>
+    <label>PDFs ${sel('pdf',[['app','Open in my PDF app (Bluebeam)'],['web','Open in the browser']])}</label>
+    <label>Everything else ${sel('other',[['web','Open in SharePoint'],['app','Open in my computer’s default app']])}</label>
+    <p class="hint">PDFs open in whatever your computer uses for PDFs. To make that Bluebeam: in Windows, right-click any PDF → <b>Open with → Choose another app → Bluebeam Revu → Always</b>. In Chrome, the first time a PDF downloads, click the arrow next to it → <b>Always open files of this type</b>, so they open right away. Saved on this computer.</p></div>`}
 const spIcon=it=>{if(it.folder)return '📁';const n=String(it.name||'').toLowerCase();if(/\.pdf$/.test(n))return '📕';if(/\.(xlsx?|xlsm|csv)$/.test(n))return '📗';if(/\.(docx?)$/.test(n))return '📘';if(/\.(pptx?)$/.test(n))return '📙';if(/\.(dwg|dxf|xml|tin|pro)$/.test(n))return '📐';if(/\.(png|jpe?g|gif|bmp|tiff?|heic)$/.test(n))return '🖼';if(/\.(zip|7z|rar)$/.test(n))return '🗜';if(/\.(msg|eml)$/.test(n))return '✉';return '📄'};
+const spHomeRef=()=>(S.settings.general&&S.settings.general.spHome)||'dogwoodsite.sharepoint.com:/sites/Estimating';
+async function spInit(X){X.loading=true;spDraw(X);try{const site=await msJ(`/sites/${spHomeRef()}?$select=id,displayName,webUrl,name`);X.home=site;X.loading=false;await spOpenSite(X,site,true)}catch(e){X.loading=false;await spSites(X)}}
 function spNew(ctx){return {ctx,sites:null,site:null,drives:null,drive:null,path:[],items:null,q:'',loading:false,err:null,sel:null}}
 async function spSites(X,q){X.loading=true;X.err=null;spDraw(X);try{
     if(q){const r=await msJ(`/sites?search=${encodeURIComponent(q)}&$select=id,displayName,webUrl,name`);X.sites=r.value||[];X.siteQ=q}
     else{const [f,root]=await Promise.all([msJ('/me/followedSites?$select=id,displayName,webUrl,name').catch(()=>({value:[]})),msJ('/sites/root?$select=id,displayName,webUrl,name').catch(()=>null)]);
       const L=[...(root?[root]:[]),...(f.value||[])];X.sites=L.filter((s,i)=>L.findIndex(y=>y.id===s.id)===i);X.siteQ=''}}catch(e){X.err=errMsg(e)}X.loading=false;spDraw(X)}
-async function spOpenSite(X,site){X.site=site;X.drive=null;X.drives=null;X.path=[];X.items=null;X.loading=true;spDraw(X);
+async function spOpenSite(X,site,autoDocs){X.site=site;X.drive=null;X.drives=null;X.path=[];X.items=null;X.loading=true;spDraw(X);
   try{if(site.id==='me'){const d=await msJ('/me/drive?$select=id,name,driveType,webUrl');X.drives=[{...d,name:'My files'}];return spOpenDrive(X,X.drives[0])}
-    const r=await msJ(`/sites/${site.id}/drives?$select=id,name,driveType,webUrl`);X.drives=r.value||[];if(X.drives.length===1)return spOpenDrive(X,X.drives[0])}catch(e){X.err=errMsg(e)}X.loading=false;spDraw(X)}
+    const r=await msJ(`/sites/${site.id}/drives?$select=id,name,driveType,webUrl`);X.drives=r.value||[];if(X.drives.length===1)return spOpenDrive(X,X.drives[0]);if(autoDocs){const d=X.drives.find(d=>/^(documents|shared documents)$/i.test(d.name));if(d)return spOpenDrive(X,d)}}catch(e){X.err=errMsg(e)}X.loading=false;spDraw(X)}
 async function spOpenDrive(X,d){X.drive=d;X.path=[];X.q='';return spOpenFolder(X,'root',d.name)}
-async function spOpenFolder(X,id,name,keep){if(!keep){const i=X.path.findIndex(p=>p.id===id);if(i>=0)X.path=X.path.slice(0,i+1);else X.path.push({id,name})}X.q='';X.sel=null;return spList(X)}
+async function spOpenFolder(X,id,name,keep){const pi=X.path.findIndex(p=>(p.id||p.rel)===id);if(pi>=0&&!X.path[pi].id){const r=await msJ(`/drives/${X.drive.id}/root:/${X.path[pi].rel.split('/').map(encodeURIComponent).join('/')}?$select=id`);X.path[pi].id=r.id;id=r.id}if(!keep){const i=X.path.findIndex(p=>p.id===id);if(i>=0)X.path=X.path.slice(0,i+1);else X.path.push({id,name})}X.q='';X.sel=null;return spList(X)}
 async function spList(X){X.loading=true;X.err=null;spDraw(X);const cur=X.path[X.path.length-1];
   try{let all=[],url=X.q?`/drives/${X.drive.id}/root/search(q='${encodeURIComponent(X.q.replace(/'/g,"''"))}')?$top=200`:`/drives/${X.drive.id}/items/${cur.id}/children?$top=200&$orderby=name`;
     for(let n=0;url&&n<5;n++){const r=await msJ(url);all=all.concat(r.value||[]);url=r['@odata.nextLink']}
@@ -9848,36 +9864,39 @@ async function spList(X){X.loading=true;X.err=null;spDraw(X);const cur=X.path[X.
 async function spGoLink(X,link){X.loading=true;X.err=null;spDraw(X);try{const enc='u!'+btoa(unescape(encodeURIComponent(String(link).trim()))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-');
     const it=await msJ(`/shares/${enc}/driveItem?$select=id,name,folder,parentReference,webUrl`);const dr=it.parentReference.driveId;
     X.site={id:it.parentReference.siteId||'link',displayName:'Shared link'};X.drive={id:dr,name:it.parentReference.name||'Library'};X.drives=null;
-    if(it.folder){X.path=[{id:it.id,name:it.name}];return spList(X)}X.path=[{id:it.parentReference.id,name:'Folder'}];await spList(X);X.sel=it.id;spDraw(X)}catch(e){X.err='Couldn’t open that link: '+errMsg(e);X.loading=false;spDraw(X)}}
+    try{const s2=it.parentReference.siteId&&await msJ(`/sites/${it.parentReference.siteId}?$select=id,displayName,webUrl`);if(s2)X.site=s2;const d2=await msJ(`/drives/${dr}?$select=id,name`);X.drive=d2}catch(_){}
+    const rel=decodeURIComponent(String(it.parentReference.path||'').split('root:')[1]||'').replace(/^\/+/,'');const segs=rel?rel.split('/'):[];
+    X.path=[{id:'root',name:X.drive.name}];segs.forEach((n,i)=>X.path.push({id:null,name:n,rel:segs.slice(0,i+1).join('/')}));
+    if(it.folder){X.path.push({id:it.id,name:it.name});return spList(X)}X.path[X.path.length-1].id=it.parentReference.id;await spList(X);X.sel=it.id;spDraw(X)}catch(e){X.err='Couldn’t open that link: '+errMsg(e);X.loading=false;spDraw(X)}}
 async function spShareLink(X,it,scope){try{const r=await msJ(`/drives/${X.drive.id}/items/${it.id}/createLink`,{method:'POST',body:JSON.stringify({type:'view',scope:scope||'anonymous'})});return r.link&&r.link.webUrl}
   catch(e){if((scope||'anonymous')==='anonymous'){try{const r=await msJ(`/drives/${X.drive.id}/items/${it.id}/createLink`,{method:'POST',body:JSON.stringify({type:'view',scope:'organization'})});X.linkNote='Anyone-with-the-link sharing is turned off for this site, so this link only works for Dogwood accounts.';return r.link&&r.link.webUrl}catch(_){}}return it.webUrl}}
 function spHtml(X){const pick=X.ctx==='pick';
-  const crumbs=X.drive?`<div class="sp-crumbs"><button class="linkbtn" data-act="sp-home" data-ctx="${X.ctx}">${esc(X.site&&X.site.displayName||'Sites')}</button>${X.drives&&X.drives.length>1?` › <button class="linkbtn" data-act="sp-site" data-ctx="${X.ctx}">${esc(X.drive.name)}</button>`:''}${X.path.map((p,i)=>` › ${i===X.path.length-1?`<b>${esc(i===0&&p.id==='root'?X.drive.name:p.name)}</b>`:`<button class="linkbtn" data-act="sp-crumb" data-ctx="${X.ctx}" data-id="${p.id}">${esc(i===0&&p.id==='root'?X.drive.name:p.name)}</button>`}`).join('')}</div>`:'';
+  const crumbs=X.site?`<div class="sp-crumbs"><button class="linkbtn" data-act="sp-home" data-ctx="${X.ctx}">All sites</button> › ${X.drive?`<button class="linkbtn" data-act="sp-site" data-ctx="${X.ctx}" title="Libraries on this site">${esc(X.site.displayName||'Site')}</button>`:`<b>${esc(X.site.displayName||'Site')}</b>`}${X.drive?X.path.map((p,i)=>` › ${i===X.path.length-1?`<b>${esc(i===0&&p.id==='root'?X.drive.name:p.name)}</b>`:`<button class="linkbtn" data-act="sp-crumb" data-ctx="${X.ctx}" data-id="${esc(p.id||p.rel)}">${esc(i===0&&p.id==='root'?X.drive.name:p.name)}</button>`}`).join(''):''}${X.home&&X.site.id!==X.home.id?` <button class="linkbtn small sp-homebtn" data-act="sp-gohome" data-ctx="${X.ctx}">⌂ ${esc(X.home.displayName)}</button>`:''}</div>`:'';
   let body;
   if(!X.site||(!X.drive&&!X.drives)){const L=X.sites||[];body=`<div class="sp-sites"><div class="sp-bar"><input class="field sm" data-spq="site" data-ctx="${X.ctx}" value="${esc(X.siteQ||'')}" placeholder="Search SharePoint sites (Enter)"></div>
       <button class="sp-site" data-act="sp-pick-site" data-ctx="${X.ctx}" data-id="me"><span>☁</span><div><b>My OneDrive</b><small>Your own files</small></div></button>
       ${L.map(s=>`<button class="sp-site" data-act="sp-pick-site" data-ctx="${X.ctx}" data-id="${esc(s.id)}"><span>🏢</span><div><b>${esc(s.displayName||s.name)}</b><small>${esc(String(s.webUrl||'').replace(/^https:\/\//,''))}</small></div></button>`).join('')||(X.loading?'<p class="dim small">Loading sites…</p>':'<p class="dim small">No followed sites. Search for one above, or follow sites in SharePoint (☆ Follow) to see them here.</p>')}
       ${!pick?`<div class="sp-bidjump"><span class="small dim">Or jump to a bid’s project folder:</span> ${spBidSelect(X)}</div>`:''}</div>`}
-  else if(!X.drive){body=`<div class="sp-sites">${(X.drives||[]).map(d=>`<button class="sp-site" data-act="sp-drive" data-ctx="${X.ctx}" data-id="${d.id}"><span>📚</span><div><b>${esc(d.name)}</b><small>Document library</small></div></button>`).join('')||'<p class="dim small">Loading…</p>'}</div>`}
+  else if(!X.drive){body=`<div class="sp-sites">${!pick?`<div class="sp-bidjump" style="margin:0 0 6px"><span class="small dim">Jump to a bid’s project folder:</span> ${spBidSelect(X)}</div>`:''}${(X.drives||[]).map(d=>`<button class="sp-site" data-act="sp-drive" data-ctx="${X.ctx}" data-id="${d.id}"><span>📚</span><div><b>${esc(d.name)}</b><small>Document library</small></div></button>`).join('')||'<p class="dim small">Loading…</p>'}</div>`}
   else{const L=X.items||[];
     body=`<div class="sp-bar">${!pick?`<label class="btn sm primary">⬆ Upload<input type="file" multiple data-spup="${X.ctx}" hidden></label><button class="btn sm" data-act="sp-mkdir" data-ctx="${X.ctx}">+ New folder</button>`:''}
         <input class="field sm" data-spq="file" data-ctx="${X.ctx}" value="${esc(X.q||'')}" placeholder="Search this library (Enter)">${X.q?`<button class="linkbtn small" data-act="sp-clearq" data-ctx="${X.ctx}">Clear search</button>`:''}
-        ${!pick&&X.path.length?`<button class="btn sm ghost" data-act="sp-openweb" data-ctx="${X.ctx}" title="Open this folder in SharePoint">Open in SharePoint ↗</button>`:''}${pick&&X.path.length&&!X.q?`<button class="btn sm" data-act="sp-pick-this" data-ctx="pick">Link this folder</button>`:''}</div>
-      ${X.up?`<div class="sp-up small">${esc(X.up)}</div>`:''}
+        ${!pick?`<span class="sp-bj">${spBidSelect(X)}</span><button class="btn sm ghost" data-act="sp-prefs" data-ctx="${X.ctx}" title="How files open">⚙ Opening files</button>`:''}${!pick&&X.path.length?`<button class="btn sm ghost" data-act="sp-openweb" data-ctx="${X.ctx}" title="Open this folder in SharePoint">Open in SharePoint ↗</button>`:''}${pick&&X.path.length&&!X.q?`<button class="btn sm" data-act="sp-pick-this" data-ctx="pick">Link this folder</button>`:''}</div>
+      ${X.prefs&&!pick?spPrefHtml():''}${X.up?`<div class="sp-up small">${esc(X.up)}</div>`:''}
       <div class="sp-list"><div class="sp-row sp-hd"><span>Name</span><span>Modified</span><span>By</span><span>Size</span><span></span></div>
       ${L.map(it=>`<div class="sp-row${X.sel===it.id?' on':''}" data-act="sp-item" data-ctx="${X.ctx}" data-id="${it.id}"><span class="sp-nm">${spIcon(it)} ${esc(it.name)}${X.q&&it.parentReference&&it.parentReference.path?`<small class="dim"> · ${esc(decodeURIComponent(String(it.parentReference.path).split('root:')[1]||'/'))}</small>`:''}</span><span class="small dim">${it.lastModifiedDateTime?emWhen(it.lastModifiedDateTime):''}</span><span class="small dim">${esc((it.lastModifiedBy&&it.lastModifiedBy.user&&it.lastModifiedBy.user.displayName)||'')}</span><span class="small dim">${it.folder?(it.folder.childCount+' item'+(it.folder.childCount===1?'':'s')):emSize(it.size||0)}</span>
-        <span class="sp-acts">${pick?`<button class="btn xs" data-act="sp-pick-item" data-ctx="pick" data-id="${it.id}">Link</button>`:`${it.file?`<button class="linkbtn small" data-act="sp-dl" data-ctx="${X.ctx}" data-id="${it.id}">Download</button>`:''}<button class="linkbtn small" data-act="sp-link" data-ctx="${X.ctx}" data-id="${it.id}">Copy link</button>`}</span></div>`).join('')||`<p class="dim small" style="padding:12px">${X.loading?'Loading…':X.q?'Nothing found.':'This folder is empty.'}</p>`}</div>`}
+        <span class="sp-acts">${pick?`<button class="btn xs" data-act="sp-pick-item" data-ctx="pick" data-id="${it.id}">Link</button>`:`${it.file?`<a class="linkbtn small" href="${esc(it.webUrl||'#')}" target="_blank" rel="noopener" title="Open in the browser">Web</a><button class="linkbtn small" data-act="sp-dl" data-ctx="${X.ctx}" data-id="${it.id}">Download</button>`:''}<button class="linkbtn small" data-act="sp-link" data-ctx="${X.ctx}" data-id="${it.id}">Copy link</button>`}</span></div>`).join('')||`<p class="dim small" style="padding:12px">${X.loading?'Loading…':X.q?'Nothing found.':'This folder is empty.'}</p>`}</div>`}
   return `${X.err?`<div class="notice bad">${esc(X.err)}</div>`:''}${X.linkNote?`<div class="notice">${esc(X.linkNote)}</div>`:''}${crumbs}${body}`}
 function spBidSelect(X){const bids=S.bids.filter(b=>!b._new&&!b.archived_at&&folderOk(rfqOf(b).folder)).sort((a,b)=>String(a.name).localeCompare(b.name));
   return bids.length?`<select class="field sm" data-spbid="${X.ctx}"><option value="">Pick a bid…</option>${bids.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select>`:'<span class="small dim">(no bids have a project folder link yet)</span>'}
 function vFiles(){const X=S.spv||(S.spv=spNew('view'));
   if(!msTok())return `<div class="page-h"><h1>Files</h1></div><div class="panel pad em-connect"><h3>Connect your Microsoft account</h3><p>Browse Dogwood’s SharePoint sites and your OneDrive here: open, download and upload files, make folders, and copy share links.</p><button class="btn primary" data-act="ms-connect">Connect Microsoft</button></div>`;
-  if(X.sites==null&&!X.loading)setTimeout(()=>spSites(X),0);
+  if(X.sites==null&&!X.site&&!X.loading){X.loading=true;setTimeout(()=>{X.loading=false;spInit(X)},0)}
   return `<div class="page-h"><h1>Files</h1><p class="dim">SharePoint and OneDrive. Files go straight between Microsoft and your computer.</p></div><div class="panel pad sp-wrap" id="sp-view">${spHtml(X)}</div>`}
 function spDraw(X){if(X.ctx==='pick'){spPickDraw();return}const el=document.getElementById('sp-view');if(el&&S.view==='files')el.innerHTML=spHtml(X);else if(S.view==='files')render()}
 const spCtx=c=>c==='pick'?S.spp:(S.spv||(S.spv=spNew('view')));
 /* ----- picker overlay (for Attach link). Lives outside the page so the email being written isn't redrawn ----- */
-function spPickOpen(onPick){S.spp=spNew('pick');S.spp.onPick=onPick;S.spp.tab=S.spp.tab||'sp';spPickDraw();const b=byId(S.bids,emS().compose&&emS().compose.bidId);spSites(S.spp)}
+function spPickOpen(onPick){S.spp=spNew('pick');S.spp.onPick=onPick;S.spp.tab='sp';spPickDraw();spInit(S.spp)}
 function spPickClose(){S.spp=null;spPickDraw()}
 function spPickDraw(){let el=document.getElementById('sp-pick');const X=S.spp;if(!X){if(el)el.remove();return}if(!el){el=document.createElement('div');el.id='sp-pick';document.body.appendChild(el)}
   el.innerHTML=`<div class="ct-modal"><div class="ct-box sp-pickbox"><div class="ct-bh"><h2>Attach a link</h2><button class="x" data-act="sp-pclose" aria-label="Close">×</button></div>
@@ -9892,12 +9911,14 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     case 'sp-ptab':S.spp.tab=t.dataset.v;spPickDraw();break;
     case 'sp-purl-go':{const u=($('#sp-purl')||{}).value||'';if(!/^https?:\/\//i.test(u.trim())){toast('Links start with https://');break}const tx=($('#sp-ptxt')||{}).value||'';const cb=S.spp.onPick;spPickClose();cb&&cb({url:u.trim(),text:tx.trim()||u.trim()});break}
     case 'sp-home':X.site=null;X.drive=null;X.drives=null;X.path=[];X.items=null;if(!X.sites)spSites(X);else spDraw(X);break;
-    case 'sp-site':X.drive=null;X.path=[];spDraw(X);break;
+    case 'sp-site':X.drive=null;X.path=[];if(!X.drives)spOpenSite(X,X.site);else spDraw(X);break;
+    case 'sp-prefs':X.prefs=!X.prefs;spDraw(X);break;
+    case 'sp-gohome':spOpenSite(X,X.home,true);break;
     case 'sp-pick-site':{const s=t.dataset.id==='me'?{id:'me',displayName:'My OneDrive'}:(X.sites||[]).find(x=>x.id===t.dataset.id);if(s)spOpenSite(X,s);break}
     case 'sp-drive':{const d=(X.drives||[]).find(x=>x.id===t.dataset.id);if(d)spOpenDrive(X,d);break}
     case 'sp-crumb':spOpenFolder(X,t.dataset.id);break;
     case 'sp-clearq':X.q='';spList(X);break;
-    case 'sp-item':{if(e.target.closest('.sp-acts'))return;const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(!it)break;if(it.folder){X.path.push({id:it.id,name:it.name});X.q='';X.sel=null;spList(X)}else if(X.ctx==='pick')spPickItem(X,it);else window.open(it.webUrl,'_blank','noopener');break}
+    case 'sp-item':{if(e.target.closest('.sp-acts'))return;const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(!it)break;if(it.folder){X.path.push({id:it.id,name:it.name});X.q='';X.sel=null;spList(X)}else if(X.ctx==='pick')spPickItem(X,it);else spOpenItem(X,it);break}
     case 'sp-pick-item':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(it)spPickItem(X,it);break}
     case 'sp-pick-this':{const cur=X.path[X.path.length-1];const it=cur.id==='root'?await msJ(`/drives/${X.drive.id}/root?$select=id,name,webUrl,folder`):await msJ(`/drives/${X.drive.id}/items/${cur.id}?$select=id,name,webUrl,folder`);spPickItem(X,it);break}
     case 'sp-dl':{const it=await msJ(`/drives/${X.drive.id}/items/${t.dataset.id}?$select=id,name,@microsoft.graph.downloadUrl`);const u=it['@microsoft.graph.downloadUrl'];if(!u)throw new Error('No download link for that file');const x=document.createElement('a');x.href=u;x.download=it.name;document.body.appendChild(x);x.click();x.remove();break}
@@ -9907,7 +9928,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   }}catch(er){toast(errMsg(er))}});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act=fold-browse]');if(!t||!M||M.kind!=='bid')return;const link=rfqOf(M.draft).folder;closeModal();S.view='files';S.spv=spNew('view');render();spGoLink(S.spv,link)});
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||!t.dataset||t.dataset.spq==null)return;const X=spCtx(t.dataset.ctx);if(t.dataset.spq==='site')spSites(X,t.value.trim());else{X.q=t.value.trim();spList(X)}});
-document.addEventListener('change',async e=>{const t=e.target;if(t.dataset&&t.dataset.spbid!=null){const b=byId(S.bids,t.value);if(b)spGoLink(spCtx(t.dataset.spbid),rfqOf(b).folder);return}
+document.addEventListener('change',async e=>{const t=e.target;if(t.dataset&&t.dataset.spopen!=null){const p=spOpenPref();p[t.dataset.spopen]=t.value;try{localStorage.setItem('sp-open',JSON.stringify(p))}catch(_){}toast('Saved');return}if(t.dataset&&t.dataset.spbid!=null){const b=byId(S.bids,t.value);if(b)spGoLink(spCtx(t.dataset.spbid),rfqOf(b).folder);return}
   if(!t.dataset||t.dataset.spup==null||!t.files.length)return;const X=spCtx(t.dataset.spup);const cur=X.path[X.path.length-1];const files=[...t.files];let n=0;
   try{for(const f of files){X.up=`Uploading ${f.name} (${n+1} of ${files.length}, ${emSize(f.size)})…`;spDraw(X);await emUpload({drive:X.drive.id,id:cur.id},f.name,f);n++}X.up='';toast(`Uploaded ${n} file${n===1?'':'s'}`)}catch(er){X.up='';toast(errMsg(er))}spList(X)});
 
