@@ -3893,3 +3893,5 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 .em-ferr{display:flex;flex-direction:column;gap:4px;padding:6px 10px;color:var(--bad)}
 .em-secb{background:none;border:0;text-align:left;cursor:pointer;width:100%;font:inherit;font-size:11px;font-weight:700}
 .em-secb:hover,.em-secb.on{color:var(--accent)}
+.em-rail .em-secb{border:0!important;background:none!important;box-shadow:none!important;display:block;text-align:left;padding:12px 10px 4px;min-height:0;height:auto;border-radius:0;color:var(--ink-3)}
+.em-rail .em-secb:hover,.em-rail .em-secb.on{color:var(--accent)}
