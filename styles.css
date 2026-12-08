@@ -3825,3 +3825,9 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 .ibx-lh .seg button{display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;min-height:0;line-height:1.2}
 .ibx-lh .seg small{display:inline;font-size:11.5px}
 .ibx{height:calc(100vh - 73px)}
+
+/* Microsoft 365 connect panel */
+.ms-panel{margin-bottom:16px}
+.ms-tests{list-style:none;padding:0;margin:12px 0 4px;display:flex;flex-direction:column;gap:6px}
+.ms-tests li{font-size:13.5px}.ms-tests li.ok{color:var(--good)}.ms-tests li.bad{color:var(--bad)}
+.ms-tests li .small{color:var(--ink-2)}

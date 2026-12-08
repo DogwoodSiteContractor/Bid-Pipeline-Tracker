@@ -397,7 +397,7 @@ async function loadProfiles(){
 }
 const pending={};
 function debounceLoad(t){clearTimeout(pending[t]);pending[t]=setTimeout(()=>loadTable(t),250)}
-async function afterLogin(){setTimeout(()=>sbxInbox(true),4000);setTimeout(()=>autoCloseSweep(),7000);
+async function afterLogin(){if(window.__msJust||window.__msErr)setTimeout(()=>document.querySelector('[data-act=fun-me]')?.click(),1200);setTimeout(()=>sbxInbox(true),4000);setTimeout(()=>autoCloseSweep(),7000);
   const uid=S.session?.user?.id;if(!uid||S.profileFor===uid)return;S.profileFor=uid;
   const {data,error}=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();
   if(error||!data){S.profile={role:'pending'};S.authMsg={err:'Your account has no profile yet. Ask your admin to check the database setup (see README).'}}
@@ -8258,6 +8258,7 @@ async function checkConfig(){
   render();
 }
 async function start(){
+  if(new URLSearchParams(location.search).get('state')&&sessionStorage.getItem('ms-pkce'))await msFinish();
   const VQ=new URLSearchParams(location.search).get('vq');if(VQ&&sb){S.tracker=true;setTimeout(()=>vqPage(VQ),0);return}
   const VP=new URLSearchParams(location.search).get('vp');if(VP&&sb){S.tracker=true;setTimeout(()=>vpPage(VP),0);return}
   const TRK=new URLSearchParams(location.search).get('track');if(TRK&&sb){S.tracker=true;setTimeout(()=>trackPage(TRK),0);return}
@@ -9499,11 +9500,69 @@ function funProfileCard(c,o={}){if(!c)return '';const pr=c.profile||{};const L=t
     ${facts.length?`<ul class="pcard-facts">${facts.map(([i,t])=>`<li><span>${i}</span>${esc(t)}</li>`).join('')}</ul>`:''}
     <div class="pcard-t">${L.slice(0,6).map(x=>`<span title="${esc(x.name)}">${trophySvg(x.t.shape,TIERS[Math.min(x.tier,2)+(x.t.tiers.length===1?2:0)],x.t.icon,34)}</span>`).join('')||'<span class="small dim">No trophies yet</span>'}${L.length>6?`<span class="small dim">+${L.length-6}</span>`:''}</div>
     ${o.link?`<button class="btn sm" data-act="fun-shelf" data-id="${c.id}">See their shelf</button>`:''}</div></div>`}
+/* ===================================================================================================
+   MICROSOFT 365 (Graph). Each person connects their own Microsoft account (delegated sign-in with
+   PKCE: no secret anywhere). Tokens stay in this browser. Step 1: connect + tests. Email tab etc. next.
+   =================================================================================================== */
+const MS_APP={client:'54e85fef-b783-448d-b405-457a7acc49cb',tenant:'b53b0929-65cf-4353-a548-adbe9067a39a'};
+const MS_SCOPES='openid profile offline_access User.Read Mail.ReadWrite Mail.Send Mail.ReadWrite.Shared Mail.Send.Shared Calendars.ReadWrite Files.ReadWrite.All Sites.ReadWrite.All';
+const msCfg=()=>{const g=(S.settings&&S.settings.general)||{};return {client:g.msClientId||MS_APP.client,tenant:g.msTenantId||MS_APP.tenant}};
+const msRedirect=()=>location.origin+location.pathname.replace(/index\.html$/,'').toLowerCase();
+const msKey=()=>'ms-tok:'+(S.session&&S.session.user?S.session.user.id:'anon');
+const msTok=()=>{try{return JSON.parse(localStorage.getItem(msKey())||'null')}catch(e){return null}};
+const msSave=t=>{try{t?localStorage.setItem(msKey(),JSON.stringify(t)):localStorage.removeItem(msKey())}catch(e){}};
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const msRand=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
+async function msConnect(){const c=msCfg();const verifier=msRand(48);const state=msRand(16);const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  sessionStorage.setItem('ms-pkce',JSON.stringify({verifier,state,uid:S.session&&S.session.user.id}));
+  const q=new URLSearchParams({client_id:c.client,response_type:'code',redirect_uri:msRedirect(),response_mode:'query',scope:MS_SCOPES,state,code_challenge:ch,code_challenge_method:'S256',prompt:'select_account'});
+  location.href=`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/authorize?${q}`}
+async function msTokenCall(body){const c=msCfg();const r=await fetch(`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:c.client,scope:MS_SCOPES,...body})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error_description||j.error||('Sign-in failed ('+r.status+')'));return {access:j.access_token,refresh:j.refresh_token,exp:Date.now()+((j.expires_in||3600)-60)*1000,got:Date.now()}}
+// back from Microsoft: swap the one-time code for tokens, then clean the address bar
+async function msFinish(){const u=new URLSearchParams(location.search);let pk=null;try{pk=JSON.parse(sessionStorage.getItem('ms-pkce')||'null')}catch(e){}sessionStorage.removeItem('ms-pkce');
+  const clean=()=>history.replaceState(null,'',msRedirect());
+  if(!pk||u.get('state')!==pk.state){clean();return}
+  if(u.get('error')){window.__msErr=(u.get('error_description')||u.get('error')||'').split(/\r?\n/)[0];clean();return}
+  try{const t=await msTokenCall({grant_type:'authorization_code',code:u.get('code'),redirect_uri:msRedirect(),code_verifier:pk.verifier});try{localStorage.setItem('ms-tok:'+(pk.uid||'anon'),JSON.stringify(t))}catch(e){}window.__msJust=true}
+  catch(e){window.__msErr=errMsg(e)}clean()}
+async function msAccess(){const t=msTok();if(!t)return null;if(t.access&&t.exp>Date.now())return t.access;if(!t.refresh)return null;
+  try{const n=await msTokenCall({grant_type:'refresh_token',refresh_token:t.refresh});if(!n.refresh)n.refresh=t.refresh;msSave(n);return n.access}catch(e){msSave(null);return null}}
+async function msApi(path,opt={}){const a=await msAccess();if(!a)throw new Error('Not connected to Microsoft. Click Connect.');
+  const r=await fetch(path.startsWith('http')?path:'https://graph.microsoft.com/v1.0'+path,{...opt,headers:{Authorization:'Bearer '+a,...(opt.body?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}});
+  if(r.status===202||r.status===204)return null;const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||('Microsoft returned '+r.status));return j}
+function msPanel(){const X=S.ms||(S.ms={});const t=msTok();
+  if(window.__msErr&&!X.err){X.err=window.__msErr;window.__msErr=null}
+  if(t&&!X.me&&!X.loading){X.loading=true;msApi('/me?$select=displayName,mail,userPrincipalName').then(m=>{X.me=m;X.err=null}).catch(e=>{X.err=errMsg(e)}).finally(()=>{X.loading=false;render()})}
+  if(window.__msJust){window.__msJust=false;setTimeout(()=>toast('Connected to Microsoft 365'),300)}
+  const T=X.test||{};const row=(k,l)=>T[k]?`<li class="${T[k].ok?'ok':'bad'}">${T[k].ok?'✓':'✗'} <b>${l}</b> <span class="small">${esc(T[k].msg)}</span></li>`:'';
+  const appr=X.err&&/AADSTS65001|AADSTS90094|admin|approval|consent/i.test(X.err);
+  return `<div class="panel pad ms-panel"><div class="sec-h" style="margin-top:0"><h2>Microsoft 365</h2><span>${t?'Connected':'Not connected'}</span></div>
+    ${X.err?`<div class="notice ${appr?'':'bad'}">${appr?'<b>Your Microsoft 365 needs an admin to approve the app first.</b> Ask Vector Choice to open <b>Entra → App registrations → Bid Pipeline → API permissions</b> and click <b>Grant admin consent</b>. Then click Connect again.':esc(X.err)}</div>`:''}
+    ${!t?`<p class="small">Connect your Dogwood Microsoft account so the app can work with your Outlook email, calendar and SharePoint. You sign in on Microsoft’s own page; the app never sees your password, and it can only do what you can already do in Outlook.</p>
+      <button class="btn primary" data-act="ms-connect">Connect Microsoft</button>`
+    :`<p class="small">${X.me?`Signed in as <b>${esc(X.me.displayName||'')}</b> · ${esc(X.me.mail||X.me.userPrincipalName||'')}`:'Checking…'}</p>
+      <div class="adders"><button class="btn" data-act="ms-test"${X.testing?' disabled':''}>${X.testing?'Testing…':'Run connection test'}</button><button class="btn ghost" data-act="ms-off">Disconnect</button></div>
+      ${Object.keys(T).length?`<ul class="ms-tests">${row('me','Your account')}${row('inbox','Your inbox')}${row('shared','Estimating@ mailbox')}${row('cal','Your calendar')}${row('sp','SharePoint')}${row('send','Send a test email')}</ul>`:''}
+      <p class="hint">The test reads a few counts and sends one email to yourself. Nothing else changes.</p>`}</div>`}
+async function msTest(){const X=S.ms;X.testing=true;X.test={};render();const T=X.test;const shared=(S.settings.general&&S.settings.general.msShared)||'estimating@dogwoodsite.com';
+  const go=async(k,fn)=>{try{T[k]={ok:true,msg:await fn()}}catch(e){T[k]={ok:false,msg:errMsg(e)}}render()};
+  await go('me',async()=>{const m=await msApi('/me?$select=displayName,mail');X.me=m;return m.mail||'ok'});
+  await go('inbox',async()=>{const f=await msApi('/me/mailFolders/inbox?$select=totalItemCount,unreadItemCount');return `${f.totalItemCount} emails, ${f.unreadItemCount} unread`});
+  await go('shared',async()=>{const f=await msApi(`/users/${encodeURIComponent(shared)}/mailFolders/inbox?$select=totalItemCount,unreadItemCount`);return `${shared}: ${f.totalItemCount} emails, ${f.unreadItemCount} unread`});
+  await go('cal',async()=>{const e=await msApi('/me/events?$top=1&$select=subject');return 'can read and add events'});
+  await go('sp',async()=>{const d=await msApi('/sites/root?$select=displayName,webUrl');return d.displayName||d.webUrl||'ok'});
+  await go('send',async()=>{const to=(X.me&&X.me.mail)||S.session.user.email;await msApi('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject:'Bid Pipeline: Microsoft 365 test',body:{contentType:'Text',content:'This is a test from the Bid Pipeline app. If you got it, sending from the app works.'},toRecipients:[{emailAddress:{address:to}}]},saveToSentItems:true})});return 'sent to '+to+'; check your inbox'});
+  X.testing=false;render()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;if(!a.startsWith('ms-'))return;
+  if(a==='ms-connect'){S.ms={};msConnect().catch(er=>toast(errMsg(er)))}
+  else if(a==='ms-test')msTest();
+  else if(a==='ms-off'){msSave(null);S.ms={};render();toast('Disconnected from Microsoft 365 on this computer')}});
 function funProfile(){const F=S.fun;const me=crewOf(myId())||{id:myId(),full_name:myName(),profile:{}};if(!F.draft)F.draft={full_name:S.profile.full_name||'',title:S.profile.title||'',phone:S.profile.phone||'',profile:clone(S.profile.profile||{})};const d=F.draft;const pr=d.profile;
   const dirty=JSON.stringify(d)!==JSON.stringify({full_name:S.profile.full_name||'',title:S.profile.title||'',phone:S.profile.phone||'',profile:S.profile.profile||{}});
   const inp=(k,l,ph,max)=>`<label class="f">${l}<input class="field" id="pf-${k}" data-pf="${k}" value="${esc(k in d&&k!=='profile'?d[k]:pr[k]||'')}" placeholder="${esc(ph||'')}" maxlength="${max||60}"></label>`;
   const sw=(k,list,cur)=>`<div class="swatches">${list.map(c=>`<button class="${(cur||list[0])===c?'on':''}" style="background:${c}" data-act="pf-set" data-k="${k}" data-v="${c}" aria-label="${c}"></button>`).join('')}</div>`;
-  return `<div class="grid2 pf-grid"><div class="panel pad"><div class="sec-h" style="margin-top:0"><h2>My profile</h2><span>${dirty?'Unsaved changes':'What the crew sees'}</span></div>
+  return `${msPanel()}<div class="grid2 pf-grid"><div class="panel pad"><div class="sec-h" style="margin-top:0"><h2>My profile</h2><span>${dirty?'Unsaved changes':'What the crew sees'}</span></div>
     <div class="fg">${inp('full_name','Name','','80')}${inp('title','Title / position','e.g. Senior estimator','80')}${inp('phone','Phone','','40')}${inp('hometown','Hometown','')}</div>
     <div class="fg"><label class="f s4">Tagline<input class="field" id="pf-tagline" data-pf="tagline" value="${esc(pr.tagline||'')}" placeholder="e.g. Measure twice, dig once" maxlength="80"></label>
       <label class="f s4">About me<textarea class="field" id="pf-about" data-pf="about" rows="3" maxlength="400" placeholder="A few lines about you">${esc(pr.about||'')}</textarea></label></div>
