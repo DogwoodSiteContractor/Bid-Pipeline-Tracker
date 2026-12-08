@@ -9725,7 +9725,7 @@ function emComposeHtml(){const E=emS();const c=E.compose;const m=E.msg;const kin
   if(S.sig===undefined)sigLoad().then(()=>{if(S.em&&S.em.compose)render()});
   return `<div class="em-compose"><div class="em-ch"><h3>${kind}</h3>${c.kind!=='new'&&m?`<span class="dim small">${esc(emTidySubj(m.subject||''))}</span>`:''}</div>
     ${c.kind==='new'||c.kind==='forward'?`<label class="f"><span class="f-lab">To</span><input class="field" data-emc="to" value="${esc(c.to||'')}" placeholder="name@company.com, another@company.com"></label>`:''}
-    ${c.kind==='new'?`<label class="f"><span class="f-lab">Cc</span><input class="field" data-emc="cc" value="${esc(c.cc||'')}"></label><label class="f"><span class="f-lab">Subject</span><input class="field" data-emc="subject" value="${esc(c.subject||'')}"></label>`:''}
+    ${c.kind==='new'||c.kind==='forward'?`<div class="em-ccbcc"><label class="f"><span class="f-lab">Cc</span><input class="field" data-emc="cc" value="${esc(c.cc||'')}"></label><label class="f"><span class="f-lab">Bcc <em class="dim">(hidden from everyone else)</em></span><input class="field" data-emc="bcc" value="${esc(c.bcc||'')}" placeholder="vendor@one.com, vendor@two.com"></label></div>`:''}${c.kind==='new'?`<label class="f"><span class="f-lab">Subject</span><input class="field" data-emc="subject" value="${esc(c.subject||'')}"></label>`:''}
     <div class="rte-wrap">${rteBar('compose',`<span class="rte-sep"></span><button type="button" class="rte-b rte-attach" data-rte="attach" data-tg="compose" title="Link a file or folder from SharePoint, or paste a link">📎 Attach link</button>`)}
       <div class="rte em-rte" contenteditable="true" data-rte-ed="compose">${c.html||''}</div>
       <div class="em-sigprev">${S.sig&&S.sig.html?`<div class="em-sigh"><label class="small"><input type="checkbox" data-emsigon${c.noSig?'':' checked'}> Signature</label><button class="linkbtn small" data-act="sig-open">Edit</button></div>${c.noSig?'':`<div class="em-sigbody">${S.sig.html}</div>`}`:`<button class="linkbtn small" data-act="sig-open">+ Create your signature</button>`}</div></div>
@@ -9738,13 +9738,13 @@ const emHtml=t=>esc(t).replace(/\n/g,'<br>');
 const emWrap=h=>`<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.45">${h}</div>`;
 async function emSend(){const E=emS();const c=E.compose;const m=E.msg;c.err='';rteSync('compose');await sigLoad();const mine=(c.html||'').trim();const sig=c.noSig?'':sigHtml();
   if(!mine.replace(/<[^>]+>|&nbsp;/g,'').trim()&&c.kind!=='forward'){c.err='Write a message first.';render();return}
-  try{if(c.kind==='new'){const to=emAddrs(c.to);if(!to.length)throw new Error('Add at least one email address in To.');const files=c.files||[];if(files.reduce((t,f)=>t+f.size,0)>3e6)throw new Error('Attachments are over 3 MB. Use 📎 Attach link instead.');
+  try{if(c.kind==='new'){const to=emAddrs(c.to);if(!to.length&&!emAddrs(c.cc).length&&!emAddrs(c.bcc).length)throw new Error('Add at least one email address.');const files=c.files||[];if(files.reduce((t,f)=>t+f.size,0)>3e6)throw new Error('Attachments are over 3 MB. Use 📎 Attach link instead.');
       const atts=[];for(const f of files){const b=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));atts.push({'@odata.type':'#microsoft.graph.fileAttachment',name:f.name,contentType:f.type||'application/octet-stream',contentBytes:btoa(s)})}
-      c.busy=true;render();await msJ('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject:c.subject||'',body:{contentType:'HTML',content:emWrap(mine+sig)},toRecipients:to,ccRecipients:emAddrs(c.cc),attachments:atts},saveToSentItems:true})})}
+      c.busy=true;render();await msJ('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject:c.subject||'',body:{contentType:'HTML',content:emWrap(mine+sig)},toRecipients:to,ccRecipients:emAddrs(c.cc),bccRecipients:emAddrs(c.bcc),attachments:atts},saveToSentItems:true})})}
     else if(c.kind==='greply'){const g=await emGroup();c.busy=true;render();await msJ(`/groups/${g.id}/threads/${m.id}/reply`,{method:'POST',body:JSON.stringify({post:{body:{contentType:'html',content:emWrap(mine+sig)}}})},true)}
     else{let to=null;if(c.kind==='forward'){to=emAddrs(c.to);if(!to.length)throw new Error('Add who to forward it to.')}c.busy=true;render();
       const fn={reply:'createReply',replyAll:'createReplyAll',forward:'createForward'}[c.kind];const d=await msJ(`/me/messages/${m.id}/${fn}`,{method:'POST',body:'{}'});
-      const patch={body:{contentType:'HTML',content:emWrap(mine+sig)+'<br>'+(d.body&&d.body.content||'')}};if(to)patch.toRecipients=to;
+      const patch={body:{contentType:'HTML',content:emWrap(mine+sig)+'<br>'+(d.body&&d.body.content||'')}};if(to){patch.toRecipients=to;patch.ccRecipients=emAddrs(c.cc);patch.bccRecipients=emAddrs(c.bcc)}
       await msJ(`/me/messages/${d.id}`,{method:'PATCH',body:JSON.stringify(patch)});await msJ(`/me/messages/${d.id}/send`,{method:'POST',body:'{}'})}
     E.compose=null;toast('Sent');render()}
   catch(e){c.busy=false;c.err=errMsg(e);render()}}
