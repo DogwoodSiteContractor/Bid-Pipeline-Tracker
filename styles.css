@@ -3891,3 +3891,5 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 .em-connect{max-width:560px}
 @media (max-width:1000px){.em{grid-template-columns:1fr;height:auto}.em-rail{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}.em-list{max-height:360px;border-right:0}.em-read{min-height:400px}}
 .em-ferr{display:flex;flex-direction:column;gap:4px;padding:6px 10px;color:var(--bad)}
+.em-secb{background:none;border:0;text-align:left;cursor:pointer;width:100%;font:inherit;font-size:11px;font-weight:700}
+.em-secb:hover,.em-secb.on{color:var(--accent)}
