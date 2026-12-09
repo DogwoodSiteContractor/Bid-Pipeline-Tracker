@@ -10571,7 +10571,7 @@ function tempPassword(){const A='ABCDEFGHJKMNPQRSTUVWXYZ',a='abcdefghijkmnpqrstu
   return pick(A,0)+pick(a,1)+pick(a,2)+pick(a,3)+pick(n,4)+pick(n,5)+pick(A,6)+pick(a,7)+pick(a,8)+pick(n,9)+pick(n,10)+pick(A,11)}
 async function loadAcctInfo(){if(!sb||!isAdmin())return;const {data,error}=await sb.rpc('admin_user_list');if(error){S.acctInfo=null;return}S.acctInfo=new Map((data||[]).map(u=>[u.id,u]));schedule();if(M&&M.kind==='access')renderModal()}
 function userAddModal(){const x=M;const done=x.done;
-  if(done)return mhead('Account created',done.email)+`<div class="mbody"><div class="notice"><b>${esc(done.name||done.email)}</b> can sign in now as <b>${esc(ROLE_LABEL[done.role]||done.role)}</b>.</div>
+  if(done)return mhead('Account created',done.email)+`<div class="mbody"><div class="notice"><b>${esc(done.name||done.email)}</b> can sign in now as <b>${esc(ROLE_LABEL[done.role]||done.role)}</b>.${done.mailed?`<br>✓ Their login was emailed to <b>${esc(done.email)}</b> from your Outlook.`:''}</div>${done.mailErr?`<div class="notice bad">The login email didn’t send: ${esc(done.mailErr)}. Use the email section below to try again.</div>`:''}
     <fieldset><legend>Give them these</legend><div class="ua-cred"><div><span>Website</span><b>${esc(location.origin+location.pathname)}</b></div><div><span>Email</span><b>${esc(done.email)}</b></div><div><span>Temporary password</span><b class="ua-pw">${esc(done.pw)}</b></div></div>
       <div class="adders"><button class="btn sm" data-act="ua-copy">Copy to clipboard</button></div><p class="hint">This password isn’t shown again. The first time they sign in, the app makes them choose their own password before they can do anything else.</p></fieldset>${uaMailHtml(done.email,done.name,done.pw)}</div>
     <div class="mfoot"><div></div><div class="r"><button class="btn" data-act="ua-again">Add another</button><button class="btn primary" data-act="close">Done</button></div></div>`;
@@ -10579,17 +10579,27 @@ function userAddModal(){const x=M;const done=x.done;
     <label class="f s2">Name<input class="field" id="ua-name" data-ua="name" value="${esc(x.name)}" placeholder="First and last name"></label><label class="f s2">Email<input class="field" id="ua-email" data-ua="email" type="email" value="${esc(x.email)}" placeholder="name@company.com" autocomplete="off"></label>
     <label class="f s2">Position<select class="field" data-ua="title" data-uapos>${!x.title?'<option value="" selected>Pick a position…</option>':''}${posList().map(p=>`<option${x.title===p.name?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="f s2">Access<select class="field" data-ua="role">${ROLE_ORDER.filter(r=>r!=='pending').map(r=>`<option value="${r}"${x.role===r?' selected':''}>${esc(ROLE_LABEL[r]||r)}</option>`).join('')}</select></label>
     <label class="f s2" for="ua-pw">Temporary password<div class="ua-pwrow"><input class="field" id="ua-pw" data-ua="pw" value="${esc(x.pw)}" autocomplete="off" aria-label="Temporary password"><button class="btn" data-act="ua-gen" title="Make a new password">↻ New</button></div></label><div class="f s2 ua-pwnote small dim">They’ll choose their own password the first time they sign in.</div></div>
-    <p class="hint">${(()=>{const pos=posByName(x.title);return pos?`${esc(pos.name)}: ${posTags(pos)||'no special lists'}. `:''})()}Access: ${esc(ROLE_ABOUT[x.role]||'')}</p></div>
+    <p class="hint">${(()=>{const pos=posByName(x.title);return pos?`${esc(pos.name)}: ${posTags(pos)||'no special lists'}. `:''})()}Access: ${esc(ROLE_ABOUT[x.role]||'')}</p>
+    ${msTok()?`<label class="check"><input type="checkbox" data-uamailit${x.mailIt===false?'':' checked'}> <span>Email them their login from my Outlook <span class="dim">(${esc(mbMe())})</span></span></label>`:'<p class="hint">Connect Microsoft on My profile to email them their login from your Outlook when you create the account.</p>'}</div>
   <div class="mfoot"><div></div><div class="r"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="ua-create"${x.busy?' disabled':''}>${x.busy?'Creating…':'Create account'}</button></div></div>`}
 async function userCreate(){const x=M;if(!isAdmin()||x.busy)return;const email=String(x.email||'').trim().toLowerCase(),name=String(x.name||'').trim(),pw=String(x.pw||'');
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast('Enter their email address.');return}if(!name){toast('Enter their name.');return}if(pw.length<8){toast('The password needs at least 8 characters.');return}
   if(S.profiles.some(p=>String(p.email||'').toLowerCase()===email)){toast('There’s already a login with that email.');return}
   x.busy=true;renderModal();
-  try{const tmp=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'bp-new-account'}});
-    const {data,error}=await tmp.auth.signUp({email,password:pw,options:{data:{full_name:name}}});if(error)throw error;const u=data&&data.user;if(!u||!u.id||(Array.isArray(u.identities)&&!u.identities.length))throw new Error('There’s already a login with that email.');
-    try{await tmp.auth.signOut()}catch(e){}
+  try{let u=null;
+    // created on the server (admin-create-user): already confirmed, so Supabase sends no email and has no hourly limit
+    try{const {data,error}=await sb.functions.invoke('admin-create-user',{body:{email,password:pw,name}});
+      if(error){let msg=error.message;try{const j=await error.context.json();msg=j.error||msg}catch(e){}const st=error.context&&error.context.status;if(st===404)throw Object.assign(new Error('no function'),{noFn:true});throw new Error(msg)}
+      u={id:data&&data.id}}
+    catch(e){if(!e.noFn)throw e;
+      const tmp=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'bp-new-account'}});
+      const {data,error}=await tmp.auth.signUp({email,password:pw,options:{data:{full_name:name}}});if(error)throw error;u=data&&data.user;if(!u||!u.id||(Array.isArray(u.identities)&&!u.identities.length))throw new Error('There’s already a login with that email.');
+      try{await tmp.auth.signOut()}catch(e2){}}
+    if(!u||!u.id)throw new Error('The account wasn’t created. Try again.');
     await run(sb.rpc('admin_finish_user',{p_id:u.id,p_name:name,p_role:x.role,p_title:String(x.title||'').trim()}));await Promise.all([loadProfiles(),loadAcctInfo()]);try{await posSync(byId(S.profiles,u.id))}catch(e){}
-    M={kind:'useradd',done:{email,name,role:x.role,pw}};renderModal();render()}
+    const done={email,name,role:x.role,pw};M={kind:'useradd',done};
+    if(x.mailIt!==false&&msTok()){const m=uaMailDef(email,name,pw,false);M.uaMail=m;try{await msSendNow({to:[email],subject:m.subject,text:m.body});done.mailed=true;M.uaSent=true}catch(er){done.mailErr=errMsg(er)}}
+    renderModal();render()}
   catch(e){x.busy=false;renderModal();toast(acctErr(e))}}
 function acctBox(d){if(!isAdmin())return '';const self=d.id===S.session.user.id;const u=S.acctInfo&&S.acctInfo.get(d.id);const off=u&&u.banned;const x=M;
   return `<fieldset><legend>Login</legend>${S.acctInfo?`<p class="small" style="margin:0 0 8px">${esc(d.email||'')} · ${off?'<b class="bad-t">Deactivated</b>':u&&!u.confirmed?'<b class="warn-t">Email not confirmed</b>':'Active'}${u&&u.last_sign_in_at?' · last signed in '+fmtShort(String(u.last_sign_in_at).slice(0,10)):u?' · has never signed in':''}</p>`:`<p class="hint">${ACCT_SQL}</p>`}
@@ -18565,3 +18575,4 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     else if(a==='em-file-to')await emFileTo(t.dataset.v)}catch(er){toast(errMsg(er))}});
 document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset||(t.dataset.empick==null&&t.dataset.empickco==null))return;const co=t.dataset.empickco!=null;const lab=S.mbLab||{};const hit=co?(lab.co&&lab.co.get(t.value)):(lab.bid&&lab.bid.get(t.value));if(!hit)return;
   try{await emFileTo(co?'c:'+hit:hit)}catch(er){toast(errMsg(er))}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.uamailit!=null&&M&&M.kind==='useradd')M.mailIt=t.checked});
