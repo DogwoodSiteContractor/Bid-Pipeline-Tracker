@@ -18226,7 +18226,7 @@ function mbCoSection(c){if(!c||!c.id||!S.mbV2||!can('bids','view'))return '';con
 
 function bpChips(b,work,isNew){const r=rfqOf(b);const v=String(r.folder||'').trim();const P=M.bpPanel;const ms=msTok();
   const fold=v&&folderOk(v)?`<div class="bpc"><span class="bpc-l">📁 Folder</span><b class="bpc-v">${esc(r.folderName||'Project folder')}</b><a class="linkbtn" href="${esc(v)}" target="_blank" rel="noopener">Open</a>${ms&&!isNew?'<button class="linkbtn" data-act="fold-browse">Browse</button>':''}${work?`<button class="linkbtn bpc-dim" data-act="${ms?'fold-pick':'fold-ed'}">Change</button>`:''}</div>`
-    :work?`<div class="bpc"><span class="bpc-l">📁 Folder</span>${ms?'<button class="btn sm primary" data-act="fold-pick">Choose in SharePoint</button>':''}<button class="linkbtn" data-act="fold-ed">${ms?'or paste a link':'Paste the folder link'}</button></div>`:'';
+    :work?`<div class="bpc"><span class="bpc-l">📁 Folder</span>${ms?fdSugg(b):''}${ms?'<button class="btn sm'+(fdState(b).list&&fdState(b).list.length?'':' primary')+'" data-act="fold-pick">Choose in SharePoint</button>':''}<button class="linkbtn" data-act="fold-ed">${ms?'or paste a link':'Paste the folder link'}</button></div>`:'';
   const CL=isNew||!can('bids')?[]:crReal().filter(c=>c.bid_id===b.id);const crOn=!isNew&&can('bids')&&(CL.length||crMgr());const nx=CL.find(c=>!crDone(c));
   const chores=crOn?`<button class="bpc bpc-btn${P==='chores'?' on':''}" data-act="bp-panel" data-v="chores"><span class="bpc-l">Chores</span><b class="bpc-v">${CL.length?`${CL.filter(crDone).length} of ${CL.length} done`:'None yet'}</b>${nx?`<span class="bpc-t">Next: ${esc(nx.title||nx.name||'')}</span>`:''}<span class="bpc-car">▾</span></button>`:'';
   const nt=String(b.notes||'').replace(/\s+/g,' ').trim();
@@ -18581,3 +18581,25 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.
 function spSort(){try{const v=JSON.parse(localStorage.getItem('sp-sort')||'null');if(v&&v.k)return v}catch(e){}return {k:'name',dir:'desc'}}
 function spSorted(L){const o=spSort();const d=o.dir==='asc'?1:-1;const key={name:x=>x.name||'',mod:x=>x.lastModifiedDateTime||'',by:x=>(x.lastModifiedBy&&x.lastModifiedBy.user&&x.lastModifiedBy.user.displayName)||'',size:x=>x.folder?(x.folder.childCount||0):(x.size||0)}[o.k]||(x=>x.name||'');
   return L.slice().sort((a,b)=>(!!b.folder-!!a.folder)||(()=>{const x=key(a),y=key(b);return (typeof x==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:'base'}))*d})())}
+/* bid folder: find the bid's folder in the parent folder where job folders live (the parent of the folders other bids use,
+   or Estimating › Documents), and link it automatically when one folder clearly matches the bid name */
+var FD={parent:null,kids:null,at:0,busy:false};
+async function fdParent(){if(FD.parent)return FD.parent;try{const c=localStorage.getItem('fd-parent');if(c){FD.parent=JSON.parse(c);return FD.parent}}catch(e){}
+  const ref=S.bids.map(b=>rfqOf(b).folderRef).filter(r=>r&&r.drive&&r.id);let p=null;
+  for(const r of ref.slice(-5).reverse()){try{const it=await msJ(`/drives/${r.drive}/items/${r.id}?$select=parentReference`);if(it.parentReference&&it.parentReference.id){p={drive:r.drive,id:it.parentReference.id};break}}catch(e){}}
+  if(!p){const site=await msJ(`/sites/${spHomeRef()}?$select=id`);const d=await msJ(`/sites/${site.id}/drives?$select=id,name`);const doc=(d.value||[]).find(x=>/^(documents|shared documents)$/i.test(x.name))||(d.value||[])[0];if(doc){const root=await msJ(`/drives/${doc.id}/root?$select=id`);p={drive:doc.id,id:root.id}}}
+  if(p){FD.parent=p;try{localStorage.setItem('fd-parent',JSON.stringify(p))}catch(e){}}return p}
+async function fdKids(){if(FD.kids&&Date.now()-FD.at<5*60e3)return FD.kids;const p=await fdParent();if(!p)return [];let all=[],url=`/drives/${p.drive}/items/${p.id}/children?$select=id,name,webUrl,folder,lastModifiedDateTime&$top=200`;
+  for(let n=0;url&&n<10;n++){const r=await msJ(url);all=all.concat((r.value||[]).filter(x=>x.folder));url=r['@odata.nextLink']}FD.kids=all.map(x=>({...x,drive:p.drive}));FD.at=Date.now();return FD.kids}
+function fdWords(s){return String(s||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w.length>1&&!/^(the|and|of|at|for|ph|phase|budget|site|llc|inc|co)$/.test(w))}
+function fdMatch(b,kids){const bw=fdWords(b.name);if(bw.length<1||String(b.name||'').trim().length<4)return [];const gc=fdWords(propIds(b).map(clientName).join(' '));const taken=new Set(S.bids.filter(x=>x.id!==b.id).map(x=>rfqOf(x).folderRef&&rfqOf(x).folderRef.id).filter(Boolean));
+  return kids.filter(k=>!taken.has(k.id)).map(k=>{const kw=new Set(fdWords(k.name));const hit=bw.filter(w=>kw.has(w)).length;const all=hit===bw.length;const g=gc.some(w=>w.length>2&&kw.has(w));return {k,sc:(all?10:0)+hit*2+(g?3:0)+(String(k.lastModifiedDateTime||'')>new Date(Date.now()-180*864e5).toISOString()?1:0),all}})
+    .filter(x=>x.all||x.sc>=6).sort((a,b)=>b.sc-a.sc).slice(0,3)}
+function fdState(b){M.fd=M.fd||{};return M.fd}
+function fdSugg(b){const F=fdState(b);const key=String(b.name||'').trim()+'|'+(b.client_ids||[]).join(',');
+  if(F.key!==key&&!FD.busy&&String(b.name||'').trim().length>=4){F.key=key;F.list=null;clearTimeout(fdSugg._t);fdSugg._t=setTimeout(async()=>{FD.busy=true;try{const kids=await fdKids();if(!M||M.kind!=='bid'||M.draft!==b)return;const L=fdMatch(b,kids);F.list=L;
+      // one folder clearly matches: link it right away
+      if(L.length&&L[0].all&&(!L[1]||L[0].sc-L[1].sc>=3)&&!String(rfqOf(b).folder||'').trim()){const k=L[0].k;const r=rfqOf(b);r.folder=k.webUrl;r.folderRef={drive:k.drive,id:k.id};r.folderName=k.name;F.auto=k.name;if(!b._new)bpSaveUI('Editing…');toast(`Project folder linked: ${k.name}. Click Change if that’s not it.`)}
+      renderModal()}catch(e){F.list=[]}finally{FD.busy=false}},b._new?900:200)}
+  const L=F.list||[];if(!L.length)return '';return `<span class="small dim">Is it</span>${L.map(x=>`<button class="btn sm" data-act="fold-sugg" data-id="${x.k.id}" title="Link this folder">📁 ${esc(x.k.name)}</button>`).join('')}<span class="small dim">?</span>`}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act=fold-sugg]');if(!t||!M||M.kind!=='bid'||!canWork(M.draft))return;const k=(FD.kids||[]).find(x=>x.id===t.dataset.id);if(!k)return;const b=M.draft;const r=rfqOf(b);r.folder=k.webUrl;r.folderRef={drive:k.drive,id:k.id};r.folderName=k.name;M.fEdit=false;if(!b._new)bpSaveUI('Editing…');renderModal();toast(`Project folder set: ${k.name}`)});
