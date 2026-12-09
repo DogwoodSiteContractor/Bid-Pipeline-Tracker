@@ -425,6 +425,8 @@ function errMsg(e){const m=(e&&(e.message||e.error_description))||'Something wen
   if(/row-level security|permission denied/i.test(m))return 'You don’t have permission to make that change.';
   if(/Failed to fetch|NetworkError/i.test(m))return 'Can’t reach the server. Check your connection and try again.';
   return m}
+// page zoom (My profile → Screen): positions measured on screen are divided by this before they're set as CSS
+function ZF(){return parseFloat(document.documentElement.style.zoom)||1}
 async function run(p){const {data,error}=await p;if(error)throw error;return data}
 
 /* ---------- render loop ---------- */
@@ -1112,7 +1114,7 @@ function wbFltOpen(c,x,y){const W=S.wb,tab=W.tab;const K=wbKC(tab)[c];if(!K)retu
     <label class="wbflt-all"><input type="checkbox" id="wbflt-all"${!cur?' checked':''}> (Select all)</label>
     <div class="wbflt-list">${vals.map(v=>`<label data-v="${esc(v.toLowerCase())}"><input type="checkbox" value="${esc(v)}"${!cur||cur.includes(v)?' checked':''}> <span>${esc(v)}</span><i>${cnt.get(v)}</i></label>`).join('')}</div>
     <div class="wbflt-f"><button class="btn sm ghost" data-wbflt="clear">Clear filter</button><span style="flex:1"></span><button class="btn sm" data-wbflt="cancel">Cancel</button><button class="btn sm primary" data-wbflt="ok">OK</button></div>`;
-  document.body.appendChild(el);const r=el.getBoundingClientRect();el.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+'px';el.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+'px';setTimeout(()=>$('#wbflt-q')?.focus(),20)}
+  document.body.appendChild(el);const r=el.getBoundingClientRect();el.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))/ZF()+'px';el.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))/ZF()+'px';setTimeout(()=>$('#wbflt-q')?.focus(),20)}
 function wbFltClose(){document.getElementById('wbflt')?.remove()}
 function wbSortSet(c,dir){const st=wbSt(S.wb.tab);st.sort=dir?{c,dir}:null;WBR.a=WBR.b=null;const g=$('#wb-grid');if(g)g.scrollTop=0;render()}
 function wbReset(){const W=S.wb;W.sf=W.sf||{};W.sf[W.tab]={sort:null,flt:{}};WBR.a=WBR.b=null;wbFltClose();render();toast('Back to the original view')}
@@ -1242,7 +1244,7 @@ function wbPaint(prev){const g=$('#wb-grid');if(!g)return;g.querySelectorAll('.w
   for(let r=B.r0;r<=B.r1;r++)for(let c=B.c0;c<=B.c1;c++)wbCell(r,c)?.classList.add('wb-rng');
   if(prev)for(let r=prev[0];r<=prev[1];r++)for(let c=B.c0;c<=B.c1;c++)wbCell(r,c)?.classList.add('wb-fp');
   const last=wbCell(B.r1,B.c1);if(!last)return;const gr=g.getBoundingClientRect(),cr=last.getBoundingClientRect();
-  const h=document.createElement('div');h.id='wb-fill';h.title='Drag to copy into the cells below (or above)';h.style.left=(cr.right-gr.left+g.scrollLeft-4)+'px';h.style.top=(cr.bottom-gr.top+g.scrollTop-4)+'px';g.appendChild(h);
+  const h=document.createElement('div');h.id='wb-fill';h.title='Drag to copy into the cells below (or above)';h.style.left=((cr.right-gr.left)/ZF()+g.scrollLeft-4)+'px';h.style.top=((cr.bottom-gr.top)/ZF()+g.scrollTop-4)+'px';g.appendChild(h);
   const ref=$('#wb-ref');if(ref&&(B.r0!==B.r1||B.c0!==B.c1))ref.textContent=`${wbCol(B.c0-1)}${B.r0+2}:${wbCol(B.c1-1)}${B.r1+2}`}
 const wbMulti=()=>{const B=wbBox();return B&&(B.r0!==B.r1||B.c0!==B.c1)};
 // turn a pasted/copied value into what the cell expects; null = skip
@@ -6330,7 +6332,7 @@ document.addEventListener('contextmenu',e=>{actmClose();if(e.shiftKey)return;con
 function actmOpen(X,Y,items){actmClose();
   const m=document.createElement('div');m.id='actm';m.className='actm';m.setAttribute('role','menu');
   m.innerHTML=items.map((x,i)=>x?`<button role="menuitem" class="actm-i${x[3]?' '+x[3]:''}" data-ci="${i}"${x[2]?'':' disabled'}><span class="actm-ic">${x[0]}</span>${esc(x[1])}</button>`:'<div class="actm-sep"></div>').join('')+'<div class="actm-tip">Shift + right-click for the browser menu</div>';
-  document.body.appendChild(m);const W=m.offsetWidth,H=m.offsetHeight;m.style.left=Math.max(4,Math.min(X,innerWidth-W-6))+'px';m.style.top=Math.max(4,Math.min(Y,innerHeight-H-6))+'px';
+  document.body.appendChild(m);const W=m.offsetWidth,H=m.offsetHeight;m.style.left=Math.max(4,Math.min(X,innerWidth-W*ZF()-6))/ZF()+'px';m.style.top=Math.max(4,Math.min(Y,innerHeight-H*ZF()-6))/ZF()+'px';
   m.addEventListener('click',ev=>{const b=ev.target.closest('[data-ci]');if(!b||b.disabled)return;ev.stopPropagation();const fn=items[+b.dataset.ci][2];actmClose();fn&&fn()});
   m.querySelector('.actm-i:not([disabled])')?.focus()}
 document.addEventListener('mousedown',e=>{if(!e.target.closest('#actm'))actmClose()},true);
@@ -7292,7 +7294,7 @@ function xsPaint(prev){const g=$('#sh-wrap');if(!g)return;g.querySelectorAll('.x
   for(let r=B.r0;r<=B.r1;r++)for(let c=B.c0;c<=B.c1;c++)xsCell(r,c)?.classList.add('xs-rng');
   if(prev)for(let r=prev[0];r<=prev[1];r++)for(let c=B.c0;c<=B.c1;c++)xsCell(r,c)?.classList.add('xs-fp');
   if(EC().ro)return;const last=xsCell(B.r1,B.c1);if(!last)return;const gr=g.getBoundingClientRect(),cr=last.getBoundingClientRect();
-  const h=document.createElement('div');h.id='xs-fill';h.title='Drag to copy into the cells below (or above)';h.style.left=(cr.right-gr.left+g.scrollLeft-4)+'px';h.style.top=(cr.bottom-gr.top+g.scrollTop-4)+'px';g.appendChild(h);
+  const h=document.createElement('div');h.id='xs-fill';h.title='Drag to copy into the cells below (or above)';h.style.left=((cr.right-gr.left)/ZF()+g.scrollLeft-4)+'px';h.style.top=((cr.bottom-gr.top)/ZF()+g.scrollTop-4)+'px';g.appendChild(h);
   xsFx()}
 function xsFx(){const B=xsBox();const ref=$('#sh-ref'),fx=$('#sh-fxv');if(!B||!ref)return;const rn=r=>{const th=xsRows()[r]?.querySelector('.sh-rn');return th?th.textContent:''};
   ref.textContent=xsMulti()?`${wbCol(B.c0-1)}${rn(B.r0)}:${wbCol(B.c1-1)}${rn(B.r1)}`:`${wbCol(B.c0-1)}${rn(B.r0)}`;if(fx){const td=xsCell(B.r0,B.c0);const i=td&&td.querySelector('input');fx.textContent=i&&!i.value?(i.placeholder||''):xsText(td)}}
@@ -9770,9 +9772,9 @@ async function emAct(kind,id,arg){const E=emS();const l=E.list.find(x=>x.id===id
   render()}
 function emCtxDraw(){let el=document.getElementById('em-ctx');const c=S.emCtx;if(!c){if(el)el.remove();return}if(!el){el=document.createElement('div');el.id='em-ctx';document.body.appendChild(el)}
   const E=emS();const l=E.list.find(x=>x.id===c.id)||{};const fl=l.flag&&l.flag.flagStatus==='flagged';const it=(a,lab,k)=>`<button data-act="emx" data-v="${a}">${lab}${k?`<kbd>${k}</kbd>`:''}</button>`;
-  el.innerHTML=`<div class="em-ctx" style="left:${c.x}px;top:${c.y}px">${c.move?`<div class="em-ctx-h"><button data-act="emx" data-v="back">‹ Back</button><b>Move to</b></div><div class="em-ctx-fl">${emAllFolders().map(f=>`<button data-act="emx" data-v="to" data-f="${f.id}" style="padding-left:${12+f.depth*14}px">${esc(f.displayName)}</button>`).join('')}</div>`
+  el.innerHTML=`<div class="em-ctx" style="left:${c.x/ZF()}px;top:${c.y/ZF()}px">${c.move?`<div class="em-ctx-h"><button data-act="emx" data-v="back">‹ Back</button><b>Move to</b></div><div class="em-ctx-fl">${emAllFolders().map(f=>`<button data-act="emx" data-v="to" data-f="${f.id}" style="padding-left:${12+f.depth*14}px">${esc(f.displayName)}</button>`).join('')}</div>`
     :`${it('reply','↩ Reply','R')}${it('replyAll','↩↩ Reply all')}${it('forward','↪ Forward','F')}<hr>${it(l.isRead?'unread':'read',l.isRead?'● Mark as unread':'○ Mark as read','U')}${it('flag',fl?'⚑ Clear flag':'⚑ Flag')}${it('movemenu','📂 Move to folder ›')}${mbOn()?it('tobid','📥 Add to a bid…'):''}<hr>${it('delete','🗑 Delete','Del')}${l.webLink?it('outlook','Open in Outlook ↗'):''}`}</div>`;
-  const box=el.firstChild.getBoundingClientRect();if(box.bottom>innerHeight-8)el.firstChild.style.top=Math.max(8,innerHeight-box.height-8)+'px';if(box.right>innerWidth-8)el.firstChild.style.left=Math.max(8,innerWidth-box.width-8)+'px'}
+  const box=el.firstChild.getBoundingClientRect();if(box.bottom>innerHeight-8)el.firstChild.style.top=Math.max(8,innerHeight-box.height-8)/ZF()+'px';if(box.right>innerWidth-8)el.firstChild.style.left=Math.max(8,innerWidth-box.width-8)/ZF()+'px'}
 document.addEventListener('contextmenu',e=>{const row=e.target.closest&&e.target.closest('.em-row[data-id]');if(!row||!S.em||S.em.box!=='me')return;e.preventDefault();S.emCtx={id:row.dataset.id,x:e.clientX,y:e.clientY};emCtxDraw()});
 document.addEventListener('click',async e=>{if(S.emCtx&&!e.target.closest('.em-ctx')){S.emCtx=null;emCtxDraw()}const t=e.target.closest('[data-act=emx],[data-act=em-movebtn]');if(!t)return;const E=emS();
   if(t.dataset.act==='em-movebtn'){const r=t.getBoundingClientRect();S.emCtx={id:E.msg.id,x:r.left,y:r.bottom+4,move:true};emCtxDraw();e.stopPropagation();return}
@@ -11088,7 +11090,7 @@ function asDraw(){const r=asRoot();if(!S.session||!S.profile||role()==='pending'
   const rv=document.getElementById('rv');document.querySelectorAll('.rv-ring').forEach(x=>x.classList.remove('rv-ring'));
   if(rv&&target){target.classList.add('rv-ring');const b=target.getBoundingClientRect();if(b.top<70||b.bottom>window.innerHeight-20){target.scrollIntoView({block:'center',behavior:'smooth'})}
     const W=window.innerWidth,H=window.innerHeight;const bw=330,bh=rv.offsetHeight||150;let x=b.right+14,y=b.top+Math.min(b.height,60)/2-bh+70;if(x+bw>W-10)x=Math.max(10,b.left-bw-14);if(x<10||(b.width>W*.7)){x=Math.min(Math.max(10,b.left+20),W-bw-10);y=b.bottom+10}
-    if(y+bh>H-10)y=Math.max(70,b.top-bh-10);y=Math.max(70,Math.min(y,H-bh-10));rv.style.left=Math.round(x)+'px';rv.style.top=Math.round(y)+'px';rv.style.right='auto';rv.style.bottom='auto'}
+    if(y+bh>H-10)y=Math.max(70,b.top-bh-10);y=Math.max(70,Math.min(y,H-bh-10));rv.style.left=Math.round(x/ZF())+'px';rv.style.top=Math.round(y/ZF())+'px';rv.style.right='auto';rv.style.bottom='auto'}
   else if(rv){rv.style.left=rv.style.top='';rv.style.right=rv.style.bottom=''}}
 function asTick(){if(!S.session||!S.profile){asRoot().innerHTML='';asRoot()._html='';if(AS.loaded||AS.asked)Object.assign(AS,{loaded:false,asked:false,guide:false,fb:false,mine:null,key:'',step:0,rate:0,note:'',msg:'',uid:''});return}
   if(AS.uid&&AS.uid!==myId())Object.assign(AS,{loaded:false,asked:false,guide:false,fb:false,mine:null,key:''});AS.uid=myId();
@@ -15326,7 +15328,7 @@ document.addEventListener('contextmenu',e=>{const tr=e.target.closest&&e.target.
   const id=tr.dataset.peqrow;const it=peList(M.draft).find(x=>x.id===id);if(!it)return;
   const m=document.createElement('div');m.id='peq-menu';m.className='peq-menu';m.setAttribute('role','menu');
   m.innerHTML=`<button role="menuitem" data-act="peqm-add" data-id="${id}" data-w="above">↑ Add row above</button><button role="menuitem" data-act="peqm-add" data-id="${id}" data-w="below">↓ Add row below</button><span class="peq-msep"></span><button role="menuitem" data-act="peqm-add" data-id="${id}" data-w="above" data-copy="1">⧉ Copy row above</button><button role="menuitem" data-act="peqm-add" data-id="${id}" data-w="below" data-copy="1">⧉ Copy row below</button>${it.x?`<button role="menuitem" class="danger-t" data-act="peqm-del" data-id="${id}">× Delete this row</button>`:''}`;
-  document.body.appendChild(m);const r=m.getBoundingClientRect();m.style.left=Math.min(e.clientX,innerWidth-r.width-8)+'px';m.style.top=Math.min(e.clientY,innerHeight-r.height-8)+'px';m.querySelector('button').focus()});
+  document.body.appendChild(m);const r=m.getBoundingClientRect();m.style.left=Math.min(e.clientX,innerWidth-r.width-8)/ZF()+'px';m.style.top=Math.min(e.clientY,innerHeight-r.height-8)/ZF()+'px';m.querySelector('button').focus()});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act^="peqm-"]');if(!t){if(!e.target.closest('#peq-menu'))peqMenuClose();return}
   const b=M&&M.draft;peqMenuClose();if(!b||!M.peq||!canWork(b))return;const L=peList(b);const i=L.findIndex(x=>x.id===t.dataset.id);if(i<0)return;const it=L[i];
   if(t.dataset.act==='peqm-del'){rfqOf(b).peqx=peX(b).filter(x=>x.id!==it.id);delete peQ(b)[it.id];renderModal();toast('Row deleted.');return}
@@ -16964,7 +16966,7 @@ function ctxHtml(b){const d=ctxDraft(b);const work=canWork(b);const cur=bpStageI
 document.addEventListener('contextmenu',e=>{if(e.shiftKey)return;const r=e.target.closest&&e.target.closest('[data-act="open-bid"][data-id]');if(!r){ctxClose();return}
   const b=byId(S.bids,r.dataset.id);if(!b)return;e.preventDefault();ctxClose();
   const m=document.createElement('div');m.id='ctxm';m.className='ctxm';m.setAttribute('role','menu');m.innerHTML=ctxHtml(b);document.body.appendChild(m);
-  const W=innerWidth,H=innerHeight,w=m.offsetWidth,h=m.offsetHeight;const x=Math.min(e.clientX,W-w-8),y=Math.min(e.clientY,H-h-8);m.style.left=Math.max(8,x)+'px';m.style.top=Math.max(8,y)+'px';
+  const W=innerWidth,H=innerHeight,w=m.offsetWidth*ZF(),h=m.offsetHeight*ZF();const x=Math.min(e.clientX,W-w-8),y=Math.min(e.clientY,H-h-8);m.style.left=Math.max(8,x)/ZF()+'px';m.style.top=Math.max(8,y)/ZF()+'px';
   if(x+w*2>W)m.classList.add('flip')});
 window.addEventListener('scroll',e=>{if(!(e.target&&e.target.closest&&e.target.closest('#ctxm')))ctxClose()},true);
 window.addEventListener('resize',()=>ctxClose());window.addEventListener('blur',e=>{if(e.target===window)ctxClose()});
@@ -18658,5 +18660,14 @@ document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset||t.d
 function navPos(){try{return localStorage.getItem('bp-navpos')==='left'?'left':'top'}catch(e){return 'top'}}
 function navPosApply(){document.documentElement.classList.toggle('nav-left',navPos()==='left');if(typeof navFit==='function')setTimeout(navFit,0)}
 navPosApply();
-function navPosPanel(){const v=navPos();return `<div class="panel pad navpos"><b>Menu bar</b><span class="small dim">Where the main menu sits on your screen. Saved on this computer.</span><div class="seg">${[['top','Along the top'],['left','Down the left side']].map(([k,l])=>`<button class="${v===k?'on':''}" data-act="navpos" data-v="${k}">${l}</button>`).join('')}</div></div>`}
+function navPosPanel(){const v=navPos();return `<div class="panel pad navpos"><b>Menu bar</b><span class="small dim">Where the main menu sits on your screen. Saved on this computer.</span><div class="seg">${[['top','Along the top'],['left','Down the left side']].map(([k,l])=>`<button class="${v===k?'on':''}" data-act="navpos" data-v="${k}">${l}</button>`).join('')}</div></div>`+scrPanel()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act=navpos]');if(!t)return;try{localStorage.setItem('bp-navpos',t.dataset.v)}catch(er){}navPosApply();render();toast(t.dataset.v==='left'?'Menu moved to the left side':'Menu moved to the top')});
+/* screen: how wide pages get, and how big everything is. Saved on this computer. */
+var SCR_W=[['std','Standard'],['wide','Wide'],['full','Full screen']],SCR_Z=[80,90,100,110,125,150];
+function scrGet(){let w='std',z=100;try{w=localStorage.getItem('bp-pw')||'std';z=+localStorage.getItem('bp-zoom')||100}catch(e){}return {w:SCR_W.some(x=>x[0]===w)?w:'std',z:SCR_Z.includes(z)?z:100}}
+function scrApply(){const o=scrGet();const h=document.documentElement;h.dataset.pw=o.w;h.style.zoom=o.z===100?'':String(o.z/100);h.style.setProperty('--z',String(o.z/100));if(typeof navFit==='function')setTimeout(navFit,0)}
+scrApply();
+function scrPanel(){const o=scrGet();return `<div class="panel pad navpos"><b>Screen</b><span class="small dim">Page width and size, to fit your monitor. Saved on this computer.</span>
+  <div class="seg" title="How wide pages get">${SCR_W.map(([k,l])=>`<button class="${o.w===k?'on':''}" data-act="scr-w" data-v="${k}">${l}</button>`).join('')}</div>
+  <div class="seg" title="Make everything bigger or smaller">${SCR_Z.map(z=>`<button class="${o.z===z?'on':''}" data-act="scr-z" data-v="${z}">${z}%</button>`).join('')}</div></div>`}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act=scr-w],[data-act=scr-z]');if(!t)return;try{localStorage.setItem(t.dataset.act==='scr-w'?'bp-pw':'bp-zoom',t.dataset.v)}catch(er){}scrApply();render()});
