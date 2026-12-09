@@ -9886,7 +9886,10 @@ async function spOpenFolder(X,id,name,keep){const pi=X.path.findIndex(p=>(p.id||
 async function spList(X){X.loading=true;X.err=null;spDraw(X);const cur=X.path[X.path.length-1];
   try{let all=[],url=X.q?`/drives/${X.drive.id}/root/search(q='${encodeURIComponent(X.q.replace(/'/g,"''"))}')?$top=200`:`/drives/${X.drive.id}/items/${cur.id}/children?$top=200&$orderby=name`;
     for(let n=0;url&&n<5;n++){const r=await msJ(url);all=all.concat(r.value||[]);url=r['@odata.nextLink']}
-    X.items=all.sort((a,b)=>(!!b.folder-!!a.folder)||String(a.name).localeCompare(b.name,undefined,{numeric:true}))}catch(e){X.err=errMsg(e);X.items=X.items||[]}X.loading=false;spDraw(X)}
+    X.items=all.sort((a,b)=>(!!b.folder-!!a.folder)||String(a.name).localeCompare(b.name,undefined,{numeric:true}));X.at=Date.now()}catch(e){X.err=errMsg(e);X.items=X.items||[]}X.loading=false;spDraw(X)}
+// the file list is a snapshot: refresh it when you come back to the tab (or the browser window) after a bit, so folders made elsewhere show up
+function spStale(X,ms){return X&&X.drive&&X.path&&X.path.length&&!X.loading&&Date.now()-(X.at||0)>(ms==null?20000:ms)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.view==='files'&&spStale(S.spv,5000))spList(S.spv)});
 // open any SharePoint/OneDrive link (a bid's project folder) right in the browser
 async function spGoLink(X,link){X.loading=true;X.err=null;spDraw(X);try{const enc='u!'+btoa(unescape(encodeURIComponent(String(link).trim()))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-');
     const it=await msJ(`/shares/${enc}/driveItem?$select=id,name,folder,parentReference,webUrl`);const dr=it.parentReference.driveId;
@@ -9906,7 +9909,7 @@ function spHtml(X){const pick=X.ctx==='pick';
       ${!pick?`<div class="sp-bidjump"><span class="small dim">Or jump to a bid’s project folder:</span> ${spBidSelect(X)}</div>`:''}</div>`}
   else if(!X.drive){body=`<div class="sp-sites">${!pick?`<div class="sp-bidjump" style="margin:0 0 6px"><span class="small dim">Jump to a bid’s project folder:</span> ${spBidSelect(X)}</div>`:''}${(X.drives||[]).map(d=>`<button class="sp-site" data-act="sp-drive" data-ctx="${X.ctx}" data-id="${d.id}"><span>📚</span><div><b>${esc(d.name)}</b><small>Document library</small></div></button>`).join('')||'<p class="dim small">Loading…</p>'}</div>`}
   else{const L=spSorted(X.items||[]);
-    body=`<div class="sp-bar">${!pick?`<label class="btn sm primary">⬆ Upload<input type="file" multiple data-spup="${X.ctx}" hidden></label><button class="btn sm" data-act="sp-mkdir" data-ctx="${X.ctx}">+ New folder</button>`:''}
+    body=`<div class="sp-bar">${!pick?`<label class="btn sm primary">⬆ Upload<input type="file" multiple data-spup="${X.ctx}" hidden></label><button class="btn sm" data-act="sp-mkdir" data-ctx="${X.ctx}">+ New folder</button>`:''}<button class="btn sm ghost" data-act="sp-reload" data-ctx="${X.ctx}" title="Reload this folder">↻</button>
         <input class="field sm" data-spq="file" data-ctx="${X.ctx}" value="${esc(X.q||'')}" placeholder="Search this library (Enter)">${X.q?`<button class="linkbtn small" data-act="sp-clearq" data-ctx="${X.ctx}">Clear search</button>`:''}
         ${!pick?`<span class="sp-bj">${spBidSelect(X)}</span><button class="btn sm ghost" data-act="sp-prefs" data-ctx="${X.ctx}" title="How files open">⚙ Opening files</button>`:''}${!pick&&X.path.length?`<button class="btn sm ghost" data-act="sp-openweb" data-ctx="${X.ctx}" title="Open this folder in SharePoint">Open in SharePoint ↗</button>`:''}${pick&&X.path.length&&!X.q?`<button class="btn sm${X.folderMode?' primary':''}" data-act="sp-pick-this" data-ctx="pick">${X.folderMode?`✓ Use this folder${X.path.length>1?': '+esc(X.path[X.path.length-1].name):''}`:'Link this folder'}</button>`:''}</div>
       ${X.prefs&&!pick?spPrefHtml():''}${X.up?`<div class="sp-up small">${esc(X.up)}</div>`:''}
@@ -9919,6 +9922,7 @@ function spBidSelect(X){const bids=S.bids.filter(b=>!b._new&&!b.archived_at&&fol
 function vFiles(){const X=S.spv||(S.spv=spNew('view'));
   if(!msTok())return `<div class="page-h"><h1>Microsoft 365 · SharePoint files</h1></div><div class="panel pad em-connect"><h3>Connect your Microsoft account</h3><p>Browse Dogwood’s SharePoint sites and your OneDrive here: open, download and upload files, make folders, and copy share links.</p><button class="btn primary" data-act="ms-connect">Connect Microsoft</button></div>`;
   if(X.sites==null&&!X.site&&!X.loading){X.loading=true;setTimeout(()=>{X.loading=false;spInit(X)},0)}
+  else if(spStale(X))setTimeout(()=>{if(spStale(X))spList(X)},0);
   return `<div class="page-h"><h1>Microsoft 365 · SharePoint files</h1><p class="dim">SharePoint and OneDrive. Files go straight between Microsoft and your computer.</p></div><div class="panel pad sp-wrap" id="sp-view">${spHtml(X)}</div>`}
 function spDraw(X){if(X.ctx==='pick'){spPickDraw();return}const el=document.getElementById('sp-view');if(el&&S.view==='files')el.innerHTML=spHtml(X);else if(S.view==='files')render()}
 const spCtx=c=>c==='pick'?S.spp:(S.spv||(S.spv=spNew('view')));
@@ -9943,6 +9947,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     case 'sp-site':X.drive=null;X.path=[];if(!X.drives)spOpenSite(X,X.site);else spDraw(X);break;
     case 'sp-web':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(!it)break;const [k]=spKind(it.name);if(k==='office'){window.open(it.webUrl,'_blank','noopener');break}const w=window.open('about:blank','_blank');try{const r=await msJ(`/drives/${X.drive.id}/items/${it.id}/preview`,{method:'POST',body:'{}'});if(w&&r.getUrl){w.location.href=r.getUrl;break}}catch(_){}if(w)w.location.href=it.webUrl;break}
     case 'sp-prefs':X.prefs=!X.prefs;spDraw(X);break;
+    case 'sp-reload':await spList(X);break;
     case 'sp-gohome':spOpenSite(X,X.home,true);break;
     case 'sp-pick-site':{const s=t.dataset.id==='me'?{id:'me',displayName:'My OneDrive'}:(X.sites||[]).find(x=>x.id===t.dataset.id);if(s)spOpenSite(X,s);break}
     case 'sp-drive':{const d=(X.drives||[]).find(x=>x.id===t.dataset.id);if(d)spOpenDrive(X,d);break}
@@ -18768,7 +18773,7 @@ async function fdMake(bidId){const b=(M&&M.kind==='bid'&&M.draft&&M.draft.id===b
     // the copy runs in the background on SharePoint's side: wait for the new folder to appear
     let made=null;for(let i=0;i<40&&!made;i++){await new Promise(r=>setTimeout(r,i<5?1200:2500));try{const r=await msJ(`/drives/${p.drive}/items/${p.id}/children?$filter=${encodeURIComponent(`name eq '${name.replace(/'/g,"''")}'`)}&$select=id,name,webUrl,folder`);made=(r.value||[]).find(x=>x.folder)}catch(e){}}
     if(!made)throw new Error('The copy started but the folder hasn’t shown up yet. Refresh in a minute, or click Try again.');
-    fdLinkTo(bidId,{...made,drive:p.drive});FD.kids=null;toast(`Folder created: ${made.name}`)}
+    fdLinkTo(bidId,{...made,drive:p.drive});FD.kids=null;if(S.spv){S.spv.at=0;if(S.view==='files')spList(S.spv)}toast(`Folder created: ${made.name}`)}
   catch(e){st.err=errMsg(e)}finally{st.busy=false;fdRepaint()}}
 function fdRepaint(){if(M&&M.kind==='bid')renderModal()}
 async function fdLinkTo(bidId,k){const ref={folder:k.webUrl,folderRef:{drive:k.drive,id:k.id},folderName:k.name};
