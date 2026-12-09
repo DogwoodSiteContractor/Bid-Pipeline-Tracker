@@ -9611,7 +9611,7 @@ async function emGroup(){const E=emS();if(E.grp)return E.grp;try{const r=await m
   catch(e){if(e.needGroup)E.needGroup=true;else E.err=errMsg(e);return null}}
 async function emOpen(id){const E=emS();E.sel=id;E.msg={loading:true};E.compose=null;E.save=null;render();
   try{if(E.box==='grp'){const g=await emGroup();const r=await msJ(`/groups/${g.id}/threads/${id}/posts?$expand=attachments`,{},true);const th=E.list.find(x=>x.id===id)||{};E.msg={thread:true,id,subject:th.topic||'(no subject)',posts:r.value||[]}}
-    else{const m=await msJ(`/me/messages/${id}?$select=subject,from,toRecipients,ccRecipients,receivedDateTime,body,hasAttachments,webLink,isRead,flag,conversationId,bodyPreview`);
+    else{const m=await msJ(`/me/messages/${id}?$select=subject,from,toRecipients,ccRecipients,receivedDateTime,body,hasAttachments,webLink,isRead,flag,conversationId,bodyPreview,internetMessageId`);
       let att=[];if(m.hasAttachments||/cid:/i.test(m.body&&m.body.content||'')){const a=await msJ(`/me/messages/${id}/attachments?$select=id,name,size,contentType,isInline`);att=a.value||[]}
       let html=m.body&&m.body.content||'';const inl=att.filter(a=>a.isInline&&/^image\//.test(a.contentType||'')&&a.size<2e6);
       for(const a of inl){try{const f=await msJ(`/me/messages/${id}/attachments/${a.id}`);if(f.contentId&&f.contentBytes)html=html.split('cid:'+f.contentId).join(`data:${f.contentType};base64,${f.contentBytes}`)}catch(e){}}
@@ -9640,14 +9640,14 @@ function emRead(){const E=emS();const m=E.msg;if(E.compose)return emComposeHtml(
   if(!m)return `<div class="ibx-empty"><div>✉</div><b>Pick an email</b><p>Emails that mention one of your bids show the bid’s name in green.</p></div>`;
   if(m.loading)return '<div class="ibx-empty"><p>Opening…</p></div>';if(m.err)return `<div class="notice bad" style="margin:20px">${esc(m.err)}</div>`;
   if(m.thread){const bid=emMatch(m.subject,(m.posts[0]&&m.posts[0].body&&m.posts[0].body.content||'').replace(/<[^>]+>/g,' ').slice(0,400),'');
-    return `<div class="em-head"><h3>${esc(m.subject)}</h3>${emBidBar(bid)}<div class="ibx-tools"><button class="btn sm" data-act="em-greply">↩ Reply to the group</button></div></div>
+    return `<div class="em-head"><h3>${esc(m.subject)}</h3>${emFileBar(m,bid)}<div class="ibx-tools"><button class="btn sm" data-act="em-greply">↩ Reply to the group</button></div></div>
       <div class="em-posts">${m.posts.map((p,i)=>`<div class="em-post"><div class="ibx-from"><span class="ibx-av">${esc((emWho(p.from)[0]||'?').toUpperCase())}</span><div><b>${esc(emWho(p.from))}</b> <span class="dim small">&lt;${esc(emAddr(p.from).address)}&gt;</span><div class="small dim">${new Date(p.receivedDateTime||p.createdDateTime).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div></div></div>
         ${emFrame(p.body&&p.body.content||'',p.body&&p.body.contentType)}${emAttHtml((p.attachments||[]).filter(a=>!a.isInline),{post:i})}</div>`).join('')}</div>`}
   const bid=emMatch(m.subject||'',m.bodyPreview,emAddr(m.from).address);const fl=m.flag&&m.flag.flagStatus==='flagged';
   return `<div class="em-head"><div class="ibx-subj"><h3>${esc(m.subject||'(no subject)')}</h3></div>
     <div class="ibx-from"><span class="ibx-av">${esc((emWho(m.from)[0]||'?').toUpperCase())}</span><div><b>${esc(emWho(m.from))}</b> <span class="dim">&lt;${esc(emAddr(m.from).address)}&gt;</span>
       <div class="small dim">To ${esc((m.toRecipients||[]).map(emWho).join(', ')||'—')}${(m.ccRecipients||[]).length?' · Cc '+esc(m.ccRecipients.map(emWho).join(', ')):''} · ${new Date(m.receivedDateTime).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div></div></div>
-    ${emBidBar(bid)}
+    ${emFileBar(m,bid)}
     <div class="ibx-tools"><button class="btn sm" data-act="em-reply" data-v="reply">↩ Reply</button><button class="btn sm" data-act="em-reply" data-v="replyAll">↩↩ Reply all</button><button class="btn sm" data-act="em-reply" data-v="forward">↪ Forward</button>
       <span class="em-sep"></span><button class="btn sm ghost" data-act="em-unread" title="Mark as unread">● Unread</button><button class="btn sm ghost${fl?' on-soft':''}" data-act="em-flagit">⚑ ${fl?'Flagged':'Flag'}</button><button class="btn sm ghost" data-act="em-movebtn" title="Move to a folder">📂 Move</button><button class="btn sm ghost" data-act="em-del" title="Move to Deleted Items (Del)">🗑 Delete</button>${m.webLink?`<a class="btn sm ghost" href="${esc(m.webLink)}" target="_blank" rel="noopener">Open in Outlook ↗</a>`:''}</div></div>
     ${emAttHtml(m.att||[],{})}${emFrame(m.html,m.body&&m.body.contentType)}`}
@@ -9771,7 +9771,7 @@ async function emAct(kind,id,arg){const E=emS();const l=E.list.find(x=>x.id===id
 function emCtxDraw(){let el=document.getElementById('em-ctx');const c=S.emCtx;if(!c){if(el)el.remove();return}if(!el){el=document.createElement('div');el.id='em-ctx';document.body.appendChild(el)}
   const E=emS();const l=E.list.find(x=>x.id===c.id)||{};const fl=l.flag&&l.flag.flagStatus==='flagged';const it=(a,lab,k)=>`<button data-act="emx" data-v="${a}">${lab}${k?`<kbd>${k}</kbd>`:''}</button>`;
   el.innerHTML=`<div class="em-ctx" style="left:${c.x}px;top:${c.y}px">${c.move?`<div class="em-ctx-h"><button data-act="emx" data-v="back">‹ Back</button><b>Move to</b></div><div class="em-ctx-fl">${emAllFolders().map(f=>`<button data-act="emx" data-v="to" data-f="${f.id}" style="padding-left:${12+f.depth*14}px">${esc(f.displayName)}</button>`).join('')}</div>`
-    :`${it('reply','↩ Reply','R')}${it('replyAll','↩↩ Reply all')}${it('forward','↪ Forward','F')}<hr>${it(l.isRead?'unread':'read',l.isRead?'● Mark as unread':'○ Mark as read','U')}${it('flag',fl?'⚑ Clear flag':'⚑ Flag')}${it('movemenu','📂 Move to folder ›')}<hr>${it('delete','🗑 Delete','Del')}${l.webLink?it('outlook','Open in Outlook ↗'):''}`}</div>`;
+    :`${it('reply','↩ Reply','R')}${it('replyAll','↩↩ Reply all')}${it('forward','↪ Forward','F')}<hr>${it(l.isRead?'unread':'read',l.isRead?'● Mark as unread':'○ Mark as read','U')}${it('flag',fl?'⚑ Clear flag':'⚑ Flag')}${it('movemenu','📂 Move to folder ›')}${mbOn()?it('tobid','📥 Add to a bid…'):''}<hr>${it('delete','🗑 Delete','Del')}${l.webLink?it('outlook','Open in Outlook ↗'):''}`}</div>`;
   const box=el.firstChild.getBoundingClientRect();if(box.bottom>innerHeight-8)el.firstChild.style.top=Math.max(8,innerHeight-box.height-8)+'px';if(box.right>innerWidth-8)el.firstChild.style.left=Math.max(8,innerWidth-box.width-8)+'px'}
 document.addEventListener('contextmenu',e=>{const row=e.target.closest&&e.target.closest('.em-row[data-id]');if(!row||!S.em||S.em.box!=='me')return;e.preventDefault();S.emCtx={id:row.dataset.id,x:e.clientX,y:e.clientY};emCtxDraw()});
 document.addEventListener('click',async e=>{if(S.emCtx&&!e.target.closest('.em-ctx')){S.emCtx=null;emCtxDraw()}const t=e.target.closest('[data-act=emx],[data-act=em-movebtn]');if(!t)return;const E=emS();
@@ -9779,7 +9779,8 @@ document.addEventListener('click',async e=>{if(S.emCtx&&!e.target.closest('.em-c
   const c=S.emCtx;if(!c)return;const v=t.dataset.v;e.stopPropagation();
   if(v==='movemenu'){c.move=true;emCtxDraw();return}if(v==='back'){c.move=false;emCtxDraw();return}
   S.emCtx=null;emCtxDraw();
-  try{if(v==='reply'||v==='replyAll'||v==='forward'){await emOpen(c.id);E.compose={kind:v};render();setTimeout(()=>document.querySelector(v==='forward'?'[data-emc=to]':'[data-rte-ed=compose]')?.focus(),30)}
+  try{if(v==='tobid'){if(E.sel!==c.id||!E.msg||E.msg.loading)await emOpen(c.id);if(E.msg&&!E.msg.err){S.emFile=emMkey(E.msg);render();setTimeout(()=>document.querySelector('[data-empick]')?.focus(),30)}return}
+    if(v==='reply'||v==='replyAll'||v==='forward'){await emOpen(c.id);E.compose={kind:v};render();setTimeout(()=>document.querySelector(v==='forward'?'[data-emc=to]':'[data-rte-ed=compose]')?.focus(),30)}
     else if(v==='outlook'){const l=E.list.find(x=>x.id===c.id);if(l&&l.webLink)window.open(l.webLink,'_blank','noopener')}
     else if(v==='to')await emAct('move',c.id,t.dataset.f);
     else await emAct(v,c.id)}catch(er){toast(errMsg(er))}},true);
@@ -15634,7 +15635,8 @@ function wkEvents(withSkipped){const ev=[];S.bids.filter(b=>!b._new&&statOk(b)).
   const s0=sentOn(b);const k0=isBudget(b)?'bud':'sub';const k=o.kind||k0;const i=o.in||i0;
   if(o.sent===false){if(withSkipped&&s0)ev.push({k,d:s0,b,skip:true})}else{const sd=o.sent||s0;if(sd)ev.push({k,d:sd,b,ta:i?bizDays(i,sd):null,ed:!!(o.sent||o.kind),orig:s0,origK:k0})}
   revShown(b).forEach(r=>{if(!(+r.rev>0&&r.date))return;const rk=String(r.rev);const ro=(o.rev||{})[rk];const d0=String(r.date).slice(0,10);
-    if(ro===false){if(withSkipped)ev.push({k:'rev',d:d0,b,r,skip:true})}else ev.push({k:'rev',d:ro||d0,b,r,ed:!!ro,orig:d0})})});return ev}
+    if(ro===false){if(withSkipped)ev.push({k:'rev',d:d0,b,r,skip:true})}else ev.push({k:'rev',d:ro||d0,b,r,ed:!!ro,orig:d0})});
+  Object.entries(o.revx||{}).forEach(([id,d])=>{if(d)ev.push({k:'rev',d,b,r:{rev:'',reason:'added to the report'},ed:true,xid:id})})});return ev}
 function wkRange(endDs,n){const out=[];const e=parseD(wkMon(endDs));for(let i=n-1;i>=0;i--){const d=new Date(e);d.setDate(d.getDate()-7*i);out.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)}return out}
 function weeklyPanel(where){const n=S.wkN||8;const Y=S.year||new Date().getFullYear();const cur=new Date().getFullYear();
   const end=where==='board'&&Y!==cur?`${Y}-12-31`:todayStr();let weeks=wkRange(end,n);if(where==='board')weeks=weeks.filter(w=>{const d=parseD(w);const e=new Date(d);e.setDate(e.getDate()+6);return d.getFullYear()===Y||e.getFullYear()===Y});
@@ -18511,21 +18513,21 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
 function wkCan(){return can('bids','edit')||isAdmin()}
 function wkChecked(w){let best=null;(S.fun_stats||[]).filter(r=>r.key==='wk_checked'&&r.data&&r.data.weeks&&r.data.weeks[w]).forEach(r=>{const x=r.data.weeks[w];if(!best||String(x.at)>String(best.at))best=x});return best}
 function wkDetail(w,x){const ed=wkCan();const end=addDays(w,6);const skipped=wkEvents(true).filter(e=>e.skip&&wkMon(e.d)===w);const ck=wkChecked(w);
-  const row=e=>{const id=e.b.id;const key=e.k==='rev'?'rev:'+e.r.rev:e.k==='in'?'in':'sent';
+  const row=e=>{const id=e.b.id;const key=e.xid?'revx:'+e.xid:e.k==='rev'?'rev:'+e.r.rev:e.k==='in'?'in':'sent';
     return `<li class="wk-li${e.ed?' ed':''}"><div class="wk-l1"><button class="linkish" data-act="open-bid" data-id="${id}">${esc(e.b.name)}</button>${e.ed?`<span class="wk-edb" title="${esc(e.orig?'Was '+fmtShort(e.orig)+(e.origK&&e.origK!==e.k?(e.origK==='bud'?', a budget':', a bid'):''):'Added to this week')}">adjusted</span>`:''}</div>
-      <div class="wk-l2 small dim">${e.r?`Rev ${esc(e.r.rev)}${e.r.reason?' · '+esc(e.r.reason):''} · `:''}${e.ta!=null?`${e.ta}d turnaround · `:''}${esc(clientsLine(e.b,1).replace(/<[^>]+>/g,''))}</div>
-      ${ed?`<div class="wk-l3"><input type="date" class="field sm" value="${esc(e.d)}" data-wkdate="${id}" data-wkkey="${key}" title="Count it on a different day">${e.k==='sub'||e.k==='bud'?`<button class="linkbtn small" data-act="wk-kind" data-id="${id}" data-v="${e.k==='sub'?'bud':'sub'}">${e.k==='sub'?'It’s a budget':'It’s a bid'}</button>`:''}<button class="linkbtn small" data-act="wk-skip" data-id="${id}" data-key="${key}">Leave out</button>${e.ed?`<button class="linkbtn small" data-act="wk-undo" data-id="${id}" data-key="${key}">Undo</button>`:''}</div>`:''}</li>`};
+      <div class="wk-l2 small dim">${e.r?`${e.r.rev?'Rev '+esc(e.r.rev):'Revision'}${e.r.reason?' · '+esc(e.r.reason):''} · `:''}${e.ta!=null?`${e.ta}d turnaround · `:''}${esc(clientsLine(e.b,1).replace(/<[^>]+>/g,''))}</div>
+      ${ed?`<div class="wk-l3"><input type="date" class="field sm" value="${esc(e.d)}" data-wkdate="${id}" data-wkkey="${key}" title="Count it on a different day">${e.k==='sub'||e.k==='bud'?`<button class="linkbtn small" data-act="wk-kind" data-id="${id}" data-v="${e.k==='sub'?'bud':'sub'}">${e.k==='sub'?'It’s a budget':'It’s a bid'}</button>`:''}${e.xid?`<button class="linkbtn small" data-act="wk-undo" data-id="${id}" data-key="${key}">Remove</button>`:`<button class="linkbtn small" data-act="wk-skip" data-id="${id}" data-key="${key}">Leave out</button>${e.ed?`<button class="linkbtn small" data-act="wk-undo" data-id="${id}" data-key="${key}">Undo</button>`:''}`}</div>`:''}</li>`};
   const addable=k=>S.bids.filter(b=>!b._new&&statOk(b)&&!x[k].some(e=>e.b.id===b.id)).sort((a,b)=>String(a.name).localeCompare(b.name));
   return `<div class="wk-detail"><div class="wk-dh"><b>Week of ${fmtShort(w)} – ${fmtShort(end)}</b>${ck?`<span class="wk-ck">✓ Checked by ${esc(ck.name||'someone')} ${new Date(ck.at).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</span>`:''}<span class="mb-sp"></span>
       ${ed?`<button class="btn sm${ck?'':' primary'}" data-act="wk-check" data-v="${w}">${ck?'Check it again':'✓ Mark this week checked'}</button>`:''}<button class="btn sm ghost" data-act="wk-pick" data-v="">Close</button></div>
     ${ed?'<p class="small dim" style="margin:0 0 8px">Fix what counts this week: change the day it counts, switch bid ↔ budget, leave it out, or add a bid that’s missing. This only changes the weekly report; the bid itself isn’t changed.</p>':''}
     <datalist id="wk-bids">${S.bids.filter(b=>!b._new&&statOk(b)).sort((a,b)=>String(a.name).localeCompare(b.name)).map(b=>`<option value="${esc(b.name)}"></option>`).join('')}</datalist>
     <div class="wk-dg">${WK_SER.map(([k,l,c])=>`<div><div class="small"><i class="wk-dot" style="background:${c}"></i><b>${l}</b> (${x[k].length})</div>${x[k].length?`<ul class="wk-ul">${x[k].map(row).join('')}</ul>`:'<div class="small dim">None</div>'}
-      ${ed&&k!=='rev'?`<input class="field sm wk-add" list="wk-bids" data-wkadd="${k}" data-wk="${w}" placeholder="+ Add a bid to this week">`:''}</div>`).join('')}</div>
+      ${ed?`<input class="field sm wk-add" list="wk-bids" data-wkadd="${k}" data-wk="${w}" placeholder="${k==='rev'?'+ Add a revision (type the bid)':'+ Add a bid to this week'}">`:''}</div>`).join('')}</div>
     ${skipped.length?`<div class="wk-skipped small"><b>Left out of this week:</b> ${skipped.map(e=>`<span>${esc(e.b.name)} <span class="dim">(${(WK_SER.find(z=>z[0]===e.k)||[])[1]||''})</span>${ed?` <button class="linkbtn small" data-act="wk-undo" data-id="${e.b.id}" data-key="${e.k==='rev'?'rev:'+e.r.rev:e.k==='in'?'in':'sent'}">Put back</button>`:''}</span>`).join(' · ')}</div>`:''}</div>`}
 async function wkSet(b,fn){const r={...(b.rfq&&typeof b.rfq==='object'?b.rfq:{})};const wk=JSON.parse(JSON.stringify(wkO(b)));fn(wk);if(wk.rev&&!Object.keys(wk.rev).length)delete wk.rev;r.wk=wk;
   await run(sb.from('bids').update({rfq:r}).eq('id',b.id));b.rfq=r;try{localStorage.setItem('rfq:'+b.id,JSON.stringify(r))}catch(e){}render()}
-function wkPut(wk,key,v){if(key.startsWith('rev:')){wk.rev=wk.rev||{};if(v===undefined)delete wk.rev[key.slice(4)];else wk.rev[key.slice(4)]=v}else if(v===undefined)delete wk[key];else wk[key]=v}
+function wkPut(wk,key,v){if(key.startsWith('revx:')){wk.revx=wk.revx||{};if(v===undefined||v===false)delete wk.revx[key.slice(5)];else wk.revx[key.slice(5)]=v;if(!Object.keys(wk.revx).length)delete wk.revx;return}if(key.startsWith('rev:')){wk.rev=wk.rev||{};if(v===undefined)delete wk.rev[key.slice(4)];else wk.rev[key.slice(4)]=v}else if(v===undefined)delete wk[key];else wk[key]=v}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;if(!['wk-kind','wk-skip','wk-undo','wk-check'].includes(a)||!wkCan())return;
   try{if(a==='wk-check'){const w=t.dataset.v;const mine=(S.fun_stats||[]).find(r=>r.key==='wk_checked'&&r.user_id===myId());const data={weeks:{...((mine&&mine.data&&mine.data.weeks)||{}),[w]:{at:new Date().toISOString(),name:myName()}}};
       await run(sb.from('fun_stats').upsert({user_id:myId(),key:'wk_checked',value:0,data,updated_at:new Date().toISOString()},{onConflict:'user_id,key'}));await loadTable('fun_stats');render();toast('Week marked checked');return}
@@ -18536,5 +18538,30 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     toast(a==='wk-skip'?'Left out of the weekly report':a==='wk-undo'?'Back to how the bid has it':'Switched')}catch(er){toast(errMsg(er))}});
 document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset||!wkCan())return;
   try{if(t.dataset.wkdate!=null){const b=byId(S.bids,t.dataset.wkdate);if(!b||!t.value)return;await wkSet(b,wk=>wkPut(wk,t.dataset.wkkey,t.value));if(wkMon(t.value)!==S.wkPick)toast(`Moved to the week of ${fmtShort(wkMon(t.value))}`);return}
-    if(t.dataset.wkadd!=null){const b=S.bids.find(x=>!x._new&&x.name===t.value);if(!b)return;const k=t.dataset.wkadd,w=t.dataset.wk;
-      await wkSet(b,wk=>{if(k==='in')wk.in=w;else{wk.sent=w;const k0=isBudget(b)?'bud':'sub';if(k!==k0)wk.kind=k;else delete wk.kind}});toast(`${b.name} added. Change its day if it wasn’t Monday.`)}}catch(er){toast(errMsg(er))}});
+    if(t.dataset.wkadd!=null){const b=S.bids.find(x=>!x._new&&x.name===t.value);if(!b)return;t.value='';const k=t.dataset.wkadd,w=t.dataset.wk;
+      await wkSet(b,wk=>{if(k==='rev'){wk.revx={...(wk.revx||{}),[newId().slice(0,8)]:w}}else if(k==='in')wk.in=w;else{wk.sent=w;const k0=isBudget(b)?'bud':'sub';if(k!==k0)wk.kind=k;else delete wk.kind}});toast(`${b.name} added. Change its day if it wasn’t Monday.`);t.value=''}}catch(er){toast(errMsg(er))}});
+/* Email tab: put the open email into a bid's inbox (or a company's), or see where it's filed */
+function emMkey(m){return m.thread?'g:'+m.id:'m:'+(m.internetMessageId||m.id)}
+function emFileBar(m,guess){if(!mbOn()||S.mbMissing)return emBidBar(guess);if(S.mb==null&&!S.mbBusy)setTimeout(()=>mbLoad(),0);const r=(S.mb||[]).find(x=>x.mkey===emMkey(m));
+  const fb=r&&r.status==='filed'&&r.bid_id?byId(S.bids,r.bid_id):null;const fc=r&&r.status==='filed'&&!r.bid_id&&r.client_id?r.client_id:null;
+  const where=fb?`📥 In <b>${esc(fb.name)}</b>’s inbox as`:fc?`📥 Filed to <b>${esc(clientName(fc))}</b> (no specific bid) as`:r&&r.status==='unsure'?'<b class="warn-t">Not sure which bid</b>':r&&r.status==='ignored'?'<span class="dim">Left out of the bid inboxes</span>':'<span class="dim">Not in a bid’s inbox</span>';
+  const open=S.emFile===emMkey(m);const sugg=!fb&&!fc&&guess?`<button class="btn sm" data-act="em-file-to" data-v="${guess.id}">Add to ${esc(guess.name)}</button>`:'';
+  return `${emBidBar(fb||guess)}<div class="em-filebar"><span class="small">${where}</span>${r&&(fb||fc)?mbKindSel(r):''}${sugg}<button class="btn sm${fb||fc?' ghost':''}" data-act="em-file">${fb||fc?'Move…':'Add to a bid…'}</button></div>
+    ${open?`<div class="em-filepick">${mbBidLists()}<input class="field sm mb-pick" list="mb-bidlist" data-empick placeholder="Type a bid name…" aria-label="Bid">${S.mbV2?'<input class="field sm mb-pick" list="mb-colist" data-empickco placeholder="…or a company (no specific bid)" aria-label="Company">':''}${r&&r.status!=='ignored'?'<button class="btn sm ghost" data-act="em-file-to" data-v="__no">Not a bid email</button>':''}<button class="linkbtn small" data-act="em-file">Cancel</button></div>`:''}`}
+async function emFileTo(target){const E=emS();const m=E.msg;if(!m||m.loading||m.err)return;const key=emMkey(m);const ex=(S.mb||[]).find(x=>x.mkey===key);
+  if(ex){if(!(await mbSort(ex,target)))return}
+  else{if(target==='__no')return;const co=String(target).startsWith('c:')?target.slice(2):null;if(co&&!S.mbV2){toast('Run update-71 in Supabase to file emails to a company.');return}
+    const p0=m.thread?(m.posts||[])[0]||{}:m;const f=emAddr(p0.from);const fe=String(f.address||'').toLowerCase();const me=mbMe();const out=!!(me&&fe===me);
+    const text=m.thread?String((p0.body&&p0.body.content)||'').replace(/<[^>]+>/g,' '):String(m.bodyPreview||'');const vid=mbVendorOf(fe);
+    const row={mkey:key,source:m.thread?'grp':'me',owner_id:m.thread?null:S.session.user.id,owner_name:m.thread?'Estimating@':myName(),msg_id:m.thread?m.id:null,conv_key:m.thread?'g:'+m.id:'c:'+m.conversationId,
+      subject:m.subject||'',from_name:f.name||fe,from_email:fe,received_at:(m.thread?p0.receivedDateTime:m.receivedDateTime)||new Date().toISOString(),preview:text.replace(/\s+/g,' ').trim().slice(0,240),
+      has_att:m.thread?(m.posts||[]).some(p=>(p.attachments||[]).some(a=>!a.isInline)):!!m.hasAttachments,status:'filed',bid_id:co?null:target,vendor_id:vid,kind:mbKind({subject:m.subject,preview:text},!!vid),
+      why:'Added from the Email tab',sorted_by:S.session.user.id,sorted_name:myName(),sorted_at:new Date().toISOString(),created_by:S.session.user.id,
+      ...(S.mbV2?{client_id:co,direction:out?'out':'in',to_line:out?(m.toRecipients||[]).map(emWho).join(', ').slice(0,200):null}:{})};
+    await run(sb.from('bid_mail').insert(row))}
+  S.emFile=null;await mbLoad();render();toast(mbTargetName(target))}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
+  try{if(a==='em-file'){const m=emS().msg;if(!m)return;const k=emMkey(m);S.emFile=S.emFile===k?null:k;render();setTimeout(()=>{const i=document.querySelector('[data-empick]');if(i)i.focus()},20)}
+    else if(a==='em-file-to')await emFileTo(t.dataset.v)}catch(er){toast(errMsg(er))}});
+document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset||(t.dataset.empick==null&&t.dataset.empickco==null))return;const co=t.dataset.empickco!=null;const lab=S.mbLab||{};const hit=co?(lab.co&&lab.co.get(t.value)):(lab.bid&&lab.bid.get(t.value));if(!hit)return;
+  try{await emFileTo(co?'c:'+hit:hit)}catch(er){toast(errMsg(er))}});
