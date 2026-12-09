@@ -9846,7 +9846,8 @@ const SP_OPEN_DEF={office:'desktop',pdf:'viewer',other:'web'};
 const spOpenPref=()=>{try{const p={...SP_OPEN_DEF,...JSON.parse(localStorage.getItem('sp-open')||'{}')};if(p.pdf==='web'&&!localStorage.getItem('sp-open-v2')){p.pdf='viewer';localStorage.setItem('sp-open',JSON.stringify(p));localStorage.setItem('sp-open-v2','1')}return p}catch(e){return {...SP_OPEN_DEF}}};
 const spKind=n=>{n=String(n||'').toLowerCase();if(/\.(docx?|docm|dotx)$/.test(n))return ['office','ms-word'];if(/\.(xlsx?|xlsm|xlsb|csv)$/.test(n))return ['office','ms-excel'];if(/\.(pptx?|ppsx)$/.test(n))return ['office','ms-powerpoint'];if(/\.pdf$/.test(n))return ['pdf'];return ['other']};
 // a real download (Chrome would otherwise show a SharePoint PDF in its own viewer): pull the bytes, then save them as a file
-async function spSaveLocal(X,it,msg){const f=await msJ(`/drives/${X.drive.id}/items/${it.id}?$select=id,name,size,@microsoft.graph.downloadUrl`);const u=f['@microsoft.graph.downloadUrl'];if(!u)return false;
+async function spSaveLocal(X,it,msg){const d=(it.parentReference&&it.parentReference.driveId)||X.drive.id;const f=await msJ(`/drives/${d}/items/${it.id}`);const u=f['@microsoft.graph.downloadUrl'];
+  if(!u){try{toast(msg||'Downloading…');const r=await msRaw(`/drives/${d}/items/${it.id}/content`);if(!r.ok)return false;const b=await r.blob();const o=URL.createObjectURL(b);const a=document.createElement('a');a.href=o;a.download=f.name||it.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(o),60000);return true}catch(e){return false}}
   toast(f.size>2e7?`Downloading ${f.name} (${emSize(f.size)})…`:(msg||'Downloading…'));
   try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);const b=await r.blob();const o=URL.createObjectURL(b);const a=document.createElement('a');a.href=o;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(o),60000);if(msg&&f.size>2e7)toast(msg);return true}
   catch(e){const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();return true}}
@@ -18676,4 +18677,8 @@ function scrPanel(){const o=scrGet();return `<div class="panel pad navpos"><b>Sc
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act=scr-w],[data-act=scr-z]');if(!t)return;try{localStorage.setItem(t.dataset.act==='scr-w'?'bp-pw':'bp-zoom',t.dataset.v)}catch(er){}scrApply();render()});
 // SharePoint files in the attachment viewer (PDFs drawn by PDF.js, so they show whatever Chrome's PDF setting is). ‹ › steps through the folder.
 function spView(X,it){const L=(X.items||[]).filter(x=>x.file&&avKind(x.name)!=='other');const i=Math.max(0,L.findIndex(x=>x.id===it.id));
-  avOpen(L.map(x=>({name:x.name,size:x.size,blob:async()=>{const f=await msJ(`/drives/${X.drive.id}/items/${x.id}?$select=id,@microsoft.graph.downloadUrl`);const u=f['@microsoft.graph.downloadUrl'];if(!u)throw new Error('No download link for that file');const r=await fetch(u);if(!r.ok)throw new Error('Download failed ('+r.status+')');return await r.blob()}})),i)}
+  avOpen(L.map(x=>({name:x.name,size:x.size,blob:()=>spBlob(X,x)})),i)}
+// a SharePoint file's bytes: the item's download link (asked for without $select, which SharePoint sometimes drops), else /content
+async function spBlob(X,x){const d=(x.parentReference&&x.parentReference.driveId)||X.drive.id;
+  try{const f=await msJ(`/drives/${d}/items/${x.id}`);const u=f['@microsoft.graph.downloadUrl'];if(u){const r=await fetch(u);if(r.ok)return await r.blob()}}catch(e){}
+  const r=await msRaw(`/drives/${d}/items/${x.id}/content`);if(!r.ok)throw new Error('Couldn’t download it ('+r.status+')');return await r.blob()}
