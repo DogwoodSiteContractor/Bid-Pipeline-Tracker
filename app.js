@@ -18419,19 +18419,19 @@ async function avBlob(it){const k=AV.list.indexOf(it);if(AV.cache[k])return AV.c
 async function avDraw(){const el=document.getElementById('att-view');if(!el)return;const it=AV.list[AV.i];if(!it){avClose();return}const n=AV.list.length;const kind=avKind(it.name);
   el.innerHTML=`<div class="av-box"><div class="av-bar"><b class="av-name" title="${esc(it.name)}">${esc(it.name)}</b><span class="dim small">${it.size?emSize(it.size):''}${n>1?` · ${AV.i+1} of ${n}`:''}</span><span class="av-sp"></span>
     ${n>1?`<button class="btn sm" data-av="prev" aria-label="Previous"${AV.i?'':' disabled'}>‹</button><button class="btn sm" data-av="next" aria-label="Next"${AV.i<n-1?'':' disabled'}>›</button>`:''}
-    <button class="btn sm" data-av="dl">⬇ Download</button>${kind!=='other'?'<button class="btn sm ghost" data-av="tab">Open in a new tab</button>':''}<button class="btn sm ghost" data-av="x" aria-label="Close">✕</button></div>
+    ${kind==='pdf'?'<span class="av-zoom"><button class="btn sm ghost" data-av="zout" aria-label="Zoom out">−</button><span class="small dim" id="av-zl">Fit</span><button class="btn sm ghost" data-av="zin" aria-label="Zoom in">+</button><button class="btn sm ghost" data-av="zfit">Fit width</button></span>':''}<button class="btn sm" data-av="dl">⬇ Download</button>${kind!=='other'?'<button class="btn sm ghost" data-av="tab">Open in a new tab</button>':''}<button class="btn sm ghost" data-av="x" aria-label="Close">✕</button></div>
     <div class="av-body"><div class="av-msg">Opening…</div></div></div>`;
   const body=el.querySelector('.av-body');const mine=it;
   try{if(kind==='other'){body.innerHTML=`<div class="av-msg"><div class="av-ic">📄</div><b>No preview for .${esc(avExt(it.name)||'this kind of')} files</b><p>Download it to open it on your computer.</p><button class="btn primary" data-av="dl">⬇ Download</button></div>`;return}
     const b=await avBlob(it);if(AV.list[AV.i]!==mine)return;if(AV.url)URL.revokeObjectURL(AV.url);AV.url=URL.createObjectURL(b);
-    if(kind==='pdf')body.innerHTML=`<iframe class="av-frame" src="${AV.url}" title="${esc(it.name)}"></iframe>`;
+    if(kind==='pdf')await avPdf(body,b,mine);
     else if(kind==='img')body.innerHTML=`<div class="av-img"><img src="${AV.url}" alt="${esc(it.name)}"></div>`;
     else{const t=await b.slice(0,1e6).text();body.innerHTML=`<pre class="av-text">${esc(t)}${b.size>1e6?'\n\n… (first 1 MB shown)':''}</pre>`}}
   catch(e){if(AV.list[AV.i]===mine)body.innerHTML=`<div class="av-msg"><b>Couldn’t open it</b><p>${esc(errMsg(e))}</p></div>`}}
 async function avDownload(){const it=AV.list[AV.i];if(!it)return;try{const b=await avBlob(it);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=it.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}catch(e){toast(errMsg(e))}}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-av]');const el=document.getElementById('att-view');
   if(!t){if(el&&e.target===el)avClose();return}const a=t.dataset.av;
-  if(a==='x')avClose();else if(a==='prev'&&AV.i>0){AV.i--;avDraw()}else if(a==='next'&&AV.i<AV.list.length-1){AV.i++;avDraw()}else if(a==='dl')avDownload();else if(a==='tab'&&AV.url)window.open(AV.url,'_blank','noopener')});
+  if(a==='x')avClose();else if(a==='prev'&&AV.i>0){AV.i--;avDraw()}else if(a==='next'&&AV.i<AV.list.length-1){AV.i++;avDraw()}else if(a==='dl')avDownload();else if(a==='tab'&&AV.url)window.open(AV.url,'_blank','noopener');else if(a==='zin'||a==='zout'||a==='zfit'){AV.zoom=a==='zfit'?0:Math.max(.25,Math.min(4,(AV.zoom||AV.fit||1)*(a==='zin'?1.25:.8)));avPdfDraw()}});
 document.addEventListener('keydown',e=>{if(!document.getElementById('att-view'))return;if(e.key==='Escape'){e.stopPropagation();avClose()}else if(e.key==='ArrowLeft'&&AV.i>0){AV.i--;avDraw()}else if(e.key==='ArrowRight'&&AV.i<AV.list.length-1){AV.i++;avDraw()}},true);
 // where attachments are clicked
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
@@ -18456,3 +18456,18 @@ async function mbQuoteIn(bidId,vendorId,date,kind){if(!bidId||!vendorId||(kind&&
   if(M&&M.kind==='bid'&&M.draft&&M.draft.id===bidId){const L=(M.draft.quotes||[]).filter(q=>q.vendor_id===vendorId&&q.status==='Requested');if(!L.length)return '';L.forEach(q=>{q.status='Received';if(!q.received_date)q.received_date=d});return `${nm}’s quote marked received.`}
   const L=(S.quotes||[]).filter(q=>q.bid_id===bidId&&q.vendor_id===vendorId&&q.status==='Requested');if(!L.length)return '';
   try{for(const q of L)await run(sb.from('quotes').update({status:'Received',received_date:q.received_date||d}).eq('id',q.id));await loadTable('quotes');return `${nm}’s quote marked received.`}catch(e){return ''}}
+/* PDFs are drawn by PDF.js (loaded the first time one is opened), so they show even when Chrome is set
+   to download PDFs instead of opening them */
+var AV_PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/';
+function avPdfLib(){if(avPdfLib.lib)return Promise.resolve(avPdfLib.lib);if(avPdfLib.p)return avPdfLib.p;
+  avPdfLib.p=import(AV_PDFJS+'pdf.min.mjs').then(lib=>{try{const u=URL.createObjectURL(new Blob([`import "${AV_PDFJS}pdf.worker.min.mjs";`],{type:'text/javascript'}));lib.GlobalWorkerOptions.workerPort=new Worker(u,{type:'module'})}catch(e){lib.GlobalWorkerOptions.workerSrc=AV_PDFJS+'pdf.worker.min.mjs'}avPdfLib.lib=lib;return lib})
+    .catch(e=>{avPdfLib.p=null;throw new Error('Couldn’t load the PDF viewer. Check your connection, or use Download.')});return avPdfLib.p}
+async function avPdf(body,blob,it){const lib=await avPdfLib();const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;if(AV.list[AV.i]!==it)return;
+  AV.doc=doc;AV.zoom=0;body.innerHTML=`<div class="av-pdf" id="av-pdf"></div>`;await avPdfDraw()}
+async function avPdfDraw(){const doc=AV.doc;const box=document.getElementById('av-pdf');if(!doc||!box)return;const run=(AV.draw=(AV.draw||0)+1);
+  const p1=await doc.getPage(1);const w0=p1.getViewport({scale:1}).width;AV.fit=Math.max(.25,(box.clientWidth-40)/w0);const sc=AV.zoom||AV.fit;const zl=document.getElementById('av-zl');if(zl)zl.textContent=AV.zoom?Math.round(sc*100)+'%':'Fit';
+  box.innerHTML='';const dpr=Math.min(window.devicePixelRatio||1,2);const max=Math.min(doc.numPages,200);
+  for(let n=1;n<=max;n++){if(run!==AV.draw||!document.getElementById('av-pdf'))return;const pg=n===1?p1:await doc.getPage(n);const vp=pg.getViewport({scale:sc*dpr});
+    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.width=(vp.width/dpr)+'px';c.style.height=(vp.height/dpr)+'px';c.className='av-page';box.appendChild(c);
+    await pg.render({canvas:c,canvasContext:c.getContext('2d'),viewport:vp}).promise}
+  if(doc.numPages>max){const m=document.createElement('p');m.className='small dim';m.textContent=`Showing the first ${max} of ${doc.numPages} pages. Download it to see the rest.`;box.appendChild(m)}}

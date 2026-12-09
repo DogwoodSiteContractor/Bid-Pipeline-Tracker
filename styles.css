@@ -4109,3 +4109,6 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 button.ibx-chip{cursor:pointer;font:inherit}button.ibx-chip:hover{border-color:var(--accent)}
 .em-chipv{text-align:left;font:inherit;color:inherit}.em-chipv:hover{color:var(--accent)}
 .mb-dest{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.mb-destp{font-weight:600}
+.av-pdf{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px;background:#525659}
+.av-page{background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.35);flex:none}
+.av-zoom{display:inline-flex;align-items:center;gap:4px}.av-zoom #av-zl{min-width:40px;text-align:center}
