@@ -4171,3 +4171,10 @@ html[data-pw=full] main,html[data-pw=full] .top-in{max-width:none}
 html[data-pw=full] .bp-one{max-width:none}
 .navpos+.navpos{margin-top:-6px}
 .sp-row{grid-template-columns:minmax(220px,1fr) 110px 150px 90px 300px}
+.wk-addb{margin-top:6px}
+.wk-addp{margin-top:6px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface-2);display:flex;flex-direction:column;gap:6px}
+.wk-addh{display:flex;gap:8px;align-items:center}.wk-addh .field{flex:1}
+.wk-addl{margin:2px 2px 0}
+.wk-pick{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 9px;cursor:pointer;color:var(--ink);font:inherit}
+.wk-pick:hover{border-color:var(--accent)}
+.wk-pick b{font-size:13px}.wk-pick span{font-size:12px;color:var(--ink-3)}

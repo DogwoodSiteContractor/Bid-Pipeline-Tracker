@@ -18540,9 +18540,8 @@ function wkDetail(w,x){const ed=wkCan();const end=addDays(w,6);const skipped=wkE
   return `<div class="wk-detail"><div class="wk-dh"><b>Week of ${fmtShort(w)} – ${fmtShort(end)}</b>${ck?`<span class="wk-ck">✓ Checked by ${esc(ck.name||'someone')} ${new Date(ck.at).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</span>`:''}<span class="mb-sp"></span>
       ${ed?`<button class="btn sm${ck?'':' primary'}" data-act="wk-check" data-v="${w}">${ck?'Check it again':'✓ Mark this week checked'}</button>`:''}<button class="btn sm ghost" data-act="wk-pick" data-v="">Close</button></div>
     ${ed?'<p class="small dim" style="margin:0 0 8px">Fix what counts this week: change the day it counts, switch bid ↔ budget, leave it out, or add a bid that’s missing. This only changes the weekly report; the bid itself isn’t changed.</p>':''}
-    <datalist id="wk-bids">${S.bids.filter(b=>!b._new&&statOk(b)).sort((a,b)=>String(a.name).localeCompare(b.name)).map(b=>`<option value="${esc(b.name)}"></option>`).join('')}</datalist>
     <div class="wk-dg">${WK_SER.map(([k,l,c])=>`<div><div class="small"><i class="wk-dot" style="background:${c}"></i><b>${l}</b> (${x[k].length})</div>${x[k].length?`<ul class="wk-ul">${x[k].map(row).join('')}</ul>`:'<div class="small dim">None</div>'}
-      ${ed?`<input class="field sm wk-add" list="wk-bids" data-wkadd="${k}" data-wk="${w}" placeholder="${k==='rev'?'+ Add a revision (type the bid)':'+ Add a bid to this week'}">`:''}</div>`).join('')}</div>
+      ${ed?(S.wkAdd&&S.wkAdd.k===k&&S.wkAdd.w===w?wkAddPanel(k,w,x):`<button class="btn sm ghost wk-addb" data-act="wk-addopen" data-k="${k}" data-v="${w}">${k==='rev'?'+ Add a revision':'+ Add a bid'}</button>`):''}</div>`).join('')}</div>
     ${skipped.length?`<div class="wk-skipped small"><b>Left out of this week:</b> ${skipped.map(e=>`<span>${esc(e.b.name)} <span class="dim">(${(WK_SER.find(z=>z[0]===e.k)||[])[1]||''})</span>${ed?` <button class="linkbtn small" data-act="wk-undo" data-id="${e.b.id}" data-key="${e.k==='rev'?'rev:'+e.r.rev:e.k==='in'?'in':'sent'}">Put back</button>`:''}</span>`).join(' · ')}</div>`:''}</div>`}
 async function wkSet(b,fn){const r={...(b.rfq&&typeof b.rfq==='object'?b.rfq:{})};const wk=JSON.parse(JSON.stringify(wkO(b)));fn(wk);if(wk.rev&&!Object.keys(wk.rev).length)delete wk.rev;r.wk=wk;
   await run(sb.from('bids').update({rfq:r}).eq('id',b.id));b.rfq=r;try{localStorage.setItem('rfq:'+b.id,JSON.stringify(r))}catch(e){}render()}
@@ -18682,3 +18681,24 @@ function spView(X,it){const L=(X.items||[]).filter(x=>x.file&&avKind(x.name)!=='
 async function spBlob(X,x){const d=(x.parentReference&&x.parentReference.driveId)||X.drive.id;
   try{const f=await msJ(`/drives/${d}/items/${x.id}`);const u=f['@microsoft.graph.downloadUrl'];if(u){const r=await fetch(u);if(r.ok)return await r.blob()}}catch(e){}
   const r=await msRaw(`/drives/${d}/items/${x.id}/content`);if(!r.ok)throw new Error('Couldn’t download it ('+r.status+')');return await r.blob()}
+/* adding to a week: a short list of the bids most likely to belong, plus a search, instead of every bid at once */
+function wkAddCands(k,w,x){const in_=new Set(x[k].map(e=>e.b.id));const end=addDays(w,6);const near=(d,days)=>d&&d>=addDays(w,-days)&&d<=addDays(end,days);
+  const all=S.bids.filter(b=>!b._new&&statOk(b)&&!in_.has(b.id));
+  const why=b=>{const i=intakeOf(b),so=sentOn(b);
+    if(k==='in'){if(near(i,14))return `Came in ${fmtShort(i)}`;if(near(String(b.created_at||'').slice(0,10),14))return `Added ${fmtShort(String(b.created_at).slice(0,10))}`;return ''}
+    if(k==='rev'){const r=revShown(b).filter(r=>+r.rev>0&&r.date).slice(-1)[0];if(r&&near(String(r.date).slice(0,10),21))return `Rev ${r.rev} ${fmtShort(String(r.date).slice(0,10))}`;if(near(so,30))return `Sent ${fmtShort(so)}`;return ''}
+    const isB=isBudget(b);if((k==='bud')!==isB&&!near(so,7))return '';if(near(so,21))return `${isB?'Budget sent':'Sent'} ${fmtShort(so)}`;if(!so&&near(b.due_date,7))return `Due ${fmtShort(b.due_date)}, not marked sent`;return ''};
+  return all.map(b=>({b,why:why(b)}))}
+function wkAddPanel(k,w,x){const q=String(S.wkAdd.q||'').trim().toLowerCase();const C=wkAddCands(k,w,x);
+  const sugg=C.filter(c=>c.why).sort((a,b)=>String(b.why).localeCompare(String(a.why))).slice(0,6);
+  const hits=q?C.filter(c=>[c.b.name,clientsLine(c.b,1).replace(/<[^>]+>/g,''),c.b.location].join(' ').toLowerCase().includes(q)).slice(0,8):[];
+  const card=c=>`<button class="wk-pick" data-act="wk-addpick" data-k="${k}" data-v="${w}" data-id="${c.b.id}"><b>${esc(c.b.name)}</b><span>${esc(clientsLine(c.b,1).replace(/<[^>]+>/g,''))}${c.why?' · '+esc(c.why):''}</span></button>`;
+  return `<div class="wk-addp"><div class="wk-addh"><input class="field sm" type="search" data-wkq placeholder="Search bids…" value="${esc(S.wkAdd.q||'')}" aria-label="Search bids"><button class="linkbtn small" data-act="wk-addclose">Close</button></div>
+    ${q?(hits.length?hits.map(card).join(''):'<p class="small dim">No bids match.</p>'):(sugg.length?`<div class="small dim wk-addl">Likely for this week</div>${sugg.map(card).join('')}`:'<p class="small dim">No likely bids for this week. Type to search.</p>')}</div>`}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
+  if(a==='wk-addopen'){S.wkAdd={k:t.dataset.k,w:t.dataset.v,q:''};render();setTimeout(()=>document.querySelector('[data-wkq]')?.focus(),20)}
+  else if(a==='wk-addclose'){S.wkAdd=null;render()}
+  else if(a==='wk-addpick'){if(!wkCan())return;const b=byId(S.bids,t.dataset.id);if(!b)return;const k=t.dataset.k,w=t.dataset.v;S.wkAdd=null;
+    try{await wkSet(b,wk=>{if(k==='rev'){wk.revx={...(wk.revx||{}),[newId().slice(0,8)]:w}}else if(k==='in')wk.in=w;else{wk.sent=w;const k0=isBudget(b)?'bud':'sub';if(k!==k0)wk.kind=k;else delete wk.kind}});toast(`${b.name} added. Change its day if it wasn’t Monday.`)}catch(er){toast(errMsg(er))}}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.wkq!=null&&S.wkAdd){S.wkAdd.q=t.value;render()}});
+FOCUS_ATTRS.push('data-wkq');
