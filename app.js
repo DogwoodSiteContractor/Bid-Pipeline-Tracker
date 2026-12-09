@@ -9842,8 +9842,8 @@ setInterval(async()=>{const E=S.em;if(!E||S.view!=='email'||document.hidden||!ms
    =================================================================================================== */
 const spS=()=>S.sp||(S.sp={ctx:'view'});
 // how each kind of file opens when clicked (saved on this computer)
-const SP_OPEN_DEF={office:'desktop',pdf:'viewer',other:'web'};
-const spOpenPref=()=>{try{const p={...SP_OPEN_DEF,...JSON.parse(localStorage.getItem('sp-open')||'{}')};if(p.pdf==='web'&&!localStorage.getItem('sp-open-v2')){p.pdf='viewer';localStorage.setItem('sp-open',JSON.stringify(p));localStorage.setItem('sp-open-v2','1')}return p}catch(e){return {...SP_OPEN_DEF}}};
+const SP_OPEN_DEF={office:'desktop',pdf:'revu',other:'web'};
+const spOpenPref=()=>{try{const p={...SP_OPEN_DEF,...JSON.parse(localStorage.getItem('sp-open')||'{}')};if(p.pdf==='web'&&!localStorage.getItem('sp-open-v2')){p.pdf='viewer';localStorage.setItem('sp-open',JSON.stringify(p));localStorage.setItem('sp-open-v2','1')}if(!localStorage.getItem('sp-open-v3')){if(p.pdf==='viewer'||p.pdf==='app')p.pdf='revu';localStorage.setItem('sp-open',JSON.stringify(p));localStorage.setItem('sp-open-v3','1')}return p}catch(e){return {...SP_OPEN_DEF}}};
 const spKind=n=>{n=String(n||'').toLowerCase();if(/\.(docx?|docm|dotx)$/.test(n))return ['office','ms-word'];if(/\.(xlsx?|xlsm|xlsb|csv)$/.test(n))return ['office','ms-excel'];if(/\.(pptx?|ppsx)$/.test(n))return ['office','ms-powerpoint'];if(/\.pdf$/.test(n))return ['pdf'];return ['other']};
 // a real download (Chrome would otherwise show a SharePoint PDF in its own viewer): pull the bytes, then save them as a file
 async function spSaveLocal(X,it,msg){const d=(it.parentReference&&it.parentReference.driveId)||X.drive.id;const f=await msJ(`/drives/${d}/items/${it.id}`);const u=f['@microsoft.graph.downloadUrl'];
@@ -9851,8 +9851,13 @@ async function spSaveLocal(X,it,msg){const d=(it.parentReference&&it.parentRefer
   toast(f.size>2e7?`Downloading ${f.name} (${emSize(f.size)})…`:(msg||'Downloading…'));
   try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);const b=await r.blob();const o=URL.createObjectURL(b);const a=document.createElement('a');a.href=o;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(o),60000);if(msg&&f.size>2e7)toast(msg);return true}
   catch(e){const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();return true}}
+// Bluebeam's "Open in Revu" (installed by Vector Choice) registers openspinrevu:<file's SharePoint address>; Revu opens the file straight from SharePoint, no download
+async function spRevu(X,it){let u=it.webUrl||'';if(!u||/\/_layouts\//i.test(u)){try{const d=(it.parentReference&&it.parentReference.driveId)||X.drive.id;const f=await msJ(`/drives/${d}/items/${it.id}?$select=webUrl`);u=f.webUrl||u}catch(e){}}
+  if(!u||/\/_layouts\//i.test(u)){if(await spSaveLocal(X,it,`Opening ${it.name} in your PDF app…`))return true;throw new Error('Couldn’t open that file in Bluebeam')}
+  toast(`Opening ${it.name} in Bluebeam…`);location.href='openspinrevu:'+u;return true}
 async function spOpenItem(X,it){const pr=spOpenPref();const [k,proto]=spKind(it.name);const how=pr[k];
   if(k==='office'&&how==='desktop'){location.href=`${proto}:ofe|u|${it.webUrl}`;return}
+  if(k==='pdf'&&how==='revu'){await spRevu(X,it);return}
   if(k==='pdf'&&how==='viewer'){spView(X,it);return}
   if((k==='pdf'||k==='other')&&how==='app'){if(await spSaveLocal(X,it,`Opening ${it.name} in your ${k==='pdf'?'PDF app':'default app'}…`))return}
   // in the browser: Office files open in Office online; anything else gets a secure preview link that doesn't depend on how this browser is signed in to SharePoint
@@ -9862,7 +9867,7 @@ async function spOpenItem(X,it){const pr=spOpenPref();const [k,proto]=spKind(it.
 function spPrefHtml(){const p=spOpenPref();const sel=(k,opts)=>`<select class="field sm" data-spopen="${k}">${opts.map(([v,l])=>`<option value="${v}"${p[k]===v?' selected':''}>${l}</option>`).join('')}</select>`;
   return `<div class="sp-pref"><b>When I click a file</b>
     <label>Word, Excel, PowerPoint ${sel('office',[['desktop','Open in the desktop app'],['web','Open in the browser']])}</label>
-    <label>PDFs ${sel('pdf',[['viewer','Show in the app’s viewer'],['app','Open in my PDF app (Bluebeam)'],['web','Open in OneDrive in the browser']])}</label>
+    <label>PDFs ${sel('pdf',[['revu','Open in Bluebeam Revu (from SharePoint)'],['viewer','Show in the app’s viewer'],['app','Download and open in my PDF app'],['web','Open in OneDrive in the browser']])}</label>
     <label>Everything else ${sel('other',[['web','Open in SharePoint'],['app','Open in my computer’s default app']])}</label>
     <p class="hint">PDFs open in whatever your computer uses for PDFs. To make that Bluebeam: in Windows, right-click any PDF → <b>Open with → Choose another app → Bluebeam Revu → Always</b>. In Chrome, the first time a PDF downloads, click the arrow next to it → <b>Always open files of this type</b>, so they open right away. Saved on this computer.</p></div>`}
 const spIcon=it=>{if(it.folder)return '📁';const n=String(it.name||'').toLowerCase();if(/\.pdf$/.test(n))return '📕';if(/\.(xlsx?|xlsm|csv)$/.test(n))return '📗';if(/\.(docx?)$/.test(n))return '📘';if(/\.(pptx?)$/.test(n))return '📙';if(/\.(dwg|dxf|xml|tin|pro)$/.test(n))return '📐';if(/\.(png|jpe?g|gif|bmp|tiff?|heic)$/.test(n))return '🖼';if(/\.(zip|7z|rar)$/.test(n))return '🗜';if(/\.(msg|eml)$/.test(n))return '✉';return '📄'};
@@ -9907,7 +9912,7 @@ function spHtml(X){const pick=X.ctx==='pick';
       ${X.prefs&&!pick?spPrefHtml():''}${X.up?`<div class="sp-up small">${esc(X.up)}</div>`:''}
       <div class="sp-list"><div class="sp-row sp-hd">${[["name","Name"],["mod","Modified"],["by","By"],["size","Size"]].map(([k,l])=>`<span><button class="sp-th${spSort().k===k?' on':''}" data-act="sp-sort" data-ctx="${X.ctx}" data-k="${k}">${l}${spSort().k===k?(spSort().dir==='asc'?' ↑':' ↓'):''}</button></span>`).join('')}<span></span></div>
       ${(X.folderMode?L.filter(it=>it.folder):L).map(it=>`<div class="sp-row${X.sel===it.id?' on':''}" data-act="sp-item" data-ctx="${X.ctx}" data-id="${it.id}"><span class="sp-nm">${spIcon(it)} ${esc(it.name)}${X.q&&it.parentReference&&it.parentReference.path?`<small class="dim"> · ${esc(decodeURIComponent(String(it.parentReference.path).split('root:')[1]||'/'))}</small>`:''}</span><span class="small dim">${it.lastModifiedDateTime?emWhen(it.lastModifiedDateTime):''}</span><span class="small dim">${esc((it.lastModifiedBy&&it.lastModifiedBy.user&&it.lastModifiedBy.user.displayName)||'')}</span><span class="small dim">${it.folder?(it.folder.childCount+' item'+(it.folder.childCount===1?'':'s')):emSize(it.size||0)}</span>
-        <span class="sp-acts">${pick?`<button class="btn xs" data-act="sp-pick-item" data-ctx="pick" data-id="${it.id}">${X.folderMode?'Choose':'Link'}</button>`:`${it.file&&/\.(pdf|png|jpe?g|gif|webp|bmp|txt|csv)$/i.test(it.name)?`<button class="linkbtn small" data-act="sp-view" data-ctx="${X.ctx}" data-id="${it.id}" title="Look at it here">View</button>`:''}${it.file&&/\.pdf$/i.test(it.name)?`<button class="linkbtn small" data-act="sp-app" data-ctx="${X.ctx}" data-id="${it.id}" title="Download and open in your PDF app (Bluebeam)">Bluebeam</button>`:''}${it.file?`<button class="linkbtn small" data-act="sp-web" data-ctx="${X.ctx}" data-id="${it.id}" title="Open in the browser">Web</button><button class="linkbtn small" data-act="sp-dl" data-ctx="${X.ctx}" data-id="${it.id}">Download</button>`:''}<button class="linkbtn small" data-act="sp-link" data-ctx="${X.ctx}" data-id="${it.id}">Copy link</button>`}</span></div>`).join('')||`<p class="dim small" style="padding:12px">${X.loading?'Loading…':X.q?'Nothing found.':'This folder is empty.'}</p>`}</div>`}
+        <span class="sp-acts">${pick?`<button class="btn xs" data-act="sp-pick-item" data-ctx="pick" data-id="${it.id}">${X.folderMode?'Choose':'Link'}</button>`:`${it.file&&/\.(pdf|png|jpe?g|gif|webp|bmp|txt|csv)$/i.test(it.name)?`<button class="linkbtn small" data-act="sp-view" data-ctx="${X.ctx}" data-id="${it.id}" title="Look at it here">View</button>`:''}${it.file&&/\.pdf$/i.test(it.name)?`<button class="linkbtn small" data-act="sp-app" data-ctx="${X.ctx}" data-id="${it.id}" title="Open in Bluebeam Revu, straight from SharePoint">Bluebeam</button>`:''}${it.file?`<button class="linkbtn small" data-act="sp-web" data-ctx="${X.ctx}" data-id="${it.id}" title="Open in the browser">Web</button><button class="linkbtn small" data-act="sp-dl" data-ctx="${X.ctx}" data-id="${it.id}">Download</button>`:''}<button class="linkbtn small" data-act="sp-link" data-ctx="${X.ctx}" data-id="${it.id}">Copy link</button>`}</span></div>`).join('')||`<p class="dim small" style="padding:12px">${X.loading?'Loading…':X.q?'Nothing found.':'This folder is empty.'}</p>`}</div>`}
   return `${X.err?`<div class="notice bad">${esc(X.err)}</div>`:''}${X.linkNote?`<div class="notice">${esc(X.linkNote)}</div>`:''}${crumbs}${body}`}
 function spBidSelect(X){const bids=S.bids.filter(b=>!b._new&&!b.archived_at&&folderOk(rfqOf(b).folder)).sort((a,b)=>String(a.name).localeCompare(b.name));
   return bids.length?`<select class="field sm" data-spbid="${X.ctx}"><option value="">Pick a bid…</option>${bids.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select>`:'<span class="small dim">(no bids have a project folder link yet)</span>'}
@@ -9947,7 +9952,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     case 'sp-pick-item':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(it)spPickItem(X,it);break}
     case 'sp-pick-this':{const cur=X.path[X.path.length-1];const it=cur.id==='root'?await msJ(`/drives/${X.drive.id}/root?$select=id,name,webUrl,folder`):await msJ(`/drives/${X.drive.id}/items/${cur.id}?$select=id,name,webUrl,folder`);if(!it.folder)it.folder={};spPickItem(X,it);break}
     case 'sp-view':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(it)spView(X,it);break}
-    case 'sp-app':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(it&&!await spSaveLocal(X,it,`Opening ${it.name} in your PDF app…`))throw new Error('No download link for that file');break}
+    case 'sp-app':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);if(it)await spRevu(X,it);break}
     case 'sp-dl':{const it=(X.items||[]).find(x=>x.id===t.dataset.id)||{id:t.dataset.id,name:'file'};if(!await spSaveLocal(X,it))throw new Error('No download link for that file');break}
     case 'sp-link':{const it=(X.items||[]).find(x=>x.id===t.dataset.id);const u=await spShareLink(X,it,'organization');if(u){await navigator.clipboard.writeText(u).catch(()=>{});toast('Link copied (works for Dogwood accounts)')}spDraw(X);break}
     case 'sp-openweb':{const cur=X.path[X.path.length-1];const it=cur.id==='root'?await msJ(`/drives/${X.drive.id}/root?$select=webUrl`):await msJ(`/drives/${X.drive.id}/items/${cur.id}?$select=webUrl`);window.open(it.webUrl,'_blank','noopener');break}
@@ -18718,7 +18723,7 @@ function spCopyName(n){const m=String(n).match(/^(.*?)(\.[A-Za-z0-9]{1,6})?$/);r
 async function spAct(v,X,it){const d=(it.parentReference&&it.parentReference.driveId)||X.drive.id;const cur=X.path[X.path.length-1];
   if(v==='open'){if(it.folder){X.path.push({id:it.id,name:it.name});X.q='';await spList(X)}else await spOpenItem(X,it);return}
   if(v==='view'){spView(X,it);return}
-  if(v==='bb'){if(!await spSaveLocal(X,it,`Opening ${it.name} in your PDF app…`))throw new Error('Couldn’t download it');return}
+  if(v==='bb'){await spRevu(X,it);return}
   if(v==='web'){window.open(it.webUrl,'_blank','noopener');return}
   if(v==='dl'){if(!await spSaveLocal(X,it))throw new Error('Couldn’t download it');return}
   if(v==='link'){const u=await spShareLink(X,it,'organization');if(u){await navigator.clipboard.writeText(u).catch(()=>{});toast('Link copied (works for Dogwood accounts)')}return}
