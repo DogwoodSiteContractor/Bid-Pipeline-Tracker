@@ -18691,10 +18691,11 @@ function wkAddCands(k,w,x){const in_=new Set(x[k].map(e=>e.b.id));const end=addD
   return all.map(b=>({b,why:why(b)}))}
 function wkAddPanel(k,w,x){const q=String(S.wkAdd.q||'').trim().toLowerCase();const C=wkAddCands(k,w,x);
   const sugg=C.filter(c=>c.why).sort((a,b)=>String(b.why).localeCompare(String(a.why))).slice(0,6);
-  const hits=q?C.filter(c=>[c.b.name,clientsLine(c.b,1).replace(/<[^>]+>/g,''),c.b.location].join(' ').toLowerCase().includes(q)).slice(0,8):[];
+  const hits=q?C.filter(c=>[c.b.name,clientsLine(c.b,1).replace(/<[^>]+>/g,''),c.b.location].join(' ').toLowerCase().includes(q)):[];
+  const rest=C.filter(c=>!sugg.includes(c)).sort((a,b)=>String(b.b.created_at||'').localeCompare(String(a.b.created_at||'')));
   const card=c=>`<button class="wk-pick" data-act="wk-addpick" data-k="${k}" data-v="${w}" data-id="${c.b.id}"><b>${esc(c.b.name)}</b><span>${esc(clientsLine(c.b,1).replace(/<[^>]+>/g,''))}${c.why?' · '+esc(c.why):''}</span></button>`;
   return `<div class="wk-addp"><div class="wk-addh"><input class="field sm" type="search" data-wkq placeholder="Search bids…" value="${esc(S.wkAdd.q||'')}" aria-label="Search bids"><button class="linkbtn small" data-act="wk-addclose">Close</button></div>
-    ${q?(hits.length?hits.map(card).join(''):'<p class="small dim">No bids match.</p>'):(sugg.length?`<div class="small dim wk-addl">Likely for this week</div>${sugg.map(card).join('')}`:'<p class="small dim">No likely bids for this week. Type to search.</p>')}</div>`}
+    <div class="wk-addlist">${q?(hits.length?hits.map(card).join(''):'<p class="small dim">No bids match.</p>'):`${sugg.length?`<div class="small dim wk-addl">Likely for this week</div>${sugg.map(card).join('')}`:''}<div class="small dim wk-addl">All bids · newest first</div>${rest.map(card).join('')}`}</div></div>`}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
   if(a==='wk-addopen'){S.wkAdd={k:t.dataset.k,w:t.dataset.v,q:''};render();setTimeout(()=>document.querySelector('[data-wkq]')?.focus(),20)}
   else if(a==='wk-addclose'){S.wkAdd=null;render()}

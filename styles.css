@@ -4180,3 +4180,5 @@ html[data-pw=full] .bp-one{max-width:none}
 .wk-pick b{font-size:13px}.wk-pick span{font-size:12px;color:var(--ink-3)}
 #sp-ctx .em-ctx{min-width:230px}
 .sp-ctxh{padding:6px 12px 8px;font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.wk-addlist{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
+.wk-addl{position:sticky;top:0;background:var(--surface-2);padding:4px 2px;z-index:1}
