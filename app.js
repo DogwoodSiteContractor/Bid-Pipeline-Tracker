@@ -18702,3 +18702,33 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     try{await wkSet(b,wk=>{if(k==='rev'){wk.revx={...(wk.revx||{}),[newId().slice(0,8)]:w}}else if(k==='in')wk.in=w;else{wk.sent=w;const k0=isBudget(b)?'bud':'sub';if(k!==k0)wk.kind=k;else delete wk.kind}});toast(`${b.name} added. Change its day if it wasn’t Monday.`)}catch(er){toast(errMsg(er))}}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.wkq!=null&&S.wkAdd){S.wkAdd.q=t.value;render()}});
 FOCUS_ATTRS.push('data-wkq');
+
+/* SharePoint files: right-click a file or folder for open, view, rename, duplicate, move, copy link, download, delete */
+function spCtxClose(){const el=document.getElementById('sp-ctx');if(el)el.remove();S.spCtxM=null}
+function spCtxDraw(){const c=S.spCtxM;if(!c)return spCtxClose();const X=spCtx(c.ctx);const it=(X.items||[]).find(x=>x.id===c.id);if(!it)return spCtxClose();
+  let el=document.getElementById('sp-ctx');if(!el){el=document.createElement('div');el.id='sp-ctx';document.body.appendChild(el)}
+  const pdf=/\.pdf$/i.test(it.name),view=it.file&&avKind(it.name)!=='other';const b=(v,l,k)=>`<button data-act="spx" data-v="${v}">${l}${k?`<kbd>${k}</kbd>`:''}</button>`;
+  el.innerHTML=`<div class="em-ctx" style="left:${c.x/ZF()}px;top:${c.y/ZF()}px"><div class="sp-ctxh" title="${esc(it.name)}">${esc(it.name)}</div>
+    ${it.folder?b('open','📂 Open'):b('open','↗ Open')}${view?b('view','👁 View here'):''}${pdf?b('bb','📐 Open in Bluebeam'):''}${it.file?b('web','🌐 Open in SharePoint'):''}<hr>
+    ${b('rename','✏ Rename','F2')}${b('dup','⧉ Duplicate')}${b('move','📁 Move to…')}<hr>
+    ${b('link','🔗 Copy link')}${it.file?b('dl','⬇ Download'):''}<hr>${b('del','🗑 Delete','Del')}</div>`;
+  const box=el.firstChild.getBoundingClientRect();if(box.bottom>innerHeight-8)el.firstChild.style.top=Math.max(8,innerHeight-box.height-8)/ZF()+'px';if(box.right>innerWidth-8)el.firstChild.style.left=Math.max(8,innerWidth-box.width-8)/ZF()+'px'}
+function spCopyName(n){const m=String(n).match(/^(.*?)(\.[A-Za-z0-9]{1,6})?$/);return `${m[1]} - Copy${m[2]||''}`}
+async function spAct(v,X,it){const d=(it.parentReference&&it.parentReference.driveId)||X.drive.id;const cur=X.path[X.path.length-1];
+  if(v==='open'){if(it.folder){X.path.push({id:it.id,name:it.name});X.q='';await spList(X)}else await spOpenItem(X,it);return}
+  if(v==='view'){spView(X,it);return}
+  if(v==='bb'){if(!await spSaveLocal(X,it,`Opening ${it.name} in your PDF app…`))throw new Error('Couldn’t download it');return}
+  if(v==='web'){window.open(it.webUrl,'_blank','noopener');return}
+  if(v==='dl'){if(!await spSaveLocal(X,it))throw new Error('Couldn’t download it');return}
+  if(v==='link'){const u=await spShareLink(X,it,'organization');if(u){await navigator.clipboard.writeText(u).catch(()=>{});toast('Link copied (works for Dogwood accounts)')}return}
+  if(v==='rename'){const ext=it.file?(String(it.name).match(/(\.[A-Za-z0-9]{1,6})$/)||['',''])[1]:'';let nm=prompt('New name',it.name);if(nm==null)return;nm=nm.trim().replace(/[\\/:*?"<>|#%]+/g,' ').replace(/\s+/g,' ');if(!nm||nm===it.name)return;if(ext&&!nm.toLowerCase().endsWith(ext.toLowerCase()))nm+=ext;
+    await msJ(`/drives/${d}/items/${it.id}`,{method:'PATCH',body:JSON.stringify({name:nm,'@microsoft.graph.conflictBehavior':'fail'})});toast(`Renamed to ${nm}`);await spList(X);return}
+  if(v==='dup'){const nm=spCopyName(it.name);const r=await msRaw(`/drives/${d}/items/${it.id}/copy?@microsoft.graph.conflictBehavior=rename`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({parentReference:{driveId:d,id:(it.parentReference&&it.parentReference.id)||cur.id},name:nm})});
+    if(!r.ok&&r.status!==202)throw new Error('Couldn’t duplicate it ('+r.status+')');toast(it.folder?`Copying the folder… it’ll show up in a moment as ${nm}`:`Duplicated as ${nm}`);setTimeout(()=>spList(X),it.folder?4000:1500);return}
+  if(v==='move'){spPickOpen(async({id,drive,name})=>{try{if(drive&&drive!==d)throw new Error('Moving between libraries isn’t supported here. Use SharePoint for that.');await msJ(`/drives/${d}/items/${it.id}`,{method:'PATCH',body:JSON.stringify({parentReference:{id},'@microsoft.graph.conflictBehavior':'fail'})});toast(`Moved to ${name}`);await spList(X)}catch(er){toast(errMsg(er))}},{folders:true,title:`Move ${it.name} to…`});return}
+  if(v==='del'){if(!confirm(`Delete ${it.folder?'the folder':''} “${it.name}”${it.folder?' and everything in it':''}?\n\nIt goes to the SharePoint recycle bin, so it can be restored for 93 days.`))return;const r=await msRaw(`/drives/${d}/items/${it.id}`,{method:'DELETE'});if(!r.ok&&r.status!==204)throw new Error('Couldn’t delete it ('+r.status+')');toast('Deleted (in the SharePoint recycle bin)');await spList(X);return}}
+document.addEventListener('contextmenu',e=>{const row=e.target.closest&&e.target.closest('.sp-row[data-id]');if(!row)return;const ctx=row.dataset.ctx||(row.closest('#sp-pick')?'pick':'view');if(ctx==='pick')return;e.preventDefault();spCtx(ctx).selId=row.dataset.id;S.spCtxM={id:row.dataset.id,ctx,x:e.clientX,y:e.clientY};spCtxDraw()});
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act=spx]');if(!t){if(S.spCtxM&&!e.target.closest('#sp-ctx'))spCtxClose();return}const c=S.spCtxM;spCtxClose();if(!c)return;const X=spCtx(c.ctx);const it=(X.items||[]).find(x=>x.id===c.id);if(!it)return;
+  try{await spAct(t.dataset.v,X,it)}catch(er){toast(errMsg(er))}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.spCtxM){spCtxClose();return}if(S.view!=='files'||e.target.closest('input,textarea,select'))return;const X=spS();const sid=X.selId||X.sel;if(!sid)return;const it=(X.items||[]).find(x=>x.id===sid);if(!it)return;
+  if(e.key==='F2'){e.preventDefault();spAct('rename',X,it).catch(er=>toast(errMsg(er)))}else if(e.key==='Delete'){e.preventDefault();spAct('del',X,it).catch(er=>toast(errMsg(er)))}});
