@@ -18195,7 +18195,7 @@ function mbRead(r,b,work){const c=(S.mbC||{})[r.id]||{loading:true};const X=M&&M
     ${r.status==='unsure'?`<div class="mb-unsure"><b>Which bid?</b><div class="mb-guess">${mbGuessBtns(r)}${mbCoBtns(r)}</div><div class="mb-guess">${mbPickers(r.id,{bidPh:'Another bid: type a name…'})}<button class="btn sm ghost" data-act="mb-sort" data-id="${r.id}" data-bid="__no">Not a bid email</button></div></div>`:''}
     <div class="ibx-tools">${atts.length&&!X&&b?`<button class="btn sm primary" data-act="mb-save" data-id="${r.id}">Save attachments to folder</button>`:''}${mbKindSel(r)}${r.status!=='unsure'?`<details class="mb-move"><summary class="btn sm">Move…</summary><div class="mb-movem">${b&&S.mbV2?propIds(b).filter(id=>byId(S.clients,id)).map(id=>`<button class="btn sm ghost" data-act="mb-sort" data-id="${r.id}" data-bid="c:${id}">${esc(clientName(id))}: company, no specific bid</button>`).join(''):''}${mbPickers(r.id,{bidPh:'Move to bid: type a name…'})}<button class="btn sm ghost" data-act="mb-sort" data-id="${r.id}" data-bid="__no">Not a bid email</button></div></details>`:''}${c.m&&c.m.webLink?`<a class="btn sm ghost" href="${esc(c.m.webLink)}" target="_blank" rel="noopener">Open in Outlook</a>`:''}</div></div>`;
   const save=X?`<div class="mb-save"><b>Save attachments</b>${folder?(X.finding?'<p class="dim small">Working out who sent each file and where it goes…</p>':mbSaveRows(r,b,X))+`
-      <div class="adders"><button class="btn sm primary" data-act="mb-save-go"${X.busy||X.finding?' disabled':''}>${X.busy?'Saving…':'Save'}</button><button class="btn sm ghost" data-act="mb-save-x">${X.done?'Close':'Cancel'}</button></div>${X.msg?`<div class="small ${X.err?'bad-t':'dim'}">${esc(X.msg)}</div>`:''}`
+      <div class="adders">${X.items&&!X.busy&&!X.showSaved&&X.saved&&Object.keys(X.saved).length===X.items.length?'':`<button class="btn sm primary" data-act="mb-save-go"${X.busy||X.finding?' disabled':''}>${X.busy?'Saving…':(()=>{const n=X.items?X.items.filter((_,i)=>!(X.skip&&X.skip[i])).length:0;return X.items?`Save ${n} file${n===1?'':'s'}`:'Save'})()}</button>`}<button class="btn sm ghost" data-act="mb-save-x">${X.done?'Close':'Cancel'}</button></div>${X.msg?`<div class="small ${X.err?'bad-t':'dim'}">${esc(X.msg)}</div>`:''}`
       :`<p class="small">This bid doesn’t have a project folder yet.</p>${work&&msTok()?'<button class="btn sm primary" data-act="fold-pick">Choose the folder in SharePoint</button>':''}`}</div>`:'';
   const saved=r.saved_at?`<p class="small dim">Attachments saved to the project folder by ${esc(r.saved_by||'')} ${fmtShort(String(r.saved_at).slice(0,10))}</p>`:'';
   const nudge=b?mbNudge(r,b,work):'';
@@ -18265,13 +18265,16 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     case 'mb-save':{M.mbSave={id:r.id,skip:{},finding:true};const X=M.mbSave;const b=M.draft;renderModal();try{await mbSaveInit(r,b,X)}catch(er){X.msg=errMsg(er);X.err=true}X.finding=false;if(M&&M.mbSave===X)renderModal();break}
     case 'mb-dest':{const X=M.mbSave;const b=M.draft;if(!X)return;const it=X.items[+t.dataset.i];if(!it)return;spPickOpen(({id,drive,path,name})=>{if(!M||M.mbSave!==X)return;it.dest={drive,id,label:mbDestLabel(path||[name]),why:''};it.destSet=true;X.done=false;X.msg='';renderModal()},{folders:true,title:'Save '+(it.saveAs||'this file')+' into…',start:rfqOf(b).folder});break}
     case 'mb-save-x':M.mbSave=null;renderModal();break;
+    case 'mb-sv-show':if(M.mbSave){M.mbSave.showSaved=!M.mbSave.showSaved;renderModal()}break;
     case 'mb-save-go':{const X=M.mbSave;const row=(S.mb||[]).find(x=>x.id===X.id);if(!row||!X.items)return;const b=M.draft;const atts=mbAtts(row);
       const todo=X.items.map((it,i)=>({it,x:atts[i]})).filter(o=>o.x&&!(X.skip&&X.skip[X.items.indexOf(o.it)]));if(!todo.length){toast('Tick at least one file');return}
       if(todo.some(o=>!o.it.dest)){toast('Pick a folder for every ticked file');return}
       X.busy=true;X.err=false;X.msg='';renderModal();
       try{let n=0;const vids=new Map();for(const o of todo){const nm=mbFileName(o.it.saveAs||o.x.a.name,o.x.a.name);X.msg=`Saving ${nm}…`;renderModal();await emUpload(o.it.dest,nm,await mbBlob(row,o.x));n++;
           try{localStorage.setItem(mbDestKeyV(b.id,row.kind,o.it.vid),JSON.stringify({drive:o.it.dest.drive,id:o.it.dest.id,label:o.it.dest.label}))}catch(er){}
-          if(o.it.vid&&!vids.has(o.it.vid))vids.set(o.it.vid,String(o.it.when||row.received_at).slice(0,10))}
+          if(o.it.vid&&!vids.has(o.it.vid))vids.set(o.it.vid,String(o.it.when||row.received_at).slice(0,10));
+          {const rq=rfqOf(b);rq.attSaved=rq.attSaved||{};rq.attSaved[mbAttKey(o.x.a)]={at:new Date().toISOString(),by:myName(),to:o.it.dest.label.slice(1).join(' › ')||o.it.dest.label.join(' › ')};const k=X.items.indexOf(o.it);X.saved=X.saved||{};X.saved[k]={why:'Saved just now to '+o.it.dest.label.slice(-1)[0]};X.skip[k]=true}}
+        if(!b._new)bpSaveUI('Editing…');
         const notes=[];for(const [vid,d] of vids){const q=await mbQuoteIn(b.id,vid,d,row.kind);if(q)notes.push(q)}
         if(vids.size===1){const vid=[...vids.keys()][0];if(row.vendor_id!==vid){row.vendor_id=vid;sb.from('bid_mail').update({vendor_id:vid}).eq('id',row.id).then(()=>{})}}
         const places=[...new Set(todo.map(o=>o.it.dest.label.slice(-1)[0]))];
@@ -18290,7 +18293,7 @@ document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset)retu
     if(t.dataset.mbsel!=null){const X=mbS();t.checked?X.sel.add(t.dataset.mbsel):X.sel.delete(t.dataset.mbsel);render();return}
     if(t.dataset.mbselall!=null){const X=mbS();if(t.checked)mbPile().forEach(r=>X.sel.add(r.id));else X.sel.clear();render();return}
     if(t.dataset.mbold!=null){mbS().old=t.checked;render();return}
-    if(t.dataset.mbatt!=null&&M&&M.mbSave){M.mbSave.skip=M.mbSave.skip||{};M.mbSave.skip[t.dataset.mbatt]=!t.checked}}catch(er){toast(errMsg(er));mbPaint()}});
+    if(t.dataset.mbatt!=null&&M&&M.mbSave){M.mbSave.skip=M.mbSave.skip||{};M.mbSave.skip[t.dataset.mbatt]=!t.checked;renderModal()}}catch(er){toast(errMsg(er));mbPaint()}});
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!M)return;if(t.dataset.mbsub!=null&&M.mbSave)M.mbSave.sub=t.value;if(t.dataset.mbq!=null){M.mbQ=t.value;M.mbSel=null;renderModal()}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.mbsq!=null){mbS().q=t.value;render()}});
 FOCUS_ATTRS.push('data-mbq','data-mbsub','data-mbsq');
@@ -18658,12 +18661,23 @@ function mbNamesFor(X,atts){const seen={};X.items.forEach((it,i)=>{if(it.edited)
 async function mbSaveInit(r,b,X){const atts=mbAtts(r);const c=(S.mbC||{})[r.id]||{};const cache={};const one=r.kind==='quotes'?mbQuoteVendor(r,b):null;
   X.items=atts.map(x=>{const post=c.grp?c.posts[x.pi]:c.m;const vid=r.kind==='quotes'?(mbPostVendor(b,post)||(!c.grp||c.posts.length===1?one||r.vendor_id||null:null)):null;
     return {vid,when:(post&&post.receivedDateTime)||r.received_at,from:emAddr(post&&post.from).name||emAddr(post&&post.from).address||r.from_name||'',saveAs:x.a.name,edited:false,dest:null}});
-  mbNamesFor(X,atts);for(const it of X.items)it.dest=await mbDestFor(b,r.kind,it.vid,cache);X.cache=cache}
+  mbNamesFor(X,atts);for(const it of X.items)it.dest=await mbDestFor(b,r.kind,it.vid,cache);X.cache=cache;await mbSavedCheck(r,b,X)}
+// which files are already saved: remembered on the bid when saved from here (the same file turns up again in every later email of a chain),
+// or a file with that name already sitting in the folder it would go to (covers files saved before this, or by hand)
+function mbAttKey(a){return String(a.name||'').toLowerCase().trim()+'|'+(a.size||0)}
+async function mbSavedCheck(r,b,X){const atts=mbAtts(r);const rec=rfqOf(b).attSaved||{};const lists={};X.skip=X.skip||{};X.saved={};
+  const names=async d=>{const k=d.drive+':'+d.id;if(!lists[k]){try{let all=[],url=`/drives/${d.drive}/items/${d.id}/children?$select=name,file&$top=200`;for(let n=0;url&&n<5;n++){const q=await msJ(url);all=all.concat(q.value||[]);url=q['@odata.nextLink']}lists[k]=new Set(all.filter(x=>x.file).map(x=>String(x.name).toLowerCase()))}catch(e){lists[k]=new Set()}}return lists[k]};
+  for(let i=0;i<atts.length;i++){const it=X.items[i];if(!it)continue;const a=atts[i].a;const m=rec[mbAttKey(a)];
+    if(m){X.saved[i]={why:`Saved ${m.by?'by '+m.by+' ':''}${fmtShort(String(m.at).slice(0,10))}${m.to?' to '+m.to:''}`};X.skip[i]=true;continue}
+    if(it.dest){const L=await names(it.dest);const nm=mbFileName(it.saveAs||a.name,a.name).toLowerCase();if(L.has(nm)||L.has(String(a.name).toLowerCase())){X.saved[i]={why:`Already in ${it.dest.label.slice(-1)[0]}`};X.skip[i]=true}}}}
 function mbSaveRows(r,b,X){const atts=mbAtts(r);if(!X.items)return '';const multi=new Set(X.items.map(it=>it.from)).size>1;
   const vids=[...new Set((b.quotes||[]).filter(q=>q.vendor_id).map(q=>q.vendor_id))].map(id=>byId(S.vendors,id)).filter(Boolean).sort((a,c)=>String(a.company).localeCompare(c.company));
   const st=id=>{const q=(b.quotes||[]).find(q=>q.vendor_id===id&&q.status==='Requested');return q?' (requested)':''};
-  return `${multi?'<p class="small dim" style="margin:0">This email chain has files from different people. Each file is matched to the vendor who sent it.</p>':''}<div class="mb-save-l">${atts.map((x,i)=>{const it=X.items[i]||{};const off=X.skip&&X.skip[i];
-    return `<div class="mb-sv${off?' off':''}"><label class="check"><input type="checkbox" data-mbatt="${i}"${off?'':' checked'}> <span>${esc(x.a.name)} <span class="dim small">${x.a.size?emSize(x.a.size):''}${it.from?' · from '+esc(it.from):''}${it.when?' · '+fmtShort(String(it.when).slice(0,10)):''}</span></span></label>
+  const sv=X.saved||{};const nSaved=Object.keys(sv).length;const allSaved=nSaved&&nSaved===atts.length;
+  const savedBar=nSaved?`<div class="mb-svbar small"><span>${allSaved?`All ${nSaved} file${nSaved===1?' is':'s are'} already saved.`:`${nSaved} of ${atts.length} files already saved${X.showSaved?'':' (hidden)'}.`}</span><button class="linkbtn small" data-act="mb-sv-show">${X.showSaved?'Hide saved files':'Show them'}</button></div>`:'';
+  return `${multi&&!allSaved?'<p class="small dim" style="margin:0">This email chain has files from different people. Each file is matched to the vendor who sent it.</p>':''}${savedBar}<div class="mb-save-l">${atts.map((x,i)=>{const it=X.items[i]||{};const off=X.skip&&X.skip[i];
+    if(sv[i]&&!X.showSaved)return '';
+    return `<div class="mb-sv${off?' off':''}${sv[i]?' was':''}">${sv[i]?`<div class="mb-svwas small">✓ ${esc(sv[i].why)}</div>`:''}<label class="check"><input type="checkbox" data-mbatt="${i}"${off?'':' checked'}> <span>${esc(x.a.name)} <span class="dim small">${x.a.size?emSize(x.a.size):''}${it.from?' · from '+esc(it.from):''}${it.when?' · '+fmtShort(String(it.when).slice(0,10)):''}</span></span></label>
       ${r.kind==='quotes'?`<label class="mb-svn"><span class="small dim">Vendor</span><select class="field sm${it.vid?'':' mb-need'}" data-mbv="${i}"><option value="">${it.vid?'Not a vendor quote':'Pick the vendor…'}</option>${vids.map(v=>`<option value="${v.id}"${it.vid===v.id?' selected':''}>${esc(v.company)}${st(v.id)}</option>`).join('')}</select></label>`:''}
       <label class="mb-svn"><span class="small dim">Save as</span><input class="field sm" data-mbname="${i}" value="${esc(it.saveAs||x.a.name)}"></label>
       <div class="mb-svn"><span class="small dim">Into</span>${it.dest?`<span class="mb-destp">📁 ${it.dest.label.map(esc).join(' <span class="dim">›</span> ')}</span>`:'<span class="warn-t small">No folder</span>'}<button class="btn sm ghost" data-act="mb-dest" data-i="${i}">Choose…</button>${it.dest&&it.dest.why?`<span class="small dim">${esc(it.dest.why)}</span>`:''}</div></div>`}).join('')}</div>`}
