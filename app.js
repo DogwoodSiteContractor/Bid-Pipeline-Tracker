@@ -18230,7 +18230,7 @@ function mbCoSection(c){if(!c||!c.id||!S.mbV2||!can('bids','view'))return '';con
 
 function bpChips(b,work,isNew){const r=rfqOf(b);const v=String(r.folder||'').trim();const P=M.bpPanel;const ms=msTok();
   const fold=v&&folderOk(v)?`<div class="bpc"><span class="bpc-l">📁 Folder</span><b class="bpc-v">${esc(r.folderName||'Project folder')}</b><a class="linkbtn" href="${esc(v)}" target="_blank" rel="noopener">Open</a>${ms&&!isNew?'<button class="linkbtn" data-act="fold-browse">Browse</button>':''}${work?`<button class="linkbtn bpc-dim" data-act="${ms?'fold-pick':'fold-ed'}">Change</button>`:''}</div>`
-    :work?`<div class="bpc"><span class="bpc-l">📁 Folder</span>${ms?fdSugg(b):''}${ms?'<button class="btn sm'+(fdState(b).list&&fdState(b).list.length?'':' primary')+'" data-act="fold-pick">Choose in SharePoint</button>':''}<button class="linkbtn" data-act="fold-ed">${ms?'or paste a link':'Paste the folder link'}</button></div>`:'';
+    :work?`<div class="bpc"><span class="bpc-l">📁 Folder</span>${ms?fdSugg(b)+fdMakeHtml(b,work):''}${ms?'<button class="btn sm'+(fdState(b).list&&fdState(b).list.length?'':' ghost')+'" data-act="fold-pick">Choose in SharePoint</button>':''}<button class="linkbtn" data-act="fold-ed">${ms?'or paste a link':'Paste the folder link'}</button></div>`:'';
   const CL=isNew||!can('bids')?[]:crReal().filter(c=>c.bid_id===b.id);const crOn=!isNew&&can('bids')&&(CL.length||crMgr());const nx=CL.find(c=>!crDone(c));
   const chores=crOn?`<button class="bpc bpc-btn${P==='chores'?' on':''}" data-act="bp-panel" data-v="chores"><span class="bpc-l">Chores</span><b class="bpc-v">${CL.length?`${CL.filter(crDone).length} of ${CL.length} done`:'None yet'}</b>${nx?`<span class="bpc-t">Next: ${esc(nx.title||nx.name||'')}</span>`:''}<span class="bpc-car">▾</span></button>`:'';
   const nt=String(b.notes||'').replace(/\s+/g,' ').trim();
@@ -18733,3 +18733,40 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act=
   try{await spAct(t.dataset.v,X,it)}catch(er){toast(errMsg(er))}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.spCtxM){spCtxClose();return}if(S.view!=='files'||e.target.closest('input,textarea,select'))return;const X=spS();const sid=X.selId||X.sel;if(!sid)return;const it=(X.items||[]).find(x=>x.id===sid);if(!it)return;
   if(e.key==='F2'){e.preventDefault();spAct('rename',X,it).catch(er=>toast(errMsg(er)))}else if(e.key==='Delete'){e.preventDefault();spAct('del',X,it).catch(er=>toast(errMsg(er)))}});
+/* new bid → its SharePoint folder: copy the "Estimating Folder Tree" template next to the other job folders and name it
+   "MM.YY GC Job Name" (MM.YY = when the bid came in; first GC; " Budget" on the end for budgets). Runs once the bid is saved
+   with a name and a GC, only when no existing folder matches. Older bids without a folder get a Create folder button. */
+var FD_TPL='Estimating Folder Tree';
+function fdGcShort(n){return String(n||'').replace(/[.,]/g,' ').replace(/\b(inc|incorporated|llc|l l c|llp|lp|ltd|co|company|corp|corporation|construction|constructors|contracting)\b/gi,' ').replace(/^\s*the\s+/i,'').replace(/\s+/g,' ').trim()||String(n||'').trim()}
+function fdClean(s){return String(s||'').replace(/[\\/:*?"<>|#%]+/g,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/,'')}
+function fdName(b){const d=String(intakeOf(b)||b.created_at||todayStr()).slice(0,10);const mmyy=`${d.slice(5,7)}.${d.slice(2,4)}`;const gid=propIds(b).find(id=>byId(S.clients,id));const gc=gid?fdGcShort(clientName(gid)):'';
+  let job=fdClean(b.name);const bud=isBudget(b)&&!/\bbudget\b/i.test(job);return fdClean(`${mmyy} ${gc} ${job}${bud?' Budget':''}`)}
+function fdReady(b){return !b._new&&String(b.name||'').trim().length>=3&&propIds(b).some(id=>byId(S.clients,id))&&!String(rfqOf(b).folder||'').trim()}
+function fdFresh(b){return !b.created_at||Date.now()-new Date(b.created_at).getTime()<2*864e5}
+var FDM={};   // per bid: {busy, err, done}
+function fdMakeHtml(b,work){if(!work||!fdReady(b))return '';const F=fdState(b);const st=FDM[b.id]||{};
+  if(st.busy)return `<span class="small dim">📁 Creating folder ${esc(fdName(b))}…</span>`;
+  if(st.err)return `<span class="small bad-t" title="${esc(st.err)}">Couldn’t create the folder: ${esc(st.err.slice(0,80))}</span><button class="btn sm" data-act="fold-make">Try again</button>`;
+  if(F.list==null)return '';          // still looking for an existing folder
+  if(F.list.length)return '';         // there are candidates to pick from
+  if(fdFresh(b)&&!st.tried){st.tried=true;FDM[b.id]=st;setTimeout(()=>fdMake(b.id),0);return `<span class="small dim">📁 Creating folder…</span>`}
+  return `<button class="btn sm primary" data-act="fold-make" title="Copies ${esc(FD_TPL)} as “${esc(fdName(b))}”">+ Create folder</button>`}
+async function fdMake(bidId){const b=(M&&M.kind==='bid'&&M.draft&&M.draft.id===bidId)?M.draft:byId(S.bids,bidId);if(!b||!fdReady(b))return;const st=FDM[bidId]=FDM[bidId]||{};if(st.busy)return;st.busy=true;st.err=null;fdRepaint();
+  try{const p=await fdParent();if(!p)throw new Error('Couldn’t find where the job folders live. Pick a folder once with Choose in SharePoint.');const name=fdName(b);
+    FD.kids=null;const kids=await fdKids();const same=kids.find(k=>k.name.toLowerCase()===name.toLowerCase());
+    if(same){fdLinkTo(bidId,same);toast(`Linked the existing folder ${same.name}`);return}
+    let tpl=kids.find(k=>k.name.toLowerCase()===FD_TPL.toLowerCase());
+    if(!tpl){const r=await msJ(`/drives/${p.drive}/items/${p.id}/children?$filter=${encodeURIComponent(`name eq '${FD_TPL}'`)}&$select=id,name,folder`).catch(()=>null);tpl=r&&(r.value||[])[0]}
+    if(!tpl)throw new Error(`There’s no “${FD_TPL}” folder next to the job folders.`);
+    const res=await msRaw(`/drives/${p.drive}/items/${tpl.id}/copy?@microsoft.graph.conflictBehavior=fail`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({parentReference:{driveId:p.drive,id:p.id},name})});
+    if(!res.ok&&res.status!==202){let m='SharePoint said '+res.status;try{const j=await res.json();m=(j.error&&j.error.message)||m}catch(e){}throw new Error(m)}
+    // the copy runs in the background on SharePoint's side: wait for the new folder to appear
+    let made=null;for(let i=0;i<40&&!made;i++){await new Promise(r=>setTimeout(r,i<5?1200:2500));try{const r=await msJ(`/drives/${p.drive}/items/${p.id}/children?$filter=${encodeURIComponent(`name eq '${name.replace(/'/g,"''")}'`)}&$select=id,name,webUrl,folder`);made=(r.value||[]).find(x=>x.folder)}catch(e){}}
+    if(!made)throw new Error('The copy started but the folder hasn’t shown up yet. Refresh in a minute, or click Try again.');
+    fdLinkTo(bidId,{...made,drive:p.drive});FD.kids=null;toast(`Folder created: ${made.name}`)}
+  catch(e){st.err=errMsg(e)}finally{st.busy=false;fdRepaint()}}
+function fdRepaint(){if(M&&M.kind==='bid')renderModal()}
+async function fdLinkTo(bidId,k){const ref={folder:k.webUrl,folderRef:{drive:k.drive,id:k.id},folderName:k.name};
+  if(M&&M.kind==='bid'&&M.draft&&M.draft.id===bidId){Object.assign(rfqOf(M.draft),ref);M.fEdit=false;bpSaveUI('Editing…');renderModal();return}
+  const b=byId(S.bids,bidId);if(!b)return;const r={...(b.rfq&&typeof b.rfq==='object'?b.rfq:{}),...ref};try{await run(sb.from('bids').update({rfq:r}).eq('id',bidId));b.rfq=r}catch(e){toast('Folder made, but linking it to the bid failed: '+errMsg(e))}}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act=fold-make]');if(!t||!M||M.kind!=='bid'||!canWork(M.draft))return;const st=FDM[M.draft.id]=FDM[M.draft.id]||{};st.tried=true;st.err=null;fdMake(M.draft.id)});
