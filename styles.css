@@ -4133,3 +4133,5 @@ button.ibx-chip{cursor:pointer;font:inherit}button.ibx-chip:hover{border-color:v
 .sp-pickbox .sp-row>span:nth-child(4){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mb-sv{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-bottom:1px dashed var(--line)}
 .mb-svn{display:flex;align-items:center;gap:8px;margin-left:26px}.mb-svn .field{flex:1;max-width:520px}
+.mb-sv.off{opacity:.55}
+.mb-svn select.field{max-width:320px}.mb-need{border-color:var(--warn)!important}
