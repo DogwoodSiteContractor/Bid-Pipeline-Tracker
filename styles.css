@@ -4170,3 +4170,4 @@ html[data-pw=wide] .bp-one{max-width:1720px}
 html[data-pw=full] main,html[data-pw=full] .top-in{max-width:none}
 html[data-pw=full] .bp-one{max-width:none}
 .navpos+.navpos{margin-top:-6px}
+.sp-row{grid-template-columns:minmax(220px,1fr) 110px 150px 90px 300px}
