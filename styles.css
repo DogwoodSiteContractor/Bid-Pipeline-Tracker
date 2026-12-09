@@ -4074,3 +4074,24 @@ button.pf-step{cursor:pointer}button.pf-step:hover{border-color:var(--accent)}
 .fuco{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}
 .fuco fieldset{display:flex;flex-direction:column;gap:6px}
 @media (max-width:800px){.fuco{grid-template-columns:1fr}}
+/* inbox: sent, move, company, not-sure page */
+.mb-out{color:var(--accent);font-weight:800}
+.mb-sentsw{margin-left:auto;align-self:center;padding:0 4px}
+.mb-sentp{display:inline-block;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:800;text-transform:uppercase;border:1px solid var(--accent);color:var(--accent)}
+.mb-move{position:relative}.mb-move summary{list-style:none;cursor:pointer}.mb-move summary::-webkit-details-marker{display:none}
+.mb-movem{position:absolute;z-index:20;top:calc(100% + 4px);left:0;display:flex;flex-direction:column;gap:6px;align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:300px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.mb-movem .btn{justify-content:flex-start;text-align:left}
+.mb-pick{min-width:220px;flex:1 1 220px}
+.mb-sbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}.mb-sbar .search{flex:1 1 220px}
+.mb-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;border-color:var(--accent)}
+.mb-sort{height:calc(100vh - 300px);min-height:460px;border:1px solid var(--line);border-radius:12px;overflow:hidden;grid-template-columns:minmax(300px,380px) 1fr}
+.mb-pr{display:flex;align-items:flex-start;gap:8px;border-bottom:1px solid var(--line);padding:0 0 0 10px;border-left:3px solid transparent}
+.mb-pr.on{background:var(--surface-2);border-left-color:var(--accent)}
+.mb-pr input{margin-top:13px}
+.mb-prb{flex:1;min-width:0;text-align:left;background:none;border:0;padding:10px 12px 10px 2px;font:inherit;color:var(--ink-2);cursor:pointer}
+.mb-prb .ibx-r1{align-items:center;justify-content:flex-start}.mb-prb .ibx-r1 b{flex:1}
+.mb-prb .ibx-r3{color:var(--warn)}
+.mb-co .mb-corow{grid-template-columns:88px minmax(120px,200px) minmax(0,1fr) 70px}
+.mb-corow.on{background:var(--surface-2)}
+.mb-coread{border:1px solid var(--line);border-radius:10px;margin-top:10px;overflow:hidden;background:var(--bg)}
+@media (max-width:760px){.mb-sort{grid-template-columns:1fr;height:auto}}

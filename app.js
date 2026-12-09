@@ -2363,6 +2363,7 @@ function clientModal(){const c=M.draft,isNew=M.isNew;const admin=can('contacts',
   return mhead(isNew?'New client or GC':c.company||'Client','')+`<div class="mbody">
    ${isNew||!bidsAll()?'':`<div class="statline"><div><b>${bs.length}</b>Bids</div><div><b>${moneyK(bs.reduce((s,b)=>s+clientAmount(b,c.id),0))}</b>Total bid</div><div><b>${w.length}</b>Won</div><div><b>${w.length+l.length?Math.round(w.length/(w.length+l.length)*100)+'%':'—'}</b>Win rate</div><div><b>${moneyK(w.reduce((s,b)=>s+wonValue(b),0))}</b>Awarded</div></div>`}
    ${isNew||!can('bids','edit')?'':`<div class="trk-row small"><button class="btn sm" data-act="trk-open" data-id="${c.id}">Client tracker link…</button> <span class="dim">A private page showing this client where each of their bids stands.</span></div>`}
+   ${isNew?'':mbCoSection(c)}
    <fieldset><legend>Company</legend><div class="fg">
    <label class="f s2"><span class="f-lab">Company name${admin?' <span class="req">required</span>':''}</span>${ef('company','e.g. Summit Builders')}</label><label class="f s2">Type${efSel('type',CLIENT_TYPES)}</label>
    <label class="f s2">Main phone${ef('phone','(000) 000-0000','tel')}</label><label class="f s2">Website or email${ef('email','')}</label>
@@ -8890,7 +8891,7 @@ function navGroups(){const g=[];
   if(can('dash'))g.push(['dashboard',onlyMine()?'My dashboard':scopeView()?'Dashboard':role()==='board'?'Board dashboard':'Dashboard',['dashboard']]);
   if(!can('dash')&&!tabOff('reports'))g.push(['reports','Reports',['reports']]);
   if(can('bids')){const n=typeof grabCount==='function'?grabCount():0;SUBNAV_LABEL.pipeline=onlyMine()?'My bids':'Pipeline';SUBNAV_LABEL.grabs='Up for grabs'+(n?` (${n})`:'');SUBNAV_LABEL.workload='Workload';SUBNAV_LABEL.btpl='Bid templates';{const me=myEst();const lt=(S.chores||[]).filter(c=>!c.lib&&!crDone(c)&&c.due_date&&daysUntil(c.due_date)<0&&(crMgr()||(me&&c.estimator_id===me.id))).length;SUBNAV_LABEL.chores=(crMgr()?'Chores':'My chores')+(lt?` (${lt} late)`:'')}g.push(['pipeline',(onlyMine()?'My bids':'Pipeline')+(n?` <span class="nav-badge" title="${n} up for grabs">${n}</span>`:''),['pipeline','grabs','workload','chores',...(btplCan()||btplList().length?['btpl']:[])]])}
-  if(can('bids')){SUBNAV_LABEL.email='✉ Email';SUBNAV_LABEL.files='📁 Files (SharePoint)';{const nu=typeof mbUnsure==='function'?mbUnsure().length:0;SUBNAV_LABEL.mailsort='❓ Not sure which bid'+(nu?` (${nu})`:'');g.push(['email','Email'+(nu?` <span class="nav-badge" title="Emails not sure which bid">${nu}</span>`:''),['email','files','mailsort']])}}
+  if(can('bids')){SUBNAV_LABEL.email='✉ Email';SUBNAV_LABEL.files='📁 Files (SharePoint)';{const nu=typeof mbBadge==='function'?mbBadge():0;SUBNAV_LABEL.mailsort='❓ Not sure which bid'+(nu?` (${nu})`:'');g.push(['email','Email'+(nu?` <span class="nav-badge" title="Emails not sure which bid">${nu}</span>`:''),['email','files','mailsort']])}}
   const twFree=!!(S.twBid&&!byId(S.bids,S.twBid));const est=[...(can('estimates')?['estimates','estimate',...(twFree?[]:['tw'])]:[]),...(can('codebook')?['cb']:[]),...(can('codebook','edit')?['settings','scopes']:[])];
   if(est.length)g.push([est[0],'Estimates',est.includes('cb')&&!est.includes('estimates')?[...est]:est]);
   if(can('awards'))g.push(['awards','Awarded',['awards','award']]);
@@ -10686,7 +10687,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
     case 'trk-pick':if(x){x.cur=t.dataset.id;x.subject=x.body=undefined;x.arm2=false;renderModal();if(!x.links[x.cur])trackLoad(x.cur)}break;
     case 'trk-copy':if(x&&x.links[x.cur]){if(t.dataset.v==='url')copy(trackUrl(x.links[x.cur]),'Link copied');else{const m=cur();copy(`Subject: ${m.subject}\n\n${m.body}`,'Email copied')}x.ask=true;renderModal()}break;
     case 'trk-send':if(x&&x.links[x.cur]){const m=cur();const to=(/[^\s<>(),;]+@[^\s<>(),;]+/.exec(String((m.b&&(m.b.client_contacts||{})[m.c.id])||'')+' '+String(m.c.email||''))||[''])[0];if(!to){toast(`No email on file for ${m.c.company||'this client'}. Add one on the client or the bid.`);break}
-      x.busy=true;renderModal();msSendNow({to:[to],subject:m.subject,text:m.body}).then(()=>{x.busy=false;toast(`Tracker link sent to ${to}`);trkMarkSent(x)}).catch(er=>{x.busy=false;renderModal();toast(errMsg(er))})}break;
+      x.busy=true;renderModal();msSendNow({to:[to],subject:m.subject,text:m.body}).then(()=>{x.busy=false;toast(`Tracker link sent to ${to}`);mbLogSent({client:m.c.id,subject:m.subject,to:[to],text:m.body,kind:'other'});trkMarkSent(x)}).catch(er=>{x.busy=false;renderModal();toast(errMsg(er))})}break;
     case 'trk-mail':if(x&&x.links[x.cur]){const m=cur();const to=(/[^\s<>(),;]+@[^\s<>(),;]+/.exec(String((m.b&&(m.b.client_contacts||{})[m.c.id])||'')+' '+String(m.c.email||''))||[''])[0];location.href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;x.ask=true;renderModal()}break;
     case 'trk-new':if(x&&isAdmin()){if(!x.arm2){x.arm2=true;renderModal();break}x.arm2=false;x.subject=x.body=undefined;delete x.links[x.cur];renderModal();trackLoad(x.cur,true).then(()=>toast('New link made. The old one no longer works.'))}break;
   }});
@@ -10805,7 +10806,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   const copy=(txt,msg)=>(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast(msg)).catch(()=>toast('Couldn’t copy — select the text and copy it by hand.'));
   if(a==='fu-copy'){copy(`Subject: ${subj}\n\n${body}`,'Email copied');return}
   if(a==='fu-send'){const c=byId(S.clients,x.cid)||{};const to=(/[^\s<>(),;]+@[^\s<>(),;]+/.exec(String((b.client_contacts||{})[x.cid]||'')+' '+String(c.email||''))||[''])[0];if(!to){toast(`No email on file for ${gc}. Add one on the client or the bid.`);return}
-    x.busy=true;renderModal();msSendNow({to:[to],subject:subj,text:body}).then(()=>{x.busy=false;toast(`Sent to ${to}`);const btn=document.querySelector('[data-act=fu-sent]');if(btn)btn.click();else renderModal()}).catch(er=>{x.busy=false;renderModal();toast(errMsg(er))});return}
+    x.busy=true;renderModal();msSendNow({to:[to],subject:subj,text:body}).then(()=>{x.busy=false;toast(`Sent to ${to}`);mbLogSent({bids:[b.id],client:x.cid,subject:subj,to:[to],text:body,kind:'other'});const btn=document.querySelector('[data-act=fu-sent]');if(btn)btn.click();else renderModal()}).catch(er=>{x.busy=false;renderModal();toast(errMsg(er))});return}
   if(a==='fu-mail'){const c=byId(S.clients,x.cid)||{};const to=(/[^\s<>(),;]+@[^\s<>(),;]+/.exec(String((b.client_contacts||{})[x.cid]||'')+' '+String(c.email||''))||[''])[0];location.href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;return}
   if(a==='fu-bid'){closeModal();openBid(b.id);return}
   if(a==='fu-default'&&isAdmin()){const D=fuDefaults();const d=prompt('Days between follow-ups (company default)',D.days);if(d===null)return;const r=prompt('How many follow-ups (company default)',D.rounds);if(r===null)return;
@@ -14113,7 +14114,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   if(a==='rfq-copy'){const o=M.rfq.out||{};const v=t.dataset.v;let ok;if(v==='bcc')ok=await rfqClip('',o.bcc.join('; '));else ok=await rfqClip(o.html,o.text);M.rfq.copied=ok?(v==='bcc'?'Bcc list':'Formatted message'):'';if(!ok)toast('Couldn’t copy. Select the message and copy it by hand.');renderModal();return}
   if(a==='rfq-mark'){const n=rfqMark();toast(`${n} marked requested.`);renderModal();return}
   if(a==='rfq-sendnow'){const o=M.rfq.out||{};if(!(o.bcc||[]).length){toast('None of the picked vendors have an email on file.');return}M.rfq.busy=true;renderModal();
-    try{await msSendNow({to:[(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email],cc:o.cc||'',bcc:o.bcc,subject:o.subj,html:M.rfq.plain?'':o.html,text:o.text});const n=rfqMark(true);M.rfq.busy=false;M.rfq.sent='graph';renderModal();toast(`RFQ sent to ${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)${n?` · ${n} marked requested`:''}`)}catch(er){M.rfq.busy=false;renderModal();toast(errMsg(er))}return}
+    try{await msSendNow({to:[(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email],cc:o.cc||'',bcc:o.bcc,subject:o.subj,html:M.rfq.plain?'':o.html,text:o.text});const n=rfqMark(true);mbLogSent({bids:[M.draft.id],subject:o.subj,to:o.bcc,toLine:`${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)`,text:o.text,kind:'quotes'});M.rfq.busy=false;M.rfq.sent='graph';renderModal();toast(`RFQ sent to ${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)${n?` · ${n} marked requested`:''}`)}catch(er){M.rfq.busy=false;renderModal();toast(errMsg(er))}return}
   if(a==='rfq-open'){const o=M.rfq.out||{};if(!(o.bcc||[]).length){toast('None of the picked vendors have an email on file.');return}
     const how=t.dataset.v||rfqHow();try{localStorage.setItem('rfqHow',how)}catch(_){}
     const plain=M.rfq.plain;let ok=true;
@@ -17942,31 +17943,41 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset.nprole==nul
 
 /* ===================================================================================================
    SORTED BID INBOX. Emails about a bid, from the Estimating@ group and each connected person's own
-   mailbox, filed onto the bid and sorted by type (plans, addenda, revisions, quotes, RFIs, results).
-   Read only: nothing in Outlook is moved, flagged, deleted or marked read. Supabase keeps one small
-   "filing card" per email (bid_mail): subject, sender, date, type, short preview, where it came from.
+   mailbox (received and sent), filed onto the bid and sorted by type. Emails about a GC but no
+   particular bid can be filed to the company instead. Read only: nothing in Outlook is moved,
+   flagged, deleted or marked read. Supabase keeps one small "filing card" per email (bid_mail).
    One card per email: copies in several people's inboxes share the same internet message id.
    =================================================================================================== */
-var MB_KINDS=[['plans','Plans','#6FA8EC'],['addenda','Addenda','#F0A35C'],['revisions','Revisions','#C08AD6'],['quotes','Quotes','#7DB58A'],['rfis','RFIs','#6CCFCF'],['results','Results','#E2C35C'],['other','Other','#A3ADA8']];
+var MB_KINDS=[['plans','Plans','#6FA8EC'],['addenda','Addenda','#F0A35C'],['revisions','Revisions','#C08AD6'],['quotes','Quotes','#7DB58A'],['rfis','RFIs','#6CCFCF'],['results','Results','#E2C35C'],['other','Misc','#A3ADA8']];
 var MB_SUB={plans:'Plans',addenda:'Addenda',revisions:'Revisions',quotes:'Quotes',rfis:'RFIs',results:'Bid results',other:'Correspondence'};
 var MB_IMM={Prefer:'IdType="ImmutableId"'};
+var MB_OLD=30;   // days before an unsorted email drops out of the not-sure pile
 function mbK(k){return MB_KINDS.find(x=>x[0]===k)||MB_KINDS[6]}
 function mbPill(k){const x=mbK(k);return `<span class="mb-pill" style="background:${x[2]}">${esc(x[1])}</span>`}
 function mbOn(){return !!(typeof sb!=='undefined'&&sb&&S.session&&can('bids','view'))}
-function mbPaint(){if(M&&M.kind==='bid')renderModal();else render()}
+function mbPaint(){if(M)renderModal();render()}
+function mbSubj(s){return String(s||'').replace(/\bexternal\s*:\s*/gi,'').trim()||'(no subject)'}
+function mbMe(){return String((S.ms&&S.ms.me&&(S.ms.me.mail||S.ms.me.userPrincipalName))||(S.session&&S.session.user.email)||'').toLowerCase()}
 async function mbLoad(){if(!mbOn()||S.mbBusy)return;S.mbBusy=true;
-  try{const {data,error}=await sb.from('bid_mail').select('*').order('received_at',{ascending:false}).limit(3000);if(error)throw error;const was=JSON.stringify((S.mb||[]).map(r=>r.id+r.status+r.bid_id+r.kind));S.mb=data||[];S.mbMissing=false;
-    if(was!==JSON.stringify(S.mb.map(r=>r.id+r.status+r.bid_id+r.kind)))mbPaint()}
+  try{const {data,error}=await sb.from('bid_mail').select('*').order('received_at',{ascending:false}).limit(4000);if(error)throw error;const sig=a=>JSON.stringify((a||[]).map(r=>r.id+r.status+r.bid_id+r.kind+(r.client_id||'')));const was=sig(S.mb);S.mb=data||[];S.mbMissing=false;
+    if(S.mbV2==null){if(S.mb.length)S.mbV2='direction' in S.mb[0];else{const {error:e2}=await sb.from('bid_mail').select('direction,client_id,to_line').limit(1);S.mbV2=!e2}}
+    if(was!==sig(S.mb))mbPaint()}
   catch(e){S.mbMissing=/bid_mail|relation|schema cache|does not exist/i.test(e.message||'');S.mb=S.mb||[]}S.mbBusy=false}
 function mbFor(id){return (S.mb||[]).filter(r=>r.bid_id===id&&r.status==='filed')}
+function mbForCo(cid){return (S.mb||[]).filter(r=>!r.bid_id&&r.client_id===cid&&r.status==='filed')}
 function mbUnsure(){return (S.mb||[]).filter(r=>r.status==='unsure')}
 function mbUnsureFor(id){return mbUnsure().filter(r=>(r.guesses||[]).some(g=>g.bid_id===id))}
-function mbNorm(s){return ' '+String(s||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/[^a-z0-9#&]+/g,' ').replace(/\s+/g,' ').trim()+' '}
-function mbSubjKey(s){return String(s||'').toLowerCase().replace(/^\s*((re|fw|fwd|aw)\s*:\s*)+/,'').replace(/[^a-z0-9]+/g,' ').trim()}
+function mbRecent(r){return !r.received_at||Date.now()-new Date(r.received_at).getTime()<MB_OLD*864e5}
+function mbMine(r){const me=S.session&&S.session.user.id;if(r.owner_id&&r.owner_id===me)return true;return (r.guesses||[]).some(g=>{const b=byId(S.bids,g.bid_id);return b&&assigned(b)})}
+function mbPile(){const X=mbS();return mbUnsure().filter(r=>(X.old||mbRecent(r))&&(!X.mine||mbMine(r)))}
+function mbBadge(){const any=S.bids.some(b=>!b._new&&assigned(b)&&!DECIDED.includes(b.status));return mbUnsure().filter(r=>mbRecent(r)&&(!any||mbMine(r))).length}
+function mbNorm(s){return ' '+String(s||'').toLowerCase().replace(/\bexternal\s*:/g,' ').replace(/\([^)]*\)/g,' ').replace(/[^a-z0-9#&]+/g,' ').replace(/\s+/g,' ').trim()+' '}
+function mbSubjKey(s){return String(s||'').toLowerCase().replace(/^\s*(((re|fw|fwd|aw|external)\s*:\s*))+/,'').replace(/\bexternal\s*:\s*/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+function mbPat(s){return mbSubjKey(s).replace(/\b\d[\d.\-\/]*\b/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,5).join(' ')}
 function mbBids(){return S.bids.filter(b=>!b._new&&!b._sample&&!b.archived_at)}
 
 /* ----- which type of email it is ----- */
-function mbKind(o,isVendor){const s=String(o.subject||'').toLowerCase();const t=s+' '+String(o.preview||'').toLowerCase();
+function mbKind(o,isVendor){const s=mbSubj(o.subject).toLowerCase();const t=s+' '+String(o.preview||'').toLowerCase();
   if(/\b(bid results?|bid tab(ulation)?s?|intent to award|awarded to|has been awarded|low bidder|apparent low|not (been )?selected|unsuccessful|regret to inform|went with another|award notice|notice of award)\b/.test(t))return 'results';
   if(/\baddend(um|a)\b|\badd\.?\s?#\s?\d|\badd[-_ ]?0\d\b/.test(t))return 'addenda';
   if(/\brevis(ed|ion|ions)\b|\brev\.?\s?\d+\b|\bre-?issued?\b|\bupdated (plans|drawings|sheets|set|civils?)\b|\bsuperseded?\b/.test(t))return 'revisions';
@@ -17976,67 +17987,96 @@ function mbKind(o,isVendor){const s=String(o.subject||'').toLowerCase();const t=
   if(/\b(plans?|drawings?|civil set|bid (docs|documents|set|package)|plan room|invitation to bid|invite to bid|invited to bid|itb|buildingconnected|procore|planhub|isqft|specs|specifications|cad files?)\b/.test(t))return 'plans';
   return 'other'}
 
-/* ----- which bid it belongs to ----- */
-function mbCtx(){const FREE=/^(gmail|yahoo|outlook|hotmail|icloud|aol|live|msn|comcast|att|bellsouth|me)\./;const mine=String((S.ms&&S.ms.me&&S.ms.me.mail)||'').split('@')[1]||'dogwoodsite.com';
-  const bids=mbBids().map(b=>{const nm=mbNorm(b.name).trim();const words=nm.split(' ').filter(x=>x.length>2&&!/^(the|and|phase|ph|site|road|rd|drive|dr|at|of|for|budget|new|lot|lots|east|west|north|south)$/.test(x));
-    const doms=new Set();(b.client_ids||[]).forEach(id=>{const c=byId(S.clients,id);if(!c)return;String(JSON.stringify([c.email,c.contacts,c.website])||'').toLowerCase().replace(/@([a-z0-9.-]+\.[a-z]{2,})/g,(m,d)=>{if(!FREE.test(d)&&d!==mine)doms.add(d);return m})});
-    return {b,nm,words,doms}});
+/* ----- which bid (or company) it belongs to ----- */
+function mbCtx(){const FREE=/^(gmail|yahoo|outlook|hotmail|icloud|aol|live|msn|comcast|att|bellsouth|me)\./;const mine=mbMe().split('@')[1]||'dogwoodsite.com';
+  const coDoms=new Map();(S.clients||[]).forEach(c=>{String(JSON.stringify([c.email,c.contacts,c.website])||'').toLowerCase().replace(/@([a-z0-9.-]+\.[a-z]{2,})/g,(m,d)=>{if(!FREE.test(d)&&d!==mine){if(!coDoms.has(d))coDoms.set(d,new Set());coDoms.get(d).add(c.id)}return m})});
+  const bids=mbBids().map(b=>{const nm=mbNorm(b.name).trim();const words=nm.split(' ').filter(x=>x.length>2&&!/^(the|and|phase|ph|site|road|rd|drive|dr|at|of|for|budget|new|lot|lots|east|west|north|south|dogwood)$/.test(x));
+    const doms=new Set(),names=new Set();(b.client_ids||[]).forEach(id=>{const c=byId(S.clients,id);if(!c)return;String(JSON.stringify([c.email,c.contacts,c.website])||'').toLowerCase().replace(/@([a-z0-9.-]+\.[a-z]{2,})/g,(m,d)=>{if(!FREE.test(d)&&d!==mine)doms.add(d);return m});
+      (c.contacts||[]).forEach(x=>{if(x.name)names.add(String(x.name).toLowerCase().trim())});const cc=String((b.client_contacts||{})[id]||'').split(/[,(<]/)[0].trim().toLowerCase();if(cc)names.add(cc)});
+    return {b,nm,words,doms,names}});
   const vend=new Map();(S.vendors||[]).forEach(v=>{String(JSON.stringify(v)||'').toLowerCase().replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g,m=>{if(!vend.has(m))vend.set(m,[]);if(!vend.get(m).includes(v.id))vend.get(m).push(v.id);return m})});
   const vq=new Map();(S.quotes||[]).forEach(q=>{if(!q.vendor_id||!qAsked(q))return;if(!vq.has(q.vendor_id))vq.set(q.vendor_id,new Set());vq.get(q.vendor_id).add(q.bid_id)});
-  return {bids,vend,vq}}
-function mbPlace(o,ctx){
-  if(o.conv_key){const prev=(S.mb||[]).find(r=>r.conv_key===o.conv_key&&r.status!=='ignored'&&r.mkey!==o.mkey);
-    if(prev&&prev.status==='filed'&&prev.bid_id)return {status:'filed',bid_id:prev.bid_id,why:'Filed automatically: same thread as an email already filed here',guesses:[],vendor_id:prev.vendor_id||null};
-    if(prev&&prev.status==='unsure')return {status:'unsure',bid_id:null,why:prev.why,guesses:prev.guesses||[],vendor_id:prev.vendor_id||null}}
-  const txt=mbNorm(o.subject+' '+o.preview),subj=mbNorm(o.subject);const em=String(o.from_email||'').toLowerCase();const dom=em.split('@')[1]||'';
-  const vids=ctx.vend.get(em)||[];const C=new Map();const add=(id,sc,why)=>{const c=C.get(id)||{sc:0,why:[]};c.sc+=sc;if(why)c.why.push(why);C.set(id,c)};
+  const team=new Set([...(S.estimators||[]).map(e=>String(e.name||'').toLowerCase()),String(myName()||'').toLowerCase()].filter(Boolean));
+  return {bids,vend,vq,coDoms,team}}
+function mbPlace(o,ctx){const out=o.direction==='out';
+  if(o.conv_key){const prev=(S.mb||[]).find(r=>r.conv_key===o.conv_key&&r.status!=='ignored'&&r.mkey!==o.mkey&&r.status!=='unsure');
+    if(prev&&prev.bid_id)return {status:'filed',bid_id:prev.bid_id,why:'Filed automatically: same thread as an email already filed here',guesses:[],vendor_id:prev.vendor_id||null};
+    if(prev&&prev.client_id&&S.mbV2)return {status:'filed',bid_id:null,client_id:prev.client_id,why:'Filed automatically: same thread as an email filed to this company',guesses:[],vendor_id:null}}
+  const txt=mbNorm(o.subject+' '+o.preview),subj=mbNorm(o.subject);const peers=(o._peers||[o.from_email]).map(x=>String(x||'').toLowerCase()).filter(Boolean);const doms=peers.map(x=>x.split('@')[1]).filter(Boolean);
+  const senders=String(o.from_name||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
+  const vids=[...new Set(peers.flatMap(p=>ctx.vend.get(p)||[]))];const C=new Map();const add=(id,sc,why)=>{const c=C.get(id)||{sc:0,why:[]};c.sc+=sc;if(why)c.why.push(why);C.set(id,c)};
   for(const x of ctx.bids){if(x.nm.length<4)continue;let sc=0,why='';
     if(subj.includes(' '+x.nm+' ')){sc=11;why='project name in the subject'}else if(txt.includes(' '+x.nm+' ')){sc=8;why='project name in the email'}
     else if(x.words.length>=2&&x.words.every(w=>txt.includes(' '+w+' '))){sc=5+Math.min(x.words.length,3);why='words from the project name'}
-    if(sc){add(x.b.id,sc,why);if(dom&&x.doms.has(dom))add(x.b.id,3,'from the GC on this bid');if(!DECIDED.includes(x.b.status))add(x.b.id,1,'')}}
-  for(const v of vids){const s=ctx.vq.get(v);if(!s)continue;const live=[...s].filter(id=>ctx.bids.some(x=>x.b.id===id));live.forEach(id=>add(id,live.length===1?9:4,'vendor on this RFQ'))}
-  (S.mb||[]).filter(r=>r.sorted_by&&r.status==='filed'&&r.bid_id&&em&&String(r.from_email||'').toLowerCase()===em).slice(0,20).forEach(r=>{if(C.has(r.bid_id))add(r.bid_id,3,'sorted like this before')});
+    if(sc){add(x.b.id,sc,why);if(doms.some(d=>x.doms.has(d))||senders.some(n=>x.names.has(n)))add(x.b.id,3,out?'sent to the GC on this bid':'from the GC on this bid');if(!DECIDED.includes(x.b.status))add(x.b.id,1,'')}}
+  for(const v of vids){const s=ctx.vq.get(v);if(!s)continue;const live=[...s].filter(id=>ctx.bids.some(x=>x.b.id===id));live.forEach(id=>add(id,live.length===1?9:4,out?'sent to a vendor on this RFQ':'vendor on this RFQ'))}
+  // learned: the same sender + the same subject wording was sorted by hand before
+  const em=String(o.from_email||'').toLowerCase();const pat=mbPat(o.subject);
+  if(!out&&em&&pat){const L=(S.mb||[]).filter(r=>r.sorted_by&&r.status==='filed'&&String(r.from_email||'').toLowerCase()===em&&mbPat(r.subject)===pat);const lb=L.find(r=>r.bid_id&&ctx.bids.some(x=>x.b.id===r.bid_id));
+    if(lb)add(lb.bid_id,10,'sorted like this before');else{const lc=L.find(r=>!r.bid_id&&r.client_id);if(lc&&!C.size&&S.mbV2)return {status:'filed',bid_id:null,client_id:lc.client_id,why:'Filed automatically: sorted like this before',guesses:[],vendor_id:null}}}
+  if(!out&&em)(S.mb||[]).filter(r=>r.sorted_by&&r.status==='filed'&&r.bid_id&&String(r.from_email||'').toLowerCase()===em).slice(0,20).forEach(r=>{if(C.has(r.bid_id))add(r.bid_id,3,'this sender was sorted here before')});
   const L=[...C.entries()].map(([id,c])=>({id,sc:c.sc,why:[...new Set(c.why)].join(', ')})).sort((a,b)=>b.sc-a.sc);
   if(!L.length||L[0].sc<4)return null;const vendor_id=vids[0]||null;
   if(L[0].sc>=9&&(!L[1]||L[0].sc-L[1].sc>=3))return {status:'filed',bid_id:L[0].id,why:'Filed automatically: '+L[0].why,guesses:[],vendor_id};
+  if(L.length===1&&L[0].sc>=6)return {status:'filed',bid_id:L[0].id,why:'Filed automatically: '+L[0].why+' (the only match)',guesses:[],vendor_id};
+  if(out)return null;   // sent mail only files when it's clear
   return {status:'unsure',bid_id:null,why:'Not sure which bid',guesses:L.slice(0,3).map(x=>({bid_id:x.id,why:x.why})),vendor_id}}
+function mbClean(o){if(S.mbV2)return o;const {direction,client_id,to_line,_peers,...r}=o;return r}
 function mbTake(o,ctx,rows,ups){const ex=(S.mb||[]).find(r=>r.mkey===o.mkey)||rows.find(r=>r.mkey===o.mkey);
   if(ex){if(o.source==='grp'&&ex.id&&String(o.received_at)>String(ex.received_at||'')){const patch={received_at:o.received_at,preview:o.preview,subject:o.subject,from_name:o.from_name,has_att:o.has_att||ex.has_att};if(!ex.sorted_by&&ex.status==='filed')patch.kind=mbKind(o,!!ex.vendor_id);ups.push({id:ex.id,patch})}return}
-  // the same email reached us another way (a copy, a group delivery): same sender + subject within 10 minutes
+  // the same email reached us another way (a copy, a group delivery, sent from the app): same sender + subject within 10 minutes
   const sk=mbSubjKey(o.subject),t=new Date(o.received_at).getTime();const who=x=>String(x.from_email||'').toLowerCase();
   if(sk.length>3&&[...(S.mb||[]),...rows].some(r=>mbSubjKey(r.subject)===sk&&Math.abs(new Date(r.received_at).getTime()-t)<10*60e3&&(!o.from_email||!r.from_email||who(r)===who(o))))return;
-  const p=mbPlace(o,ctx);if(!p)return;rows.push({...o,...p,kind:mbKind(o,!!p.vendor_id),created_by:S.session.user.id})}
+  const p=mbPlace(o,ctx);if(!p)return;const {_peers,...keep}=o;rows.push(mbClean({...keep,...p,kind:mbKind(o,!!p.vendor_id),created_by:S.session.user.id}))}
 
 /* ----- scanning (only while the app is open; picks up where it left off) ----- */
 async function mbScan(force){if(!mbOn()||!msTok()||S.mbMissing||S.mb==null||S.mbScan)return;const uid=S.session.user.id;const KEY='mb-scan:'+uid;const last=+localStorage.getItem(KEY)||0;
   if(!force&&Date.now()-last<4*60e3)return;S.mbScan=true;if(force)mbPaint();const started=Date.now();const since=new Date(last?last-15*60e3:Date.now()-30*864e5).toISOString().replace(/\.\d+Z$/,'Z');
-  const ctx=mbCtx();const rows=[],ups=[];let ok=false;
+  const ctx=mbCtx();const rows=[],ups=[];let ok=false;const SEL='id,subject,from,receivedDateTime,sentDateTime,hasAttachments,bodyPreview,conversationId,internetMessageId,parentFolderId,toRecipients,ccRecipients,bccRecipients,isDraft';
+  const addrs=L=>(L||[]).map(a=>String(emAddr(a).address||'').toLowerCase()).filter(Boolean);const names=L=>(L||[]).map(a=>emAddr(a).name||emAddr(a).address).filter(Boolean);
   try{if(!S.ms)S.ms={};if(!S.ms.me){try{S.ms.me=await msJ('/me?$select=displayName,mail,userPrincipalName')}catch(e){}}
-    const me=String((S.ms.me&&(S.ms.me.mail||S.ms.me.userPrincipalName))||'').toLowerCase();const gm=emGroupMail().toLowerCase();
+    const me=mbMe();const gm=emGroupMail().toLowerCase();
     let grpOk=false;try{const g=await emGroup();if(g){grpOk=true;let url=`/groups/${g.id}/threads?$top=50&$select=id,topic,lastDeliveredDateTime,preview,hasAttachments,uniqueSenders`;
-      for(let p=0;p<6&&url;p++){const r=await msJ(url,{},true);let stop=false;for(const t of r.value||[]){if(String(t.lastDeliveredDateTime)<since){stop=true;continue}
-        mbTake({mkey:'g:'+t.id,source:'grp',owner_id:null,owner_name:'Estimating@',msg_id:t.id,conv_key:'g:'+t.id,subject:t.topic||'',from_name:(t.uniqueSenders||[]).join(', ').slice(0,120),from_email:'',received_at:t.lastDeliveredDateTime,preview:String(t.preview||'').replace(/\s+/g,' ').slice(0,240),has_att:!!t.hasAttachments},ctx,rows,ups)}
+      for(let p=0;p<6&&url;p++){const r=await msJ(url,{},true);let stop=false;for(const t of r.value||[]){if(String(t.lastDeliveredDateTime)<since){stop=true;continue}const snd=t.uniqueSenders||[];
+        const ours=snd.length&&snd.every(n=>ctx.team.has(String(n).toLowerCase()));
+        mbTake({mkey:'g:'+t.id,source:'grp',owner_id:null,owner_name:'Estimating@',msg_id:t.id,conv_key:'g:'+t.id,subject:t.topic||'',from_name:snd.join(', ').slice(0,120),from_email:'',received_at:t.lastDeliveredDateTime,preview:String(t.preview||'').replace(/\s+/g,' ').slice(0,240),has_att:!!t.hasAttachments,direction:ours?'out':'in'},ctx,rows,ups)}
         url=stop?null:r['@odata.nextLink']}}}catch(e){}
-    const skip=new Set();for(const w of ['deleteditems','junkemail','drafts','sentitems','outbox']){try{const f=await msJ(`/me/mailFolders/${w}?$select=id`,{headers:MB_IMM});skip.add(f.id)}catch(e){}}
-    let url=`/me/messages?$filter=${encodeURIComponent('receivedDateTime ge '+since)}&$orderby=receivedDateTime desc&$top=50&$select=id,subject,from,receivedDateTime,hasAttachments,bodyPreview,conversationId,internetMessageId,parentFolderId,toRecipients,ccRecipients,isDraft`;
+    const skip=new Set();let sentId='';for(const w of ['deleteditems','junkemail','drafts','sentitems','outbox']){try{const f=await msJ(`/me/mailFolders/${w}?$select=id`,{headers:MB_IMM});skip.add(f.id);if(w==='sentitems')sentId=f.id}catch(e){}}
+    let url=`/me/messages?$filter=${encodeURIComponent('receivedDateTime ge '+since)}&$orderby=receivedDateTime desc&$top=50&$select=${SEL}`;
     for(let p=0;p<12&&url;p++){const r=await msJ(url,{headers:MB_IMM});
       for(const m of r.value||[]){if(m.isDraft||skip.has(m.parentFolderId))continue;const f=emAddr(m.from);const fe=String(f.address||'').toLowerCase();if(me&&fe===me)continue;
-        if(grpOk&&[...(m.toRecipients||[]),...(m.ccRecipients||[])].some(a=>String(emAddr(a).address||'').toLowerCase()===gm))continue; // the group copy covers it
-        mbTake({mkey:'m:'+(m.internetMessageId||m.id),source:'me',owner_id:uid,owner_name:myName(),msg_id:m.id,conv_key:'c:'+m.conversationId,subject:m.subject||'',from_name:f.name||'',from_email:fe,received_at:m.receivedDateTime,preview:String(m.bodyPreview||'').replace(/\s+/g,' ').slice(0,240),has_att:!!m.hasAttachments},ctx,rows,ups)}
+        if(grpOk&&[...addrs(m.toRecipients),...addrs(m.ccRecipients)].includes(gm))continue; // the group copy covers it
+        mbTake({mkey:'m:'+(m.internetMessageId||m.id),source:'me',owner_id:uid,owner_name:myName(),msg_id:m.id,conv_key:'c:'+m.conversationId,subject:m.subject||'',from_name:f.name||'',from_email:fe,received_at:m.receivedDateTime,preview:String(m.bodyPreview||'').replace(/\s+/g,' ').slice(0,240),has_att:!!m.hasAttachments,direction:'in'},ctx,rows,ups)}
       url=r['@odata.nextLink']||null}
+    // what you sent (files only when it's clear which bid)
+    if(S.mbV2&&sentId){let su=`/me/mailFolders/sentitems/messages?$filter=${encodeURIComponent('sentDateTime ge '+since)}&$orderby=sentDateTime desc&$top=50&$select=${SEL}`;
+      for(let p=0;p<8&&su;p++){const r=await msJ(su,{headers:MB_IMM});
+        for(const m of r.value||[]){const to=[...addrs(m.toRecipients),...addrs(m.ccRecipients),...addrs(m.bccRecipients)];if(grpOk&&to.includes(gm))continue;const peers=to.filter(x=>x!==me);if(!peers.length)continue;
+          mbTake({mkey:'m:'+(m.internetMessageId||m.id),source:'me',owner_id:uid,owner_name:myName(),msg_id:m.id,conv_key:'c:'+m.conversationId,subject:m.subject||'',from_name:myName(),from_email:me,to_line:[...names(m.toRecipients),...names(m.ccRecipients)].join(', ').slice(0,200)||(m.bccRecipients||[]).length+' Bcc',received_at:m.sentDateTime,preview:String(m.bodyPreview||'').replace(/\s+/g,' ').slice(0,240),has_att:!!m.hasAttachments,direction:'out',_peers:peers},ctx,rows,ups)}
+        su=r['@odata.nextLink']||null}}
     ok=true}catch(e){S.mbErr=errMsg(e)}
+  // re-check emails still waiting to be sorted, in case the rules (or new bids) settle them now
+  if(!S.mbRechecked){S.mbRechecked=true;for(const r of mbUnsure().filter(r=>!r.sorted_by)){const p=mbPlace({...r,_peers:r.from_email?[r.from_email]:[]},ctx);if(p&&p.status==='filed')ups.push({id:r.id,patch:mbClean({status:'filed',bid_id:p.bid_id||null,client_id:p.client_id||null,why:p.why,guesses:[]})})}}
   try{for(let i=0;i<rows.length;i+=200){const {error}=await sb.from('bid_mail').upsert(rows.slice(i,i+200),{onConflict:'mkey',ignoreDuplicates:true});if(error)throw error}
     for(const u of ups){await sb.from('bid_mail').update(u.patch).eq('id',u.id)}
     if(ok){localStorage.setItem(KEY,String(started));S.mbErr=null}if(rows.length||ups.length)await mbLoad()}catch(e){S.mbErr=errMsg(e)}
   S.mbScan=false;S.mbLast=Date.now();mbPaint()}
 setInterval(()=>{if(!S.session||document.hidden||!mbOn())return;mbLoad().then(()=>mbScan())},60000);
 setTimeout(()=>{if(mbOn()){mbLoad().then(()=>mbScan())}},6000);
+// emails sent from inside the app (RFQs, follow-ups, company emails, tracker links) file themselves right away
+async function mbLogSent(o){try{if(!mbOn()||!S.mbV2||S.mbMissing)return;const now=new Date().toISOString();const me=mbMe();const to=(o.to||[]).filter(Boolean);
+  const base={source:'me',owner_id:S.session.user.id,owner_name:myName(),status:'filed',direction:'out',subject:o.subject||'',from_name:myName(),from_email:me,to_line:(o.toLine||to.join(', ')).slice(0,200),received_at:now,preview:String(o.text||'').replace(/\s+/g,' ').slice(0,240),has_att:false,why:'Sent from the app',kind:o.kind||'other',created_by:S.session.user.id};
+  const key='app:'+newId();const rows=(o.bids&&o.bids.length?o.bids.map(id=>({...base,mkey:key+':'+id,bid_id:id,client_id:o.client||null})):o.client?[{...base,mkey:key,bid_id:null,client_id:o.client}]:[]);
+  if(!rows.length)return;const {error}=await sb.from('bid_mail').insert(rows);if(!error)mbLoad()}catch(e){}}
 
-/* ----- sorting by hand ----- */
-async function mbSort(r,bidId,kind){const no=bidId==='__no';const now=new Date().toISOString();const patch={status:no?'ignored':'filed',bid_id:no?null:bidId,sorted_by:S.session.user.id,sorted_name:myName(),sorted_at:now};if(kind)patch.kind=kind;
+/* ----- sorting by hand: to a bid, to a company, or out ----- */
+async function mbSort(r,target,kind){const no=target==='__no';const co=String(target||'').startsWith('c:')?target.slice(2):null;const now=new Date().toISOString();
+  if(co&&!S.mbV2){toast('Run update-71 in Supabase to file emails to a company.');return false}
+  const patch={status:no?'ignored':'filed',bid_id:no||co?null:target,sorted_by:S.session.user.id,sorted_name:myName(),sorted_at:now,...(S.mbV2?{client_id:co||null}:{})};if(kind)patch.kind=kind;
   await run(sb.from('bid_mail').update(patch).eq('id',r.id));Object.assign(r,patch);
-  for(const x of (S.mb||[]).filter(x=>x.id!==r.id&&x.conv_key&&x.conv_key===r.conv_key&&x.status==='unsure')){const p2={status:patch.status,bid_id:patch.bid_id,sorted_by:patch.sorted_by,sorted_name:patch.sorted_name,sorted_at:now};await sb.from('bid_mail').update(p2).eq('id',x.id);Object.assign(x,p2)}}
+  for(const x of (S.mb||[]).filter(x=>x.id!==r.id&&x.conv_key&&x.conv_key===r.conv_key&&x.status==='unsure')){const p2={status:patch.status,bid_id:patch.bid_id,sorted_by:patch.sorted_by,sorted_name:patch.sorted_name,sorted_at:now,...(S.mbV2?{client_id:patch.client_id}:{})};await sb.from('bid_mail').update(p2).eq('id',x.id);Object.assign(x,p2)}return true}
 async function mbSetKind(r,kind){await run(sb.from('bid_mail').update({kind,sorted_by:S.session.user.id,sorted_name:myName(),sorted_at:new Date().toISOString()}).eq('id',r.id));r.kind=kind;r.sorted_by=S.session.user.id}
+function mbTargetName(t){if(t==='__no')return 'Left out of the bid inboxes';if(String(t).startsWith('c:'))return 'Filed to '+clientName(t.slice(2))+' (no specific bid)';const b=byId(S.bids,t);return 'Filed to '+(b?b.name:'the bid')}
 
 /* ----- opening an email (live from Microsoft, nothing marked read) ----- */
 async function mbFetch(r){const C=S.mbC||(S.mbC={});if(C[r.id]&&!C[r.id].err)return;C[r.id]={loading:true};
@@ -18044,7 +18084,7 @@ async function mbFetch(r){const C=S.mbC||(S.mbC={});if(C[r.id]&&!C[r.id].err)ret
     if(r.source==='grp'){const g=await emGroup();if(!g)throw new Error('Can’t open the Estimating@ group. Open the Email tab once to connect it.');
       const p=await msJ(`/groups/${g.id}/threads/${r.msg_id}/posts?$expand=attachments`,{},true);const posts=p.value||[];C[r.id]={grp:true,gid:g.id,posts};
       const names=posts.flatMap(x=>(x.attachments||[]).filter(a=>!a.isInline).map(a=>a.name)).slice(0,30);if(names.length&&!(r.att_names||[]).length){r.att_names=names;sb.from('bid_mail').update({att_names:names}).eq('id',r.id).then(()=>{})}}
-    else{let id=r.owner_id===S.session.user.id?r.msg_id:null;
+    else{let id=r.owner_id===S.session.user.id&&!String(r.mkey).startsWith('app:')?r.msg_id:null;
       if(!id&&r.mkey.startsWith('m:')&&r.mkey.includes('@')){const im=r.mkey.slice(2).replace(/'/g,"''");const f=await msJ(`/me/messages?$filter=${encodeURIComponent(`internetMessageId eq '${im}'`)}&$select=id&$top=1`,{headers:MB_IMM});id=(f.value||[])[0]&&f.value[0].id}
       if(!id){C[r.id]={away:true}}
       else{const m=await msJ(`/me/messages/${encodeURIComponent(id)}?$select=id,subject,from,toRecipients,ccRecipients,receivedDateTime,body,hasAttachments,webLink`,{headers:MB_IMM});
@@ -18056,84 +18096,112 @@ async function mbBlob(r,x){const c=S.mbC[r.id];
   if(c.grp){const p=c.posts[x.pi];let b64=x.a.contentBytes;if(!b64){const f=await msJ(`/groups/${c.gid}/threads/${r.msg_id}/posts/${p.id}/attachments/${x.a.id}`,{},true);b64=f.contentBytes}
     const bin=atob(b64||'');const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:x.a.contentType||'application/octet-stream'})}
   const res=await msRaw(`/me/messages/${encodeURIComponent(c.m.id)}/attachments/${encodeURIComponent(x.a.id)}/$value`,{headers:MB_IMM});if(!res.ok)throw new Error('Couldn’t download '+x.a.name+' ('+res.status+')');return await res.blob()}
+function mbFetchLater(r){const C=S.mbC||(S.mbC={});if(!C[r.id])setTimeout(()=>mbFetch(r),0)}
+
+/* ----- pickers: type a few letters to find a bid or a company ----- */
+function mbBidLabel(b){const g=propIds(b).map(clientName).filter(Boolean)[0];return b.name+(g?' · '+g:'')}
+function mbBidLists(){const seen=new Map();const bids=mbBids().sort((a,b)=>String(a.name).localeCompare(b.name));const L=bids.map(b=>{let l=mbBidLabel(b);if(seen.has(l))l+=' ('+(b.due_date||b.id.slice(0,4))+')';seen.set(l,b.id);return [l,b.id]});
+  S.mbLab={bid:new Map(L),co:new Map((S.clients||[]).map(c=>[clientName(c.id),c.id]))};
+  return `<datalist id="mb-bidlist">${L.map(([l])=>`<option value="${esc(l)}"></option>`).join('')}</datalist><datalist id="mb-colist">${[...S.mbLab.co.keys()].sort().map(l=>`<option value="${esc(l)}"></option>`).join('')}</datalist>`}
+function mbPickers(id,opt={}){return `<input class="field sm mb-pick" list="mb-bidlist" data-mbpick="${id}" placeholder="${esc(opt.bidPh||'Type a bid name…')}" aria-label="Bid">${S.mbV2?`<input class="field sm mb-pick" list="mb-colist" data-mbpickco="${id}" placeholder="…or a company (no specific bid)" aria-label="Company">`:''}`}
+function mbCoGuess(r){const ids=new Set();(r.guesses||[]).forEach(g=>{const b=byId(S.bids,g.bid_id);if(b)propIds(b).forEach(id=>ids.add(id))});if(r.bid_id){const b=byId(S.bids,r.bid_id);if(b)propIds(b).forEach(id=>ids.add(id))}
+  const d=String(r.from_email||'').split('@')[1];if(d)(S.clients||[]).forEach(c=>{if(String(JSON.stringify([c.email,c.contacts])||'').toLowerCase().includes('@'+d))ids.add(c.id)});return [...ids].filter(id=>byId(S.clients,id)).slice(0,3)}
 
 /* ----- one list for the bid: emails plus what came in through the tracker link / quote portal ----- */
 var MB_CU={quote:'quotes',addendum:'addenda',plans:'plans',revision:'revisions',question:'rfis'};
-function mbItems(b){const mail=mbFor(b.id).map(r=>({key:'m'+r.id,src:'mail',r,kind:r.kind,from:r.from_name||r.from_email||'',subj:r.subject||'(no subject)',when:r.received_at,via:r.source==='grp'?'Estimating@':`${r.owner_name||'someone'}’s inbox`,att:r.has_att}));
+function mbRowItem(r,unsure){const out=r.direction==='out';return {key:'m'+r.id,src:'mail',r,kind:r.kind,out,from:out?'To: '+(r.to_line||'—'):(r.from_name||r.from_email||''),subj:mbSubj(r.subject),when:r.received_at,via:r.source==='grp'?'Estimating@':`${r.owner_name||'someone'}’s ${out?'sent mail':'inbox'}`,att:r.has_att,unsure:!!unsure}}
+function mbItems(b){const mail=mbFor(b.id).map(r=>mbRowItem(r));
   const cu=cuFor(b.id).map(u=>({key:'c'+u.id,src:'cu',u,kind:MB_CU[u.kind]||'other',from:cuFrom(u),subj:cuWhat(u).replace(/^\S+\s/,'')+(u.note?' · '+String(u.note).replace(/\s+/g,' ').slice(0,80):''),when:u.created_at,via:u.vendor_id?'Quote portal':'Tracker link',att:!!(u.link||u.files.length),isNew:u.status==='new'}));
   return [...mail,...cu].sort((x,y)=>String(y.when).localeCompare(String(x.when)))}
-function mbUnsureItems(b){return mbUnsureFor(b.id).map(r=>({key:'m'+r.id,src:'mail',r,kind:r.kind,from:r.from_name||r.from_email||'',subj:r.subject||'(no subject)',when:r.received_at,via:r.source==='grp'?'Estimating@':`${r.owner_name||'someone'}’s inbox`,att:r.has_att,unsure:true}))}
+function mbUnsureItems(b){return mbUnsureFor(b.id).map(r=>mbRowItem(r,true))}
+function mbTabbed(all,uns,tab){const showSent=M&&M.mbShowSent;const recv=all.filter(x=>!x.out);const base=showSent?all:recv;
+  return tab==='unsure'?uns:tab==='sent'?all.filter(x=>x.out):tab==='all'?base:base.filter(x=>x.kind===tab)}
 function mbAgo(t){if(!t)return '';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago'}
 function mbStatusLine(){if(!msTok())return '<span class="dim">Connect Microsoft on My profile and emails about this bid sort in here.</span>';if(S.mbScan)return '<span class="dim">Checking email…</span>';
   return `<span class="dim">${S.mbErr?'<span class="warn-t">'+esc(S.mbErr)+'</span>':S.mbLast?'Checked '+mbAgo(S.mbLast):''}</span> <button class="linkbtn small" data-act="mb-scan">Check now</button>`}
+function mbTabsOf(all){const showSent=M&&M.mbShowSent;const base=showSent?all:all.filter(x=>!x.out);return [['all','All',base.length,'var(--ink)'],...MB_KINDS.map(k=>[k[0],k[1],base.filter(x=>x.kind===k[0]).length,k[2]]),...(S.mbV2?[['sent','Sent',all.filter(x=>x.out).length,'var(--accent)']]:[])]}
 
 /* ----- the inbox section on the bid form ----- */
 function mbSection(b){if(b._new||!can('bids','view'))return '';if(S.mb==null&&!S.mbMissing&&!S.mbBusy)setTimeout(()=>mbLoad().then(()=>mbScan()),0);
-  const all=mbItems(b),uns=mbUnsureItems(b);const tab=M.mbTab||'all';const cnt=k=>all.filter(x=>x.kind===k).length;
-  const L=tab==='unsure'?uns:tab==='all'?all:all.filter(x=>x.kind===tab);
-  const tabs=[['all','All',all.length,'var(--ink)'],...MB_KINDS.map(k=>[k[0],k[1],cnt(k[0]),k[2]])];
-  const row=x=>`<button class="mb-row${x.isNew?' unread':''}" data-act="mb-open" data-k="${x.key}">${mbPill(x.kind)}<b class="mb-from">${esc(x.from)}</b><span class="mb-subj">${esc(x.subj)}</span><span class="mb-att">${x.att?(x.src==='cu'&&x.u.link?'Link':'📎'):''}</span><span class="mb-via">${esc(x.via)}</span><time>${emWhen(x.when)}</time></button>`;
+  const all=mbItems(b),uns=mbUnsureItems(b);const tab=M.mbTab||'all';const L=mbTabbed(all,uns,tab);
+  const row=x=>`<button class="mb-row${x.isNew?' unread':''}" data-act="mb-open" data-k="${x.key}">${mbPill(x.kind)}<b class="mb-from">${x.out?'<span class="mb-out" title="Sent">↗</span> ':''}${esc(x.from)}</b><span class="mb-subj">${esc(x.subj)}</span><span class="mb-att">${x.att?(x.src==='cu'&&x.u.link?'Link':'📎'):''}</span><span class="mb-via">${esc(x.via)}</span><time>${emWhen(x.when)}</time></button>`;
   return `<section class="bp-card mb-sec"><div class="mb-sh"><h3>📥 Inbox</h3><span class="small dim">from Estimating@ and connected inboxes · nothing in Outlook is changed</span><span class="mb-sp"></span>
       ${uns.length?`<button class="linkbtn mb-unsure-l" data-act="mb-tab" data-v="unsure">${uns.length} not sure, sort ${uns.length===1?'it':'them'}</button>`:''}<span class="small">${mbStatusLine()}</span><button class="btn sm" data-act="mb-open" data-k="">Open inbox${all.length?' ('+all.length+')':''}</button></div>
-    ${S.mbMissing&&isAdmin()?'<div class="notice small">Run <b>update-70-bid-inbox.sql</b> in Supabase to turn on the sorted inbox.</div>':''}
-    <div class="mb-tabs" role="tablist">${tabs.map(([k,l,n,c])=>`<button class="${tab===k?'on':''}" data-act="mb-tab" data-v="${k}" role="tab"><i style="background:${c}"></i>${l}${n?` <small>${n}</small>`:''}</button>`).join('')}${uns.length?`<button class="${tab==='unsure'?'on':''} mb-tab-unsure" data-act="mb-tab" data-v="unsure"><i></i>Not sure <small>${uns.length}</small></button>`:''}</div>
-    <div class="mb-rows">${L.slice(0,6).map(row).join('')||`<p class="small dim" style="margin:10px 2px">${tab==='all'?(msTok()?'No emails about this bid yet. Emails that mention it, replies to its RFQs, and anything from its GC land here.':'Nothing here yet.'):'Nothing here.'}</p>`}${L.length>6?`<button class="linkbtn small mb-more" data-act="mb-open" data-k="">+${L.length-6} more</button>`:''}</div>
-</section>`}
-function trkHint(b){const ids=propIds(b).filter(id=>byId(S.clients,id));return ids.length&&can('bids','edit')?`<div class="small dim" style="margin-top:6px">Want the GC to see where things stand? <button class="linkbtn small" data-act="trk-open" data-id="${ids[0]}" data-bid="${b.id}">Send tracker link</button></div>`:''}
+    ${S.mbMissing&&isAdmin()?'<div class="notice small">Run <b>update-70-bid-inbox.sql</b> in Supabase to turn on the sorted inbox.</div>':S.mbV2===false&&isAdmin()?'<div class="notice small">Run <b>update-71-inbox-sent-company.sql</b> in Supabase for the Sent tab and filing emails to a company.</div>':''}
+    <div class="mb-tabs" role="tablist">${mbTabsOf(all).map(([k,l,n,c])=>`<button class="${tab===k?'on':''}" data-act="mb-tab" data-v="${k}" role="tab"><i style="background:${c}"></i>${l}${n?` <small>${n}</small>`:''}</button>`).join('')}${uns.length?`<button class="${tab==='unsure'?'on':''} mb-tab-unsure" data-act="mb-tab" data-v="unsure"><i></i>Not sure <small>${uns.length}</small></button>`:''}
+      ${S.mbV2?`<label class="check small mb-sentsw"><input type="checkbox" data-mbshowsent${M.mbShowSent?' checked':''}> <span>Show sent in every tab</span></label>`:''}</div>
+    <div class="mb-rows">${L.slice(0,6).map(row).join('')||`<p class="small dim" style="margin:10px 2px">${tab==='all'?(msTok()?'No emails about this bid yet. Emails that mention it, replies to its RFQs, and anything from its GC land here.':'Nothing here yet.'):'Nothing here.'}</p>`}${L.length>6?`<button class="linkbtn small mb-more" data-act="mb-open" data-k="">+${L.length-6} more</button>`:''}</div></section>`}
 
 /* ----- the full inbox ----- */
 function mbView(){const b=M.draft;const work=canWork(b);const all=mbItems(b),uns=mbUnsureItems(b);const tab=M.mbTab||'all';const q=String(M.mbQ||'').trim().toLowerCase();
-  const base=tab==='unsure'?uns:tab==='all'?all:all.filter(x=>x.kind===tab);const L=q?base.filter(x=>[x.from,x.subj,x.via,x.r&&x.r.preview].join(' ').toLowerCase().includes(q)):base;
+  const base=mbTabbed(all,uns,tab);const L=q?base.filter(x=>[x.from,x.subj,x.via,x.r&&x.r.preview].join(' ').toLowerCase().includes(q)):base;
   const cur=L.find(x=>x.key===M.mbSel)||L[0]||null;if(cur&&cur.src==='mail')mbFetchLater(cur.r);
-  const nav=[['all','All',all.length,'var(--ink)'],...MB_KINDS.map(k=>[k[0],k[1],all.filter(x=>x.kind===k[0]).length,k[2]])];
-  const row=x=>`<button class="ibx-row${x.isNew?' unread':''}${cur&&cur.key===x.key?' on':''}" data-act="mb-sel" data-k="${x.key}"><div class="ibx-r1">${mbPill(x.kind)}<b>${esc(x.from)}</b><time>${emWhen(x.when)}</time></div><div class="ibx-r2">${esc(x.subj)}</div><div class="ibx-r3">${esc(x.via)}${x.att?' · 📎':''}</div></button>`;
+  const row=x=>`<button class="ibx-row${x.isNew?' unread':''}${cur&&cur.key===x.key?' on':''}" data-act="mb-sel" data-k="${x.key}"><div class="ibx-r1">${mbPill(x.kind)}<b>${x.out?'↗ ':''}${esc(x.from)}</b><time>${emWhen(x.when)}</time></div><div class="ibx-r2">${esc(x.subj)}</div><div class="ibx-r3">${esc(x.via)}${x.att?' · 📎':''}</div></button>`;
   return `<div class="bp-head"><button class="btn ghost bp-back" data-act="mb-back">← Back to the bid</button><div class="bp-title"><h2>📥 Inbox</h2><p>${esc(b.name)} · read only, nothing in Outlook is moved, flagged or marked read</p></div><div class="mb-hs small">${mbStatusLine()}</div></div>
-    <div class="mbody bp-body ibx-wrap"><div class="ibx mb-ibx">
-      <nav class="mb-nav">${nav.map(([k,l,n,c])=>`<button class="${tab===k?'on':''}" data-act="mb-tab" data-v="${k}"><i style="background:${c}"></i><span>${l}</span><small>${n||''}</small></button>`).join('')}
+    <div class="mbody bp-body ibx-wrap">${mbBidLists()}<div class="ibx mb-ibx">
+      <nav class="mb-nav">${mbTabsOf(all).map(([k,l,n,c])=>`<button class="${tab===k?'on':''}${k==='sent'?' mb-nav-sent':''}" data-act="mb-tab" data-v="${k}"><i style="background:${c}"></i><span>${l}</span><small>${n||''}</small></button>`).join('')}
         <div class="mb-navsep"></div><button class="mb-nav-unsure${tab==='unsure'?' on':''}" data-act="mb-tab" data-v="unsure"><span>Not sure</span><small>${uns.length||''}</small></button>
-        ${mbUnsure().length>uns.length?`<button class="linkbtn small" data-act="nav" data-v="mailsort" style="margin:8px 10px">All not-sure emails (${mbUnsure().length})</button>`:''}</nav>
+        ${S.mbV2?`<label class="check small" style="margin:8px 10px"><input type="checkbox" data-mbshowsent${M.mbShowSent?' checked':''}> <span>Show sent in every tab</span></label>`:''}
+        ${mbUnsure().length>uns.length?`<button class="linkbtn small" data-act="nav" data-v="mailsort" style="margin:4px 10px">All not-sure emails</button>`:''}</nav>
       <div class="ibx-list"><div class="ibx-lh"><input class="field sm" type="search" data-mbq value="${esc(M.mbQ||'')}" placeholder="Search this inbox" aria-label="Search"></div>
-        <div class="ibx-rows">${L.map(row).join('')||`<p class="dim small" style="padding:14px">${base.length?'Nothing matches.':tab==='unsure'?'Nothing waiting to be sorted.':'Nothing here yet.'}</p>`}</div></div>
+        <div class="ibx-rows">${L.map(row).join('')||`<p class="dim small" style="padding:14px">${base.length?'Nothing matches.':tab==='unsure'?'Nothing waiting to be sorted.':tab==='sent'?'Nothing sent about this bid yet.':'Nothing here yet.'}</p>`}</div></div>
       <div class="ibx-read">${cur?(cur.src==='cu'?cuView(cur.u.id):mbRead(cur.r,b,work)):`<div class="ibx-empty"><div>📥</div><b>${all.length?'Pick an email':'No emails yet'}</b><p>Emails that mention this bid, replies to its RFQs, and email from its GC sort in here by type.</p></div>`}</div></div></div>`}
-function mbFetchLater(r){const C=S.mbC||(S.mbC={});if(!C[r.id])setTimeout(()=>mbFetch(r),0)}
-function mbBidOpts(sel,none){return `<option value="">${none||'Move to another bid…'}</option>${mbBids().sort((a,b)=>String(a.name).localeCompare(b.name)).map(b=>`<option value="${b.id}"${b.id===sel?' selected':''}>${esc(b.name)}</option>`).join('')}<option value="__no">Not a bid email</option>`}
 function mbKindSel(r){return `<select class="field sm mb-ksel" data-mbkind="${r.id}" aria-label="Type">${MB_KINDS.map(k=>`<option value="${k[0]}"${r.kind===k[0]?' selected':''}>${k[1]}</option>`).join('')}</select>`}
 function mbGuessBtns(r){return (r.guesses||[]).map(g=>{const gb=byId(S.bids,g.bid_id);return gb?`<button class="btn sm" data-act="mb-sort" data-id="${r.id}" data-bid="${gb.id}">${esc(gb.name)} <span class="dim small">${esc(g.why||'')}</span></button>`:''}).join('')}
-function mbRead(r,b,work){const c=(S.mbC||{})[r.id]||{loading:true};const X=M.mbSave&&M.mbSave.id===r.id?M.mbSave:null;const atts=mbAtts(r);const folder=folderOk(rfqOf(b).folder);
-  const head=`<div class="ibx-head"><div class="mb-why">${mbPill(r.kind)}<span class="small dim">${esc(r.status==='unsure'?'Not sure which bid. Pick one below.':r.sorted_by?`Sorted by ${r.sorted_name||'someone'}`:(r.why||'Filed automatically'))}</span></div>
-    <div class="ibx-subj"><h3>${esc(r.subject||'(no subject)')}</h3></div>
-    <div class="ibx-from"><span class="ibx-av">${esc((String(r.from_name||r.from_email||'?')[0]||'?').toUpperCase())}</span><div><b>${esc(r.from_name||r.from_email||'')}</b>${r.from_email?` <span class="dim">&lt;${esc(r.from_email)}&gt;</span>`:''}<div class="small dim">${new Date(r.received_at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} · in ${esc(r.source==='grp'?'Estimating@':(r.owner_name||'someone')+'’s inbox')}</div></div></div>
-    ${r.status==='unsure'?`<div class="mb-unsure"><b>Which bid?</b><div class="mb-guess">${mbGuessBtns(r)}<select class="field sm" data-mbmove="${r.id}">${mbBidOpts('','Another bid…')}</select></div></div>`:''}
-    <div class="ibx-tools">${atts.length&&!X?`<button class="btn sm primary" data-act="mb-save" data-id="${r.id}">Save attachments to folder</button>`:''}${mbKindSel(r)}${r.status!=='unsure'?`<select class="field sm" data-mbmove="${r.id}" aria-label="Move">${mbBidOpts('')}</select>`:''}${c.m&&c.m.webLink?`<a class="btn sm ghost" href="${esc(c.m.webLink)}" target="_blank" rel="noopener">Open in Outlook</a>`:''}</div></div>`;
+function mbCoBtns(r){return S.mbV2?mbCoGuess(r).map(id=>`<button class="btn sm ghost" data-act="mb-sort" data-id="${r.id}" data-bid="c:${id}" title="File to the company, not a specific bid">${esc(clientName(id))} <span class="dim small">company, no bid</span></button>`).join(''):''}
+// the reading pane. b = the bid it's shown on (null on the not-sure page or a company page)
+function mbRead(r,b,work){const c=(S.mbC||{})[r.id]||{loading:true};const X=M&&M.mbSave&&M.mbSave.id===r.id?M.mbSave:null;const atts=mbAtts(r);const folder=b&&folderOk(rfqOf(b).folder);const out=r.direction==='out';
+  const where=r.status==='unsure'?'Not sure which bid. Pick one below.':r.sorted_by?`Sorted by ${r.sorted_name||'someone'}`:(r.why||'Filed automatically');
+  const head=`<div class="ibx-head"><div class="mb-why">${mbPill(r.kind)}${out?'<span class="mb-sentp">Sent</span>':''}<span class="small dim">${esc(where)}</span></div>
+    <div class="ibx-subj"><h3>${esc(mbSubj(r.subject))}</h3></div>
+    <div class="ibx-from"><span class="ibx-av">${esc((String(r.from_name||r.from_email||'?')[0]||'?').toUpperCase())}</span><div><b>${esc(r.from_name||r.from_email||'')}</b>${r.from_email?` <span class="dim">&lt;${esc(r.from_email)}&gt;</span>`:''}${r.to_line?`<div class="small dim">To: ${esc(r.to_line)}</div>`:''}<div class="small dim">${new Date(r.received_at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} · in ${esc(r.source==='grp'?'Estimating@':(r.owner_name||'someone')+'’s '+(out?'sent mail':'inbox'))}</div></div></div>
+    ${r.status==='unsure'?`<div class="mb-unsure"><b>Which bid?</b><div class="mb-guess">${mbGuessBtns(r)}${mbCoBtns(r)}</div><div class="mb-guess">${mbPickers(r.id,{bidPh:'Another bid: type a name…'})}<button class="btn sm ghost" data-act="mb-sort" data-id="${r.id}" data-bid="__no">Not a bid email</button></div></div>`:''}
+    <div class="ibx-tools">${atts.length&&!X&&b?`<button class="btn sm primary" data-act="mb-save" data-id="${r.id}">Save attachments to folder</button>`:''}${mbKindSel(r)}${r.status!=='unsure'?`<details class="mb-move"><summary class="btn sm">Move…</summary><div class="mb-movem">${b&&S.mbV2?propIds(b).filter(id=>byId(S.clients,id)).map(id=>`<button class="btn sm ghost" data-act="mb-sort" data-id="${r.id}" data-bid="c:${id}">${esc(clientName(id))}: company, no specific bid</button>`).join(''):''}${mbPickers(r.id,{bidPh:'Move to bid: type a name…'})}<button class="btn sm ghost" data-act="mb-sort" data-id="${r.id}" data-bid="__no">Not a bid email</button></div></details>`:''}${c.m&&c.m.webLink?`<a class="btn sm ghost" href="${esc(c.m.webLink)}" target="_blank" rel="noopener">Open in Outlook</a>`:''}</div></div>`;
   const save=X?`<div class="mb-save"><b>Save to the project folder</b>${folder?`<div class="mb-save-l">${atts.map((x,i)=>`<label class="check"><input type="checkbox" data-mbatt="${i}"${X.skip&&X.skip[i]?'':' checked'}> <span>${esc(x.a.name)} <span class="dim small">${x.a.size?emSize(x.a.size):''}</span></span></label>`).join('')}</div>
       <label class="f mb-sub"><span class="f-lab">Into the subfolder (made if it’s not there; leave blank for the folder itself)</span><input class="field sm" data-mbsub value="${esc(X.sub??MB_SUB[r.kind]??'')}"></label>
       <div class="adders"><button class="btn sm primary" data-act="mb-save-go"${X.busy?' disabled':''}>${X.busy?'Saving…':'Save'}</button><button class="btn sm ghost" data-act="mb-save-x">${X.done?'Close':'Cancel'}</button></div>${X.msg?`<div class="small ${X.err?'bad-t':'dim'}">${esc(X.msg)}</div>`:''}`
       :`<p class="small">This bid doesn’t have a project folder yet.</p>${work&&msTok()?'<button class="btn sm primary" data-act="fold-pick">Choose the folder in SharePoint</button>':''}`}</div>`:'';
   const saved=r.saved_at?`<p class="small dim">Attachments saved to the project folder by ${esc(r.saved_by||'')} ${fmtShort(String(r.saved_at).slice(0,10))}</p>`:'';
-  const nudge=mbNudge(r,b,work);
+  const nudge=b?mbNudge(r,b,work):'';
   let body;if(c.loading)body='<p class="dim" style="padding:16px">Opening…</p>';else if(c.err)body=`<div class="notice bad" style="margin:12px 0">${esc(c.err)}</div><p class="ibx-note">${esc(r.preview||'')}</p>`;
-  else if(c.away)body=`<div class="notice small">This email is in <b>${esc(r.owner_name||'a teammate')}</b>’s inbox, so only they can open it. Ask them to save the attachments to the project folder, or forward it to Estimating@.</div><p class="ibx-note">${esc(r.preview||'')}…</p>${(r.att_names||[]).length?`<div class="ibx-att">${r.att_names.map(n=>`<span class="ibx-chip off">📄 ${esc(n)}</span>`).join('')}</div>`:''}`;
+  else if(c.away)body=`<div class="notice small">${String(r.mkey).startsWith('app:')?'This was sent from the app. Here’s what went out:':`This email is in <b>${esc(r.owner_name||'a teammate')}</b>’s mailbox, so only they can open it. Ask them to save the attachments to the project folder, or forward it to Estimating@.`}</div><p class="ibx-note">${esc(r.preview||'')}…</p>${(r.att_names||[]).length?`<div class="ibx-att">${r.att_names.map(n=>`<span class="ibx-chip off">📄 ${esc(n)}</span>`).join('')}</div>`:''}`;
   else if(c.grp)body=c.posts.map(p=>`<div class="em-post"><div class="small dim"><b>${esc(emAddr(p.from).name||emAddr(p.from).address||'')}</b> · ${emWhen(p.receivedDateTime)}</div>${emFrame(p.body&&p.body.content||'',p.body&&p.body.contentType)}${(p.attachments||[]).filter(a=>!a.isInline).length?`<div class="ibx-att">${(p.attachments||[]).filter(a=>!a.isInline).map(a=>`<span class="ibx-chip">📄 ${esc(a.name)} <small>${a.size?emSize(a.size):''}</small></span>`).join('')}</div>`:''}</div>`).join('');
   else body=`${emFrame(c.m.body&&c.m.body.content||'',c.m.body&&c.m.body.contentType)}${atts.length?`<div class="ibx-att">${atts.map(x=>`<span class="ibx-chip">📄 ${esc(x.a.name)} <small>${x.a.size?emSize(x.a.size):''}</small></span>`).join('')}</div>`:''}`;
   return `${head}${save}${nudge}<div class="ibx-body">${saved}${body}</div>`}
 function mbAddNum(s){const m=String(s||'').match(/add(?:endum)?\.?\s*(?:no\.?|number|#)?\s*0*(\d{1,2})\b/i);return m?+m[1]:null}
-function mbNudge(r,b,work){if(!work||r.status!=='filed'||r.bid_id!==b.id)return '';
+function mbNudge(r,b,work){if(!work||r.status!=='filed'||r.bid_id!==b.id||r.direction==='out')return '';
   if(r.kind==='addenda'){const n=mbAddNum(r.subject);const have=n&&(b.addenda||[]).some(x=>+x.number===n);if(have)return '';
     return `<div class="mb-nudge"><b>${n?'Addendum '+n+' isn’t':'This addendum isn’t'} on the bid’s addenda list yet</b><span class="mb-sp"></span><button class="btn sm" data-act="mb-addad" data-id="${r.id}">Log ${n?'Addendum '+n:'it'}</button>${(b.quotes||[]).some(qAsked)?'<button class="btn sm ghost" data-act="rfq-start" title="Send the addendum to the vendors who are pricing this">Send to vendors…</button>':''}</div>`}
   if(r.kind==='quotes'&&r.vendor_id){const i=(b.quotes||[]).findIndex(q=>q.vendor_id===r.vendor_id&&q.status==='Requested');if(i<0)return '';const v=byId(S.vendors,r.vendor_id);
     return `<div class="mb-nudge"><b>${esc((v&&v.company)||'This vendor')}’s quote is still marked Requested</b><span class="mb-sp"></span><button class="btn sm" data-act="mb-qrcv" data-id="${r.id}">Mark received</button></div>`}
   return ''}
 
-/* ----- the not-sure pile (Email → Not sure) ----- */
-function vMailSort(){if(S.mb==null&&!S.mbMissing&&!S.mbBusy)setTimeout(()=>mbLoad(),0);const L=mbUnsure().slice().sort((a,b)=>String(b.received_at).localeCompare(String(a.received_at)));
-  return `<div class="page-h"><h1>Not sure which bid</h1><p class="sub">Anyone can sort these. Each pick is remembered, and the rest of the email thread follows it.</p></div>
-    ${S.mbMissing?'<div class="panel pad">Run <b>update-70-bid-inbox.sql</b> in Supabase to turn on the sorted inbox.</div>':''}
-    <div class="mb-pile">${L.map(r=>`<div class="panel pad mb-card"><div class="mb-ch"><b>${esc(r.subject||'(no subject)')}</b><span class="mb-sp"></span><span class="small dim">${esc(r.from_name||r.from_email||'')} · ${emWhen(r.received_at)} · ${esc(r.source==='grp'?'Estimating@':(r.owner_name||'')+'’s inbox')}</span></div>
-      <p class="small dim mb-prev">${esc(r.preview||'')}</p>
-      <div class="mb-guess"><b class="small">Which bid?</b>${mbGuessBtns(r)}<select class="field sm" data-mbmove="${r.id}">${mbBidOpts('','Another bid…')}</select><button class="btn sm ghost" data-act="mb-sort" data-id="${r.id}" data-bid="__no">Not a bid email</button></div>
-      <div class="mb-guess small"><span class="dim">Type</span>${mbKindSel(r)}</div></div>`).join('')||'<div class="panel pad"><b>All sorted.</b> <span class="dim">Nothing waiting.</span></div>'}</div>`}
+/* ----- the not-sure pile (Email → Not sure which bid) ----- */
+function mbS(){return S.mbs||(S.mbs={sel:new Set(),mine:S.bids.some(b=>!b._new&&assigned(b)&&!DECIDED.includes(b.status)),old:false,cur:null,q:''})}
+function vMailSort(){if(S.mb==null&&!S.mbMissing&&!S.mbBusy)setTimeout(()=>mbLoad(),0);const X=mbS();const q=X.q.trim().toLowerCase();
+  const L=mbPile().filter(r=>!q||[r.subject,r.from_name,r.from_email,r.preview].join(' ').toLowerCase().includes(q)).sort((a,b)=>String(b.received_at).localeCompare(String(a.received_at)));
+  const oldN=mbUnsure().filter(r=>!mbRecent(r)&&(!X.mine||mbMine(r))).length;const allN=mbUnsure().filter(r=>(X.old||mbRecent(r))).length;
+  [...X.sel].forEach(id=>{if(!L.some(r=>r.id===id))X.sel.delete(id)});const cur=L.find(r=>r.id===X.cur)||L[0]||null;if(cur)mbFetchLater(cur);
+  const card=r=>`<div class="mb-pr${cur&&cur.id===r.id?' on':''}"><input type="checkbox" data-mbsel="${r.id}"${X.sel.has(r.id)?' checked':''} aria-label="Select"><button class="mb-prb" data-act="mbs-cur" data-id="${r.id}"><div class="ibx-r1">${mbPill(r.kind)}<b>${esc(r.from_name||r.from_email||'')}</b><time>${emWhen(r.received_at)}</time></div><div class="ibx-r2">${esc(mbSubj(r.subject))}</div><div class="ibx-r3">${esc((r.guesses||[]).map(g=>(byId(S.bids,g.bid_id)||{}).name).filter(Boolean).join(' or ')||'')}</div></button></div>`;
+  const n=X.sel.size;
+  return `<div class="page-h"><h1>Not sure which bid</h1><p class="sub">Anyone can sort these. Each pick is remembered (the sender and the subject wording), and the rest of the email thread follows it.</p></div>
+    ${S.mbMissing?'<div class="panel pad">Run <b>update-70-bid-inbox.sql</b> in Supabase to turn on the sorted inbox.</div>':''}${mbBidLists()}
+    <div class="panel pad mb-sbar"><div class="seg"><button class="${X.mine?'on':''}" data-act="mbs-mine" data-v="1">Mine</button><button class="${X.mine?'':'on'}" data-act="mbs-mine" data-v="">Everyone’s</button></div>
+      <input class="field search" type="search" data-mbsq value="${esc(X.q)}" placeholder="Search subject or sender">
+      <label class="check small"><input type="checkbox" data-mbold${X.old?' checked':''}> <span>Show older than ${MB_OLD} days${oldN?` (${oldN})`:''}</span></label>
+      <span class="small dim">${L.length} waiting${X.mine?` · ${allN} on the whole team`:''}</span></div>
+    ${n?`<div class="panel pad mb-bulk"><b>${n} selected</b>${mbPickers('__bulk',{bidPh:'File them to bid: type a name…'})}<button class="btn sm ghost" data-act="mbs-bulk-no">Not bid emails</button><button class="linkbtn small" data-act="mbs-none">Clear</button></div>`:''}
+    <div class="ibx mb-sort"><div class="ibx-list"><div class="ibx-lh"><label class="check small"><input type="checkbox" data-mbselall${L.length&&n===L.length?' checked':''}> <span>Select all</span></label></div><div class="ibx-rows">${L.map(card).join('')||`<div class="ibx-empty"><b>All sorted.</b><p>${X.mine?'Nothing waiting on your bids. Switch to Everyone’s to help the team.':'Nothing waiting.'}</p></div>`}</div></div>
+      <div class="ibx-read">${cur?mbRead(cur,null,true):'<div class="ibx-empty"><div>✓</div><b>Nothing to sort</b></div>'}</div></div>`}
+
+/* ----- company page: emails filed to the company ----- */
+function mbCoSection(c){if(!c||!c.id||!S.mbV2||!can('bids','view'))return '';const L=mbForCo(c.id).sort((a,b)=>String(b.received_at).localeCompare(String(a.received_at)));if(!L.length)return '';const cur=L.find(r=>r.id===M.mbCo);if(cur)mbFetchLater(cur);
+  return `<fieldset class="mb-co"><legend>Emails (no specific bid) <span class="dim small">${L.length}</span></legend>${mbBidLists()}
+    ${L.slice(0,30).map(r=>`<button class="mb-row mb-corow${cur&&cur.id===r.id?' on':''}" data-act="mbco-open" data-id="${r.id}">${mbPill(r.kind)}<b class="mb-from">${r.direction==='out'?'↗ To: '+esc(r.to_line||''):esc(r.from_name||r.from_email||'')}</b><span class="mb-subj">${esc(mbSubj(r.subject))}</span><time>${emWhen(r.received_at)}</time></button>`).join('')}
+    ${cur?`<div class="mb-coread">${mbRead(cur,null,true)}</div>`:''}</fieldset>`}
 
 /* ----- the slim bar: folder, chores, notes ----- */
+
 function bpChips(b,work,isNew){const r=rfqOf(b);const v=String(r.folder||'').trim();const P=M.bpPanel;const ms=msTok();
   const fold=v&&folderOk(v)?`<div class="bpc"><span class="bpc-l">📁 Folder</span><b class="bpc-v">${esc(r.folderName||'Project folder')}</b><a class="linkbtn" href="${esc(v)}" target="_blank" rel="noopener">Open</a>${ms&&!isNew?'<button class="linkbtn" data-act="fold-browse">Browse</button>':''}${work?`<button class="linkbtn bpc-dim" data-act="${ms?'fold-pick':'fold-ed'}">Change</button>`:''}</div>`
     :work?`<div class="bpc"><span class="bpc-l">📁 Folder</span>${ms?'<button class="btn sm primary" data-act="fold-pick">Choose in SharePoint</button>':''}<button class="linkbtn" data-act="fold-ed">${ms?'or paste a link':'Paste the folder link'}</button></div>`:'';
@@ -18157,7 +18225,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     case 'mb-open':if(!M||M.kind!=='bid')return;M.mbOpen=true;M.mbSel=t.dataset.k||null;M.mbSave=null;renderModal();{const bd=$('#modal .mbody');if(bd)bd.scrollTop=0}break;
     case 'mb-back':M.mbOpen=false;M.mbSave=null;renderModal();break;
     case 'mb-sel':M.mbSel=t.dataset.k;M.mbSave=null;renderModal();break;
-    case 'mb-sort':{if(!r)return;const bid=t.dataset.bid;await mbSort(r,bid);mbPaint();const gb=byId(S.bids,bid);toast(bid==='__no'?'Left out of the bid inboxes':`Filed to ${gb?gb.name:'the bid'}. It’ll remember emails like this.`);break}
+    case 'mb-sort':{if(!r)return;const tg=t.dataset.bid;if(!(await mbSort(r,tg)))return;mbAfterSort(r.id);mbPaint();toast(mbTargetName(tg)+(tg==='__no'?'':'. It’ll remember emails like this.'));break}
     case 'mb-save':M.mbSave={id:r.id,skip:{}};renderModal();break;
     case 'mb-save-x':M.mbSave=null;renderModal();break;
     case 'mb-save-go':{const X=M.mbSave;const row=(S.mb||[]).find(x=>x.id===X.id);if(!row)return;const b=M.draft;const atts=mbAtts(row).filter((_,i)=>!(X.skip&&X.skip[i]));if(!atts.length){toast('Tick at least one file');return}
@@ -18171,10 +18239,25 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   }}catch(er){toast(errMsg(er));mbPaint()}});
 document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset)return;
   try{if(t.dataset.mbkind){const r=(S.mb||[]).find(x=>x.id===t.dataset.mbkind);if(!r)return;await mbSetKind(r,t.value);mbPaint();toast('Type changed');return}
-    if(t.dataset.mbmove){const r=(S.mb||[]).find(x=>x.id===t.dataset.mbmove);if(!r||!t.value)return;const bid=t.value;await mbSort(r,bid);if(M&&M.mbOpen)M.mbSel=null;mbPaint();const gb=byId(S.bids,bid);toast(bid==='__no'?'Left out of the bid inboxes':`Moved to ${gb?gb.name:'the bid'}`);return}
+    if(t.dataset.mbpick!=null||t.dataset.mbpickco!=null){const co=t.dataset.mbpickco!=null;const id=co?t.dataset.mbpickco:t.dataset.mbpick;const lab=S.mbLab||{};const hit=co?(lab.co&&lab.co.get(t.value)):(lab.bid&&lab.bid.get(t.value));if(!hit)return;const tg=co?'c:'+hit:hit;
+      const L=id==='__bulk'?[...mbS().sel].map(x=>(S.mb||[]).find(r=>r.id===x)).filter(Boolean):[(S.mb||[]).find(x=>x.id===id)].filter(Boolean);if(!L.length)return;
+      for(const r of L){if(!(await mbSort(r,tg)))return;mbAfterSort(r.id)}if(id==='__bulk')mbS().sel.clear();if(M&&M.mbOpen)M.mbSel=null;mbPaint();toast(mbTargetName(tg)+(L.length>1?` (${L.length} emails)`:''));return}
+    if(t.dataset.mbshowsent!=null&&M){M.mbShowSent=t.checked;mbPaint();return}
+    if(t.dataset.mbsel!=null){const X=mbS();t.checked?X.sel.add(t.dataset.mbsel):X.sel.delete(t.dataset.mbsel);render();return}
+    if(t.dataset.mbselall!=null){const X=mbS();if(t.checked)mbPile().forEach(r=>X.sel.add(r.id));else X.sel.clear();render();return}
+    if(t.dataset.mbold!=null){mbS().old=t.checked;render();return}
     if(t.dataset.mbatt!=null&&M&&M.mbSave){M.mbSave.skip=M.mbSave.skip||{};M.mbSave.skip[t.dataset.mbatt]=!t.checked}}catch(er){toast(errMsg(er));mbPaint()}});
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!M)return;if(t.dataset.mbsub!=null&&M.mbSave)M.mbSave.sub=t.value;if(t.dataset.mbq!=null){M.mbQ=t.value;M.mbSel=null;renderModal()}});
-FOCUS_ATTRS.push('data-mbq','data-mbsub');
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.mbsq!=null){mbS().q=t.value;render()}});
+FOCUS_ATTRS.push('data-mbq','data-mbsub','data-mbsq');
+// after an email is sorted on the not-sure page, move on to the next one
+function mbAfterSort(id){const X=mbS();X.sel.delete(id);if(X.cur===id||!X.cur){const L=mbPile().sort((a,b)=>String(b.received_at).localeCompare(String(a.received_at)));X.cur=(L[0]||{}).id||null}if(M&&M.mbCo===id)M.mbCo=null}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;const X=mbS();
+  try{if(a==='mbs-cur'){X.cur=t.dataset.id;render()}else if(a==='mbs-mine'){X.mine=!!t.dataset.v;X.sel.clear();render()}else if(a==='mbs-none'){X.sel.clear();render()}
+    else if(a==='mbs-bulk-no'){const L=[...X.sel].map(x=>(S.mb||[]).find(r=>r.id===x)).filter(Boolean);for(const r of L){await mbSort(r,'__no');mbAfterSort(r.id)}X.sel.clear();render();toast(`${L.length} left out of the bid inboxes`)}
+    else if(a==='mbco-open'&&M){M.mbCo=M.mbCo===t.dataset.id?null:t.dataset.id;renderModal()}}catch(er){toast(errMsg(er));render()}});
+
+
 
 /* ===================================================================================================
    BOARD: PROJECTS VIEW. One row per bid: project and type, GC and contact, the date that matters
@@ -18298,7 +18381,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     case 'fuco-rebuild':x.body=null;renderModal();break;
     case 'fuco-copy':await navigator.clipboard.writeText(`Subject: ${subj}\n\n${body}`);toast('Email copied');break;
     case 'fuco-mail':location.href=`mailto:${encodeURIComponent(to.join(';'))}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;break;
-    case 'fuco-send':if(!to.length){toast('Tick at least one person to send to');return}if(!x.sel.size){toast('Tick at least one project');return}x.busy=true;renderModal();await msSendNow({to,subject:subj,text:body});toast(`Sent to ${to.length} ${to.length===1?'person':'people'}`);// fallthrough to log
+    case 'fuco-send':if(!to.length){toast('Tick at least one person to send to');return}if(!x.sel.size){toast('Tick at least one project');return}x.busy=true;renderModal();await msSendNow({to,subject:subj,text:body});mbLogSent({bids:[...x.sel],client:x.cid,subject:subj,to,text:body,kind:'other'});toast(`Sent to ${to.length} ${to.length===1?'person':'people'}`);// fallthrough to log
     case 'fuco-log':{if(!x.sel.size){toast('Tick at least one project');x.busy=false;renderModal();return}x.busy=true;renderModal();const n=await fuCoLog(x);x.busy=false;toast(`Follow-up logged on ${n} project${n===1?'':'s'}`);if(x.back){M={...x.back};renderModal()}else closeModal();render();break}
   }}catch(er){x.busy=false;renderModal();toast(errMsg(er))}});
 document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='fuco'||!t.dataset)return;
