@@ -8893,7 +8893,7 @@ function navGroups(){const g=[];
   if(can('dash'))g.push(['dashboard',onlyMine()?'My dashboard':scopeView()?'Dashboard':role()==='board'?'Board dashboard':'Dashboard',['dashboard']]);
   if(!can('dash')&&!tabOff('reports'))g.push(['reports','Reports',['reports']]);
   if(can('bids')){const n=typeof grabCount==='function'?grabCount():0;SUBNAV_LABEL.pipeline=onlyMine()?'My bids':'Pipeline';SUBNAV_LABEL.grabs='Up for grabs'+(n?` (${n})`:'');SUBNAV_LABEL.workload='Workload';SUBNAV_LABEL.btpl='Bid templates';{const me=myEst();const lt=(S.chores||[]).filter(c=>!c.lib&&!crDone(c)&&c.due_date&&daysUntil(c.due_date)<0&&(crMgr()||(me&&c.estimator_id===me.id))).length;SUBNAV_LABEL.chores=(crMgr()?'Chores':'My chores')+(lt?` (${lt} late)`:'')}g.push(['pipeline',(onlyMine()?'My bids':'Pipeline')+(n?` <span class="nav-badge" title="${n} up for grabs">${n}</span>`:''),['pipeline','grabs','workload','chores',...(btplCan()||btplList().length?['btpl']:[])]])}
-  if(can('bids')){SUBNAV_LABEL.email='✉ Email';SUBNAV_LABEL.files='📁 Files (SharePoint)';{const nu=typeof mbBadge==='function'?mbBadge():0;SUBNAV_LABEL.mailsort='❓ Not sure which bid'+(nu?` (${nu})`:'');g.push(['email','Email'+(nu?` <span class="nav-badge" title="Emails not sure which bid">${nu}</span>`:''),['email','files','mailsort']])}}
+  if(can('bids')){SUBNAV_LABEL.email='✉ Outlook';SUBNAV_LABEL.files='📁 SharePoint files';{const nu=typeof mbBadge==='function'?mbBadge():0;SUBNAV_LABEL.mailsort='❓ Not sure which bid'+(nu?` (${nu})`:'');g.push(['email','Microsoft 365'+(nu?` <span class="nav-badge" title="Emails not sure which bid">${nu}</span>`:''),['email','files','mailsort']])}}
   const twFree=!!(S.twBid&&!byId(S.bids,S.twBid));const est=[...(can('estimates')?['estimates','estimate',...(twFree?[]:['tw'])]:[]),...(can('codebook')?['cb']:[]),...(can('codebook','edit')?['settings','scopes']:[])];
   if(est.length)g.push([est[0],'Estimates',est.includes('cb')&&!est.includes('estimates')?[...est]:est]);
   if(can('awards'))g.push(['awards','Awarded',['awards','award']]);
@@ -9561,7 +9561,7 @@ async function msTest(){const X=S.ms;X.testing=true;X.test={};render();const T=X
   const go=async(k,fn)=>{try{T[k]={ok:true,msg:await fn()}}catch(e){T[k]={ok:false,msg:errMsg(e)}}render()};
   await go('me',async()=>{const m=await msApi('/me?$select=displayName,mail');X.me=m;return m.mail||'ok'});
   await go('inbox',async()=>{const f=await msApi('/me/mailFolders/inbox?$select=totalItemCount,unreadItemCount');return `${f.totalItemCount} emails, ${f.unreadItemCount} unread`});
-  await go('shared',async()=>{const E=emS();E.grp=null;const g=await emGroup();if(!g)throw new Error(E.needGroup?'needs the Group.ReadWrite.All permission approved (see Email tab)':E.err||'not found');const r=await msJ(`/groups/${g.id}/threads?$top=5&$select=id`,{},true);return `${emGroupMail()} group: can read conversations`});
+  await go('shared',async()=>{const E=emS();E.grp=null;const g=await emGroup();if(!g)throw new Error(E.needGroup?'needs the Group.ReadWrite.All permission approved (see the Microsoft 365 tab)':E.err||'not found');const r=await msJ(`/groups/${g.id}/threads?$top=5&$select=id`,{},true);return `${emGroupMail()} group: can read conversations`});
   await go('cal',async()=>{const e=await msApi('/me/events?$top=1&$select=subject');return 'can read and add events'});
   await go('sp',async()=>{const d=await msApi('/sites/root?$select=displayName,webUrl');return d.displayName||d.webUrl||'ok'});
   await go('send',async()=>{const to=(X.me&&X.me.mail)||S.session.user.email;await msApi('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject:'Bid Pipeline: Microsoft 365 test',body:{contentType:'Text',content:'This is a test from the Bid Pipeline app. If you got it, sending from the app works.'},toRecipients:[{emailAddress:{address:to}}]},saveToSentItems:true})});return 'sent to '+to+'; check your inbox'});
@@ -9622,7 +9622,7 @@ async function emOpen(id){const E=emS();E.sel=id;E.msg={loading:true};E.compose=
 function emFolderBump(d){const E=emS();const all=[...(E.folders||[]),...Object.values(E.kids).flat()];const f=all.find(x=>x.id===E.folder||(E.folder==="inbox"&&x.id===E.inboxId));if(f&&f.unreadItemCount!=null)f.unreadItemCount=Math.max(0,f.unreadItemCount+d)}
 /* ----- view ----- */
 function vMail(){const E=emS();const t=msTok();
-  if(!t)return `<div class="page-h"><h1>Email</h1></div><div class="panel pad em-connect"><h3>Connect your Microsoft account</h3><p>See your Outlook email here, with each email matched to its bid, and save attachments straight to the project’s SharePoint folder.</p><button class="btn primary" data-act="ms-connect">Connect Microsoft</button></div>`;
+  if(!t)return `<div class="page-h"><h1>Microsoft 365 · Outlook</h1></div><div class="panel pad em-connect"><h3>Connect your Microsoft account</h3><p>See your Outlook email here, with each email matched to its bid, and save attachments straight to the project’s SharePoint folder.</p><button class="btn primary" data-act="ms-connect">Connect Microsoft</button></div>`;
   if(E.folders==null&&!E.fLoading){E.fLoading=true;emLoadFolders();emLoadList()}
   const fl=f=>{const on=E.box==='me'&&(E.folder===f.id||(E.folder==='inbox'&&f.id===E.inboxId));const kids=E.kids[f.id];const op=E.open[f.id];
     return `<div class="em-f"><button class="em-fb${on?' on':''}" data-act="em-folder" data-id="${f.id}">${f.childFolderCount?`<span class="em-tw" data-act="em-twist" data-id="${f.id}">${op?'▾':'▸'}</span>`:'<span class="em-tw"></span>'}<span class="em-fn">${esc(f.displayName)}</span>${f.unreadItemCount?`<b>${f.unreadItemCount}</b>`:''}</button>${op&&kids?`<div class="em-kids">${kids.map(fl).join('')}</div>`:''}</div>`};
@@ -9910,9 +9910,9 @@ function spHtml(X){const pick=X.ctx==='pick';
 function spBidSelect(X){const bids=S.bids.filter(b=>!b._new&&!b.archived_at&&folderOk(rfqOf(b).folder)).sort((a,b)=>String(a.name).localeCompare(b.name));
   return bids.length?`<select class="field sm" data-spbid="${X.ctx}"><option value="">Pick a bid…</option>${bids.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select>`:'<span class="small dim">(no bids have a project folder link yet)</span>'}
 function vFiles(){const X=S.spv||(S.spv=spNew('view'));
-  if(!msTok())return `<div class="page-h"><h1>Files</h1></div><div class="panel pad em-connect"><h3>Connect your Microsoft account</h3><p>Browse Dogwood’s SharePoint sites and your OneDrive here: open, download and upload files, make folders, and copy share links.</p><button class="btn primary" data-act="ms-connect">Connect Microsoft</button></div>`;
+  if(!msTok())return `<div class="page-h"><h1>Microsoft 365 · SharePoint files</h1></div><div class="panel pad em-connect"><h3>Connect your Microsoft account</h3><p>Browse Dogwood’s SharePoint sites and your OneDrive here: open, download and upload files, make folders, and copy share links.</p><button class="btn primary" data-act="ms-connect">Connect Microsoft</button></div>`;
   if(X.sites==null&&!X.site&&!X.loading){X.loading=true;setTimeout(()=>{X.loading=false;spInit(X)},0)}
-  return `<div class="page-h"><h1>Files</h1><p class="dim">SharePoint and OneDrive. Files go straight between Microsoft and your computer.</p></div><div class="panel pad sp-wrap" id="sp-view">${spHtml(X)}</div>`}
+  return `<div class="page-h"><h1>Microsoft 365 · SharePoint files</h1><p class="dim">SharePoint and OneDrive. Files go straight between Microsoft and your computer.</p></div><div class="panel pad sp-wrap" id="sp-view">${spHtml(X)}</div>`}
 function spDraw(X){if(X.ctx==='pick'){spPickDraw();return}const el=document.getElementById('sp-view');if(el&&S.view==='files')el.innerHTML=spHtml(X);else if(S.view==='files')render()}
 const spCtx=c=>c==='pick'?S.spp:(S.spv||(S.spv=spNew('view')));
 /* ----- picker overlay (for Attach link). Lives outside the page so the email being written isn't redrawn ----- */
@@ -18104,7 +18104,7 @@ function mbTargetName(t){if(t==='__no')return 'Left out of the bid inboxes';if(S
 /* ----- opening an email (live from Microsoft, nothing marked read) ----- */
 async function mbFetch(r){const C=S.mbC||(S.mbC={});if(C[r.id]&&!C[r.id].err)return;C[r.id]={loading:true};
   try{if(!msTok())throw new Error('Connect Microsoft on My profile to read emails here.');
-    if(r.source==='grp'){const g=await emGroup();if(!g)throw new Error('Can’t open the Estimating@ group. Open the Email tab once to connect it.');
+    if(r.source==='grp'){const g=await emGroup();if(!g)throw new Error('Can’t open the Estimating@ group. Open Microsoft 365 → Outlook once to connect it.');
       const p=await msJ(`/groups/${g.id}/threads/${r.msg_id}/posts?$expand=attachments`,{},true);const posts=p.value||[];C[r.id]={grp:true,gid:g.id,posts};
       const names=posts.flatMap(x=>(x.attachments||[]).filter(a=>!a.isInline).map(a=>a.name)).slice(0,30);if(names.length&&!(r.att_names||[]).length){r.att_names=names;sb.from('bid_mail').update({att_names:names}).eq('id',r.id).then(()=>{})}}
     else{let id=r.owner_id===S.session.user.id&&!String(r.mkey).startsWith('app:')?r.msg_id:null;
