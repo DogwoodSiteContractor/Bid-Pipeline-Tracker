@@ -17940,7 +17940,7 @@ function npPaint(){
   let el=document.getElementById('np');
   if(!show){if(el)el.hidden=true;document.body.classList.remove('np-on');npBadge();return}
   if(!el){el=document.createElement('aside');el.id='np';el.className='np';el.setAttribute('aria-label','Notifications');document.body.appendChild(el)}
-  const tw=document.getElementById('topwrap');if(tw)el.style.setProperty('--np-top',Math.round(tw.getBoundingClientRect().bottom)+'px');
+  const tw=document.getElementById('topwrap');const side=document.documentElement.classList.contains('nav-left')&&window.innerWidth>800;if(tw)el.style.setProperty('--np-top',side?'0px':Math.round(tw.getBoundingClientRect().bottom)+'px');
   const open=npOpen();el.hidden=!open;document.body.classList.toggle('np-on',open);
   if(open){const h=npHtml();if(el._h!==h){const st=el.querySelector('.np-list')?.scrollTop||0;el.innerHTML=h;el._h=h;const l=el.querySelector('.np-list');if(l)l.scrollTop=st}}
   npBadge()}

@@ -4138,18 +4138,28 @@ button.ibx-chip{cursor:pointer;font:inherit}button.ibx-chip:hover{border-color:v
 /* menu bar down the left side (My profile → Menu bar) */
 .navpos{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}.navpos .seg{margin-left:auto}
 @media (min-width:801px){
-  html.nav-left body{margin-left:236px}
-  html.nav-left .top{position:fixed;left:0;top:0;bottom:0;width:236px;border-bottom:0;border-right:3px solid var(--accent-2);overflow-y:auto;overflow-x:hidden}
-  html.nav-left .top-in{flex-direction:column;align-items:stretch;gap:12px;padding:16px 12px;max-width:none;min-height:100%;box-sizing:border-box}
-  html.nav-left .brand{padding:2px 4px 8px}
-  html.nav-left .nav{flex-direction:column;overflow:visible;flex:1 0 auto;gap:2px}
+  html.nav-left body{margin-left:240px}
+  html.nav-left .top{position:fixed;left:0;top:0;bottom:0;width:240px;border-bottom:0;border-right:3px solid var(--accent-2);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+  html.nav-left .top-in{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto auto auto;align-content:stretch;gap:10px 8px;padding:16px 12px 14px;max-width:none;min-height:100%;box-sizing:border-box}
+  html.nav-left .brand{grid-column:1/-1;grid-row:1;padding:2px 4px 10px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:2px}
+  html.nav-left .brand b{white-space:normal;line-height:1.15}
+  html.nav-left .nav{grid-column:1/-1;grid-row:2;flex-direction:column;overflow:visible;gap:2px;align-self:start}
   html.nav-left .nav button{text-align:left;padding:9px 12px;white-space:normal}
   html.nav-left .nav-more{display:none!important}
-  html.nav-left .pres{flex-wrap:wrap}
-  html.nav-left .topsearch{justify-content:flex-start;width:100%;box-sizing:border-box}
+  html.nav-left .topsearch{grid-column:1/-1;grid-row:3;justify-content:flex-start;width:100%;box-sizing:border-box;margin-top:10px}
+  html.nav-left .topsearch span,html.nav-left .topsearch kbd{display:inline!important}
   html.nav-left .topsearch kbd{margin-left:auto}
-  html.nav-left .userbox{flex-wrap:wrap;white-space:normal;gap:8px}
-  html.nav-left .userbox>span{text-align:left;flex:1}
-  html.nav-left .userbox .btn{flex:1 1 auto}
+  html.nav-left .pres{grid-column:1;grid-row:4;min-width:0}
+  html.nav-left .np-btn{grid-column:2;grid-row:4;align-self:center}
+  html.nav-left .userbox{grid-column:1/-1;grid-row:5;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:10px;white-space:normal;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px}
+  html.nav-left .userbox>span{text-align:left;align-self:center;opacity:.9}
+  html.nav-left .userbox .btn{grid-row:2;width:100%;justify-content:center}
+  html.nav-left .userbox .btn.primary{grid-column:1/2;padding:7px 10px}
+  html.nav-left .userbox .btn.sm{grid-column:2/3}
+  html.nav-left .userbox .btn.primary~.btn.sm{grid-column:2}
+  html.nav-left .userbox:not(:has(.btn.primary)) .btn.sm{grid-column:1/-1}
+  /* pop-ups open beside the sidebar instead of getting cut off inside it */
+  html.nav-left .pres-pop{position:fixed;left:252px;right:auto;top:auto;bottom:16px;max-height:80vh}
+  html.nav-left .nav-menu{position:fixed;left:252px}
 }
-@media (min-width:801px){html.nav-left .topsearch span,html.nav-left .topsearch kbd{display:inline!important}}
+@media (min-width:801px){html.nav-left .userbox span{text-align:left!important}}
