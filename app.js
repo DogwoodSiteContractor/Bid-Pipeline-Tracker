@@ -10572,7 +10572,7 @@ async function loadAcctInfo(){if(!sb||!isAdmin())return;const {data,error}=await
 function userAddModal(){const x=M;const done=x.done;
   if(done)return mhead('Account created',done.email)+`<div class="mbody"><div class="notice"><b>${esc(done.name||done.email)}</b> can sign in now as <b>${esc(ROLE_LABEL[done.role]||done.role)}</b>.</div>
     <fieldset><legend>Give them these</legend><div class="ua-cred"><div><span>Website</span><b>${esc(location.origin+location.pathname)}</b></div><div><span>Email</span><b>${esc(done.email)}</b></div><div><span>Temporary password</span><b class="ua-pw">${esc(done.pw)}</b></div></div>
-      <div class="adders"><button class="btn sm" data-act="ua-copy">Copy to clipboard</button></div><p class="hint">This password isn’t shown again. The first time they sign in, the app makes them choose their own password before they can do anything else.</p></fieldset></div>
+      <div class="adders"><button class="btn sm" data-act="ua-copy">Copy to clipboard</button></div><p class="hint">This password isn’t shown again. The first time they sign in, the app makes them choose their own password before they can do anything else.</p></fieldset>${uaMailHtml(done.email,done.name,done.pw)}</div>
     <div class="mfoot"><div></div><div class="r"><button class="btn" data-act="ua-again">Add another</button><button class="btn primary" data-act="close">Done</button></div></div>`;
   return mhead('Add a person','Creates their login and sets what they can open')+`<div class="mbody"><div class="fg">
     <label class="f s2">Name<input class="field" id="ua-name" data-ua="name" value="${esc(x.name)}" placeholder="First and last name"></label><label class="f s2">Email<input class="field" id="ua-email" data-ua="email" type="email" value="${esc(x.email)}" placeholder="name@company.com" autocomplete="off"></label>
@@ -10594,7 +10594,7 @@ function acctBox(d){if(!isAdmin())return '';const self=d.id===S.session.user.id;
   return `<fieldset><legend>Login</legend>${S.acctInfo?`<p class="small" style="margin:0 0 8px">${esc(d.email||'')} · ${off?'<b class="bad-t">Deactivated</b>':u&&!u.confirmed?'<b class="warn-t">Email not confirmed</b>':'Active'}${u&&u.last_sign_in_at?' · last signed in '+fmtShort(String(u.last_sign_in_at).slice(0,10)):u?' · has never signed in':''}</p>`:`<p class="hint">${ACCT_SQL}</p>`}
     <div class="adders" style="margin:0"><button class="btn sm" data-act="ua-reset">Email a password reset link</button><button class="btn sm" data-act="ua-setpw">Set a temporary password</button>${u&&!u.confirmed?'<button class="btn sm" data-act="ua-confirm">Confirm their email</button>':''}
       ${self||d.is_dev?'':`<button class="btn sm" data-act="ua-active" data-v="${off?1:0}">${off?'Reactivate':'Deactivate'}</button><button class="btn sm danger${x.armDel?' arm':''}" data-act="ua-del">${x.armDel?'Click again — this can’t be undone':'Delete account'}</button>`}</div>
-    ${x.newPw?`<div class="notice" style="margin-top:10px">New temporary password: <b class="ua-pw">${esc(x.newPw)}</b> — it isn’t shown again.</div>`:''}
+    ${x.newPw?`<div class="notice" style="margin-top:10px">New temporary password: <b class="ua-pw">${esc(x.newPw)}</b> — it isn’t shown again.</div>${uaMailHtml(d.email,d.full_name||d.name,x.newPw,true)}`:''}
     ${self||d.is_dev?'':'<p class="hint">Deactivate blocks sign-in and removes their access but keeps the account and everything they did. Delete removes the login for good; their bids, notes and history stay.</p>'}</fieldset>`}
 FOCUS_ATTRS.push('data-ua');
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.tagName==='SELECT')return;const a=t.dataset.act;if(!a.startsWith('ua-')||!isAdmin())return;const d=M&&M.kind==='access'?M.draft:null;
@@ -10606,7 +10606,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
     case 'ua-copy':{const x=M.done;const txt=`${APP_NAME||'Bid pipeline'}\n${location.origin+location.pathname}\nEmail: ${x.email}\nTemporary password: ${x.pw}`;(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Copied')).catch(()=>toast('Couldn’t copy — select the text and copy it by hand.'));break}
     case 'ua-reset':if(d)sb.auth.resetPasswordForEmail(d.email,{redirectTo:location.origin+location.pathname}).then(({error})=>toast(error?acctErr(error):`Reset link sent to ${d.email}`));break;
     case 'ua-setpw':{if(!d)break;const pw=prompt('Temporary password (at least 8 characters)',tempPassword());if(pw===null)break;if(String(pw).length<8){toast('The password needs at least 8 characters.');break}
-      run(sb.rpc('admin_set_password',{p_id:d.id,p_password:String(pw)})).then(()=>{M.newPw=String(pw);renderModal();toast('Password changed. They’ll choose their own at next sign-in.')}).catch(er=>toast(acctErr(er)));break}
+      run(sb.rpc('admin_set_password',{p_id:d.id,p_password:String(pw)})).then(()=>{M.newPw=String(pw);M.uaMail=null;M.uaSent=false;renderModal();toast('Password changed. They’ll choose their own at next sign-in.')}).catch(er=>toast(acctErr(er)));break}
     case 'ua-confirm':if(d)run(sb.rpc('admin_finish_user',{p_id:d.id,p_name:null,p_role:null,p_title:null})).then(after).then(()=>toast('Email confirmed')).catch(er=>toast(acctErr(er)));break;
     case 'ua-active':{if(!d)break;const on=t.dataset.v==='1';run(sb.rpc('admin_set_active',{p_id:d.id,p_active:on})).then(after).then(()=>{const p=S.profiles.find(x=>x.id===d.id);if(p&&M&&M.kind==='access'){M.draft.role=p.role;renderModal()}toast(on?'Reactivated — now pick their role and save':'Deactivated. They can’t sign in.')}).catch(er=>toast(acctErr(er)));break}
     case 'ua-del':{if(!d)break;if(!M.armDel){M.armDel=true;renderModal();break}run(sb.rpc('admin_delete_user',{p_id:d.id})).then(()=>{closeModal();return after()}).then(()=>toast('Account deleted')).catch(er=>{M.armDel=false;renderModal();toast(acctErr(er))});break}
@@ -15627,9 +15627,14 @@ const WK_SER=[['in','New bids in','var(--info)'],['sub','Bids submitted','var(--
 const wkMon=ds=>{const d=parseD(ds);if(!d)return '';const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`};
 // the day a bid first went out: the submitted date, or the earliest "sent on" date for any GC
 function sentOn(b){if(!isSent(b))return '';const ds=[b.submitted_date,...Object.values(b.client_proposals||{}).map(p=>p&&p.sent_date)].filter(Boolean).map(x=>String(x).slice(0,10)).sort();return ds[0]||''}
-function wkEvents(){const ev=[];S.bids.filter(b=>!b._new&&statOk(b)).forEach(b=>{const i=intakeOf(b);if(i)ev.push({k:'in',d:i,b});
-  const s=sentOn(b);if(s)ev.push({k:isBudget(b)?'bud':'sub',d:s,b,ta:i?bizDays(i,s):null});
-  revShown(b).forEach(r=>{if(+r.rev>0&&r.date)ev.push({k:'rev',d:String(r.date).slice(0,10),b,r})})});return ev}
+// weekly-report adjustments live on the bid (rfq.wk): a different date, Bid ↔ Budget, or left out. The bid's own dates don't change.
+function wkO(b){const r=b&&b.rfq&&typeof b.rfq==='object'?b.rfq:{};return r.wk&&typeof r.wk==='object'?r.wk:{}}
+function wkEvents(withSkipped){const ev=[];S.bids.filter(b=>!b._new&&statOk(b)).forEach(b=>{const o=wkO(b);const i0=intakeOf(b);
+  if(o.in===false){if(withSkipped&&i0)ev.push({k:'in',d:i0,b,skip:true})}else{const i=o.in||i0;if(i)ev.push({k:'in',d:i,b,ed:!!o.in,orig:i0})}
+  const s0=sentOn(b);const k0=isBudget(b)?'bud':'sub';const k=o.kind||k0;const i=o.in||i0;
+  if(o.sent===false){if(withSkipped&&s0)ev.push({k,d:s0,b,skip:true})}else{const sd=o.sent||s0;if(sd)ev.push({k,d:sd,b,ta:i?bizDays(i,sd):null,ed:!!(o.sent||o.kind),orig:s0,origK:k0})}
+  revShown(b).forEach(r=>{if(!(+r.rev>0&&r.date))return;const rk=String(r.rev);const ro=(o.rev||{})[rk];const d0=String(r.date).slice(0,10);
+    if(ro===false){if(withSkipped)ev.push({k:'rev',d:d0,b,r,skip:true})}else ev.push({k:'rev',d:ro||d0,b,r,ed:!!ro,orig:d0})})});return ev}
 function wkRange(endDs,n){const out=[];const e=parseD(wkMon(endDs));for(let i=n-1;i>=0;i--){const d=new Date(e);d.setDate(d.getDate()-7*i);out.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)}return out}
 function weeklyPanel(where){const n=S.wkN||8;const Y=S.year||new Date().getFullYear();const cur=new Date().getFullYear();
   const end=where==='board'&&Y!==cur?`${Y}-12-31`:todayStr();let weeks=wkRange(end,n);if(where==='board')weeks=weeks.filter(w=>{const d=parseD(w);const e=new Date(d);e.setDate(e.getDate()+6);return d.getFullYear()===Y||e.getFullYear()===Y});
@@ -15643,15 +15648,14 @@ function weeklyPanel(where){const n=S.wkN||8;const Y=S.year||new Date().getFullY
   const legend=`<span class="legend">${WK_SER.map(([k,l,c])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')}</span>`;
   const avg=k=>(tot[k]/Math.max(1,weeks.length)).toFixed(1);
   const chart=`<div class="wk-chart" style="--n:${weeks.length}">${weeks.map(w=>{const x=by[w];const t=WK_SER.map(([k,l])=>`${l}: ${x[k].length}`).join(', ');
-    return `<button class="wk-col${w===thisW?' now':''}${w===pick?' on':''}" data-act="wk-pick" data-v="${w}" title="Week of ${fmtShort(w)}: ${t}"><div class="wk-bars">${WK_SER.map(([k,,c])=>`<i style="height:${x[k].length/mx*100}%;background:${c}">${x[k].length&&weeks.length<=13?`<b>${x[k].length}</b>`:''}</i>`).join('')}</div><span>${weeks.length>26&&weeks.indexOf(w)%4?'':lab(w)}</span>${weeks.length<=26?(()=>{const v=taOf([...x.sub,...x.bud]);return `<em class="wk-tad" title="Avg turnaround for proposals sent this week">${v==null?'&nbsp;':'⏱ '+Math.round(v)+'d'}</em>`})():''}</button>`}).join('')}</div>`;
+    return `<button class="wk-col${w===thisW?' now':''}${w===pick?' on':''}${wkChecked(w)?' ok':''}" data-act="wk-pick" data-v="${w}" title="Week of ${fmtShort(w)}: ${t}"><div class="wk-bars">${WK_SER.map(([k,,c])=>`<i style="height:${x[k].length/mx*100}%;background:${c}">${x[k].length&&weeks.length<=13?`<b>${x[k].length}</b>`:''}</i>`).join('')}</div><span>${weeks.length>26&&weeks.indexOf(w)%4?'':lab(w)}</span>${weeks.length<=26?(()=>{const v=taOf([...x.sub,...x.bud]);return `<em class="wk-tad" title="Avg turnaround for proposals sent this week">${v==null?'&nbsp;':'⏱ '+Math.round(v)+'d'}</em>`})():''}</button>`}).join('')}</div>`;
   const allSent=k=>weeks.flatMap(w=>by[w][k]);
   const taAll=taOf([...allSent('sub'),...allSent('bud')]),taSub=taOf(allSent('sub')),taBud=taOf(allSent('bud'));const dd=v=>v==null?'—':`${v} day${v===1?'':'s'}`;
   const open=S.bids.filter(b=>live(b)&&!b._new&&!isSent(b)&&!DECIDED.includes(b.status)).map(inHouse).filter(Boolean);const taOpen=open.length?Math.round(open.reduce((a,x)=>a+x.n,0)/open.length):null;
   const sums=`<div class="wk-sums">${WK_SER.map(([k,l,c])=>`<div><i style="background:${c}"></i><b class="num">${tot[k]}</b><span class="small dim">${l.toLowerCase()} · ${avg(k)}/wk</span></div>`).join('')}
     <div class="wk-ta" title="Business days (Mon–Fri) from intake to the day the proposal first went out, for proposals sent in these weeks"><i></i><b class="num">${dd(taAll)}</b><span class="small dim">avg turnaround, intake to sent (business days)</span><span class="small dim">Bids ${dd(taSub)} · Budgets ${dd(taBud)}${taOpen!=null?` · ${open.length} open, avg ${taOpen}d in house so far`:''}</span></div></div>`;
-  let detail='';if(pick){const x=by[pick];const row=(e)=>`<li><button class="linkish" data-act="open-bid" data-id="${e.b.id}">${esc(e.b.name)}</button> <span class="dim small">${fmtShort(e.d)}${e.r?` · Rev ${e.r.rev}${e.r.reason?' · '+esc(e.r.reason):''}`:''}${e.ta!=null?` · ${e.ta}d turnaround`:''}</span></li>`;
-    detail=`<div class="wk-detail"><div class="wk-dh"><b>Week of ${fmtShort(pick)}</b><button class="btn sm ghost" data-act="wk-pick" data-v="">Close</button></div><div class="wk-dg">${WK_SER.map(([k,l,c])=>`<div><div class="small"><i class="wk-dot" style="background:${c}"></i><b>${l}</b> (${x[k].length})</div>${x[k].length?`<ul>${x[k].map(row).join('')}</ul>`:'<div class="small dim">None</div>'}</div>`).join('')}</div></div>`}
-  const sub=where==='board'&&Y!==cur?`${Y}, by week`:'By week, newest on the right · click a week to see the bids';
+  let detail='';if(pick)detail=wkDetail(pick,by[pick]);
+  const sub=where==='board'&&Y!==cur?`${Y}, by week`:'By week, newest on the right · click a week to check and fix what landed where';
   return `<div class="sec wide"${where==='board'?' style="margin:0"':''}><div class="sec-h"><h2>Weekly bid activity</h2><span>${sub}</span></div><div class="panel pad"><div class="wk-top">${legend}${seg}</div>${chart}${sums}${detail}</div></div>`}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
   if(a==='wk-n'){S.wkN=+t.dataset.v;try{localStorage.setItem('bp-wkn',t.dataset.v)}catch(err){}render()}else if(a==='wk-pick'){S.wkPick=t.dataset.v===S.wkPick?null:(t.dataset.v||null);render()}});
@@ -18489,3 +18493,48 @@ function mbQuoteVendor(r,b){const req=[...new Set((b.quotes||[]).filter(q=>q.sta
     const co=String(v.company||'').toLowerCase().replace(/\b(inc|llc|co|corp|company|the|ltd|lp)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();if(co.length>3&&text.includes(' '+co+' '))sc+=4;
     const w=co.split(' ').filter(x=>x.length>3);if(w.length&&froms.some(e=>w.some(x=>(e.split('@')[1]||'').includes(x))))sc+=3;return sc};
   const L=req.map(v=>({v,sc:score(v)})).filter(x=>x.sc>=3).sort((a,b)=>b.sc-a.sc);if(!L.length)return null;if(L[1]&&L[1].sc===L[0].sc)return null;return L[0].v.id}
+/* new account / new temporary password: email the login straight to the person from your Outlook */
+function uaMailDef(email,name,pw,reset){const first=String(name||'').trim().split(' ')[0];const co=S.settings.general?.companyName||CFG.companyName||'';const app=(co?co+' ':'')+(APP_NAME||'Bid Pipeline');
+  return {subject:reset?`Your new ${app} password`:`Your ${app} login`,
+    body:`${first?'Hi '+first:'Hello'},\n\n${reset?`Here’s a new temporary password for ${app}.`:`Your account for ${app} is ready.`}\n\nWebsite: ${location.origin+location.pathname}\nEmail: ${email}\nTemporary password: ${pw}\n\nThe first time you sign in, it’ll ask you to choose your own password.\n\nThanks,\n${myName()}`}}
+function uaMailHtml(email,name,pw,reset){const x=M;const m=x.uaMail||(x.uaMail=uaMailDef(email,name,pw,reset));
+  return `<fieldset><legend>Email it to ${esc(String(name||email).split(' ')[0])}</legend>
+    <label class="f">To<input class="field" value="${esc(email)}" disabled></label><label class="f">Subject<input class="field" data-uam="subject" value="${esc(m.subject)}"></label><label class="f">Message<textarea class="field" data-uam="body" rows="10">${esc(m.body)}</textarea></label>
+    <div class="adders">${msTok()?`<button class="btn primary" data-act="ua-mail-send" data-to="${esc(email)}"${x.uaBusy?' disabled':''}>${x.uaBusy?'Sending…':x.uaSent?'✓ Sent · send again':'✉ Send now'}</button>`:''}<button class="btn${msTok()?'':' primary'}" data-act="ua-mail-open" data-to="${esc(email)}">Open in my email</button></div>
+    <p class="hint">${msTok()?'Sends from your Outlook.':'Connect Microsoft on My profile to send it from here.'} The password is temporary: they have to change it the first time they sign in.</p></fieldset>`}
+document.addEventListener('input',e=>{const t=e.target;if(!M||!t.dataset||t.dataset.uam==null)return;M.uaMail[t.dataset.uam]=t.value});
+FOCUS_ATTRS.push('data-uam');
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t||!M)return;const a=t.dataset.act;if(a!=='ua-mail-send'&&a!=='ua-mail-open')return;const m=M.uaMail;if(!m)return;const to=t.dataset.to;
+  if(a==='ua-mail-open'){location.href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;return}
+  M.uaBusy=true;renderModal();try{await msSendNow({to:[to],subject:m.subject,text:m.body});M.uaSent=true;toast(`Login emailed to ${to}`)}catch(er){toast(errMsg(er))}M.uaBusy=false;renderModal()});
+/* ----- weekly bid activity: check and fix a week ----- */
+function wkCan(){return can('bids','edit')||isAdmin()}
+function wkChecked(w){let best=null;(S.fun_stats||[]).filter(r=>r.key==='wk_checked'&&r.data&&r.data.weeks&&r.data.weeks[w]).forEach(r=>{const x=r.data.weeks[w];if(!best||String(x.at)>String(best.at))best=x});return best}
+function wkDetail(w,x){const ed=wkCan();const end=addDays(w,6);const skipped=wkEvents(true).filter(e=>e.skip&&wkMon(e.d)===w);const ck=wkChecked(w);
+  const row=e=>{const id=e.b.id;const key=e.k==='rev'?'rev:'+e.r.rev:e.k==='in'?'in':'sent';
+    return `<li class="wk-li${e.ed?' ed':''}"><div class="wk-l1"><button class="linkish" data-act="open-bid" data-id="${id}">${esc(e.b.name)}</button>${e.ed?`<span class="wk-edb" title="${esc(e.orig?'Was '+fmtShort(e.orig)+(e.origK&&e.origK!==e.k?(e.origK==='bud'?', a budget':', a bid'):''):'Added to this week')}">adjusted</span>`:''}</div>
+      <div class="wk-l2 small dim">${e.r?`Rev ${esc(e.r.rev)}${e.r.reason?' · '+esc(e.r.reason):''} · `:''}${e.ta!=null?`${e.ta}d turnaround · `:''}${esc(clientsLine(e.b,1).replace(/<[^>]+>/g,''))}</div>
+      ${ed?`<div class="wk-l3"><input type="date" class="field sm" value="${esc(e.d)}" data-wkdate="${id}" data-wkkey="${key}" title="Count it on a different day">${e.k==='sub'||e.k==='bud'?`<button class="linkbtn small" data-act="wk-kind" data-id="${id}" data-v="${e.k==='sub'?'bud':'sub'}">${e.k==='sub'?'It’s a budget':'It’s a bid'}</button>`:''}<button class="linkbtn small" data-act="wk-skip" data-id="${id}" data-key="${key}">Leave out</button>${e.ed?`<button class="linkbtn small" data-act="wk-undo" data-id="${id}" data-key="${key}">Undo</button>`:''}</div>`:''}</li>`};
+  const addable=k=>S.bids.filter(b=>!b._new&&statOk(b)&&!x[k].some(e=>e.b.id===b.id)).sort((a,b)=>String(a.name).localeCompare(b.name));
+  return `<div class="wk-detail"><div class="wk-dh"><b>Week of ${fmtShort(w)} – ${fmtShort(end)}</b>${ck?`<span class="wk-ck">✓ Checked by ${esc(ck.name||'someone')} ${new Date(ck.at).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</span>`:''}<span class="mb-sp"></span>
+      ${ed?`<button class="btn sm${ck?'':' primary'}" data-act="wk-check" data-v="${w}">${ck?'Check it again':'✓ Mark this week checked'}</button>`:''}<button class="btn sm ghost" data-act="wk-pick" data-v="">Close</button></div>
+    ${ed?'<p class="small dim" style="margin:0 0 8px">Fix what counts this week: change the day it counts, switch bid ↔ budget, leave it out, or add a bid that’s missing. This only changes the weekly report; the bid itself isn’t changed.</p>':''}
+    <datalist id="wk-bids">${S.bids.filter(b=>!b._new&&statOk(b)).sort((a,b)=>String(a.name).localeCompare(b.name)).map(b=>`<option value="${esc(b.name)}"></option>`).join('')}</datalist>
+    <div class="wk-dg">${WK_SER.map(([k,l,c])=>`<div><div class="small"><i class="wk-dot" style="background:${c}"></i><b>${l}</b> (${x[k].length})</div>${x[k].length?`<ul class="wk-ul">${x[k].map(row).join('')}</ul>`:'<div class="small dim">None</div>'}
+      ${ed&&k!=='rev'?`<input class="field sm wk-add" list="wk-bids" data-wkadd="${k}" data-wk="${w}" placeholder="+ Add a bid to this week">`:''}</div>`).join('')}</div>
+    ${skipped.length?`<div class="wk-skipped small"><b>Left out of this week:</b> ${skipped.map(e=>`<span>${esc(e.b.name)} <span class="dim">(${(WK_SER.find(z=>z[0]===e.k)||[])[1]||''})</span>${ed?` <button class="linkbtn small" data-act="wk-undo" data-id="${e.b.id}" data-key="${e.k==='rev'?'rev:'+e.r.rev:e.k==='in'?'in':'sent'}">Put back</button>`:''}</span>`).join(' · ')}</div>`:''}</div>`}
+async function wkSet(b,fn){const r={...(b.rfq&&typeof b.rfq==='object'?b.rfq:{})};const wk=JSON.parse(JSON.stringify(wkO(b)));fn(wk);if(wk.rev&&!Object.keys(wk.rev).length)delete wk.rev;r.wk=wk;
+  await run(sb.from('bids').update({rfq:r}).eq('id',b.id));b.rfq=r;try{localStorage.setItem('rfq:'+b.id,JSON.stringify(r))}catch(e){}render()}
+function wkPut(wk,key,v){if(key.startsWith('rev:')){wk.rev=wk.rev||{};if(v===undefined)delete wk.rev[key.slice(4)];else wk.rev[key.slice(4)]=v}else if(v===undefined)delete wk[key];else wk[key]=v}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;if(!['wk-kind','wk-skip','wk-undo','wk-check'].includes(a)||!wkCan())return;
+  try{if(a==='wk-check'){const w=t.dataset.v;const mine=(S.fun_stats||[]).find(r=>r.key==='wk_checked'&&r.user_id===myId());const data={weeks:{...((mine&&mine.data&&mine.data.weeks)||{}),[w]:{at:new Date().toISOString(),name:myName()}}};
+      await run(sb.from('fun_stats').upsert({user_id:myId(),key:'wk_checked',value:0,data,updated_at:new Date().toISOString()},{onConflict:'user_id,key'}));await loadTable('fun_stats');render();toast('Week marked checked');return}
+    const b=byId(S.bids,t.dataset.id);if(!b)return;
+    if(a==='wk-kind')await wkSet(b,wk=>{const k0=isBudget(b)?'bud':'sub';if(t.dataset.v===k0)delete wk.kind;else wk.kind=t.dataset.v});
+    else if(a==='wk-skip')await wkSet(b,wk=>wkPut(wk,t.dataset.key,false));
+    else if(a==='wk-undo')await wkSet(b,wk=>{wkPut(wk,t.dataset.key,undefined);if(t.dataset.key==='sent')delete wk.kind});
+    toast(a==='wk-skip'?'Left out of the weekly report':a==='wk-undo'?'Back to how the bid has it':'Switched')}catch(er){toast(errMsg(er))}});
+document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset||!wkCan())return;
+  try{if(t.dataset.wkdate!=null){const b=byId(S.bids,t.dataset.wkdate);if(!b||!t.value)return;await wkSet(b,wk=>wkPut(wk,t.dataset.wkkey,t.value));if(wkMon(t.value)!==S.wkPick)toast(`Moved to the week of ${fmtShort(wkMon(t.value))}`);return}
+    if(t.dataset.wkadd!=null){const b=S.bids.find(x=>!x._new&&x.name===t.value);if(!b)return;const k=t.dataset.wkadd,w=t.dataset.wk;
+      await wkSet(b,wk=>{if(k==='in')wk.in=w;else{wk.sent=w;const k0=isBudget(b)?'bud':'sub';if(k!==k0)wk.kind=k;else delete wk.kind}});toast(`${b.name} added. Change its day if it wasn’t Monday.`)}}catch(er){toast(errMsg(er))}});
