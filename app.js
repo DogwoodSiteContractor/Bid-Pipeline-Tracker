@@ -477,7 +477,7 @@ function renderTop(){setTimeout(()=>{presPaint();presTrack(false)},0);
 }
 
 // When the top bar is too narrow, tuck the last nav items into a “More” menu instead of cutting them off
-function navFit(){const nav=$('#top .nav'),more=$('#top .nav-more');if(!nav||!more)return;const menu=more.querySelector('.nav-menu');const btns=[...nav.querySelectorAll('button')];
+function navFit(){const nav=$('#top .nav'),more=$('#top .nav-more');if(!nav||!more)return;if(document.documentElement.classList.contains('nav-left')&&window.innerWidth>800){[...nav.querySelectorAll('button')].forEach(b=>b.hidden=false);more.hidden=true;return}const menu=more.querySelector('.nav-menu');const btns=[...nav.querySelectorAll('button')];
   btns.forEach(b=>b.hidden=false);more.hidden=true;menu.hidden=true;menu.innerHTML='';if(window.innerWidth<=800||nav.scrollWidth<=nav.clientWidth+1)return;
   more.hidden=false;const tucked=[];for(let i=btns.length-1;i>0&&nav.scrollWidth>nav.clientWidth+1;i--){if(btns[i].classList.contains('on'))continue;btns[i].hidden=true;tucked.unshift(btns[i])}
   menu.innerHTML=tucked.map(b=>`<button role="menuitem" data-act="nav" data-v="${b.dataset.v}">${b.textContent}</button>`).join('');more.querySelector('.nav-morebtn').classList.toggle('on',false)}
@@ -9957,7 +9957,7 @@ function funProfile(){const F=S.fun;const me=crewOf(myId())||{id:myId(),full_nam
   const dirty=JSON.stringify(d)!==JSON.stringify({full_name:S.profile.full_name||'',title:S.profile.title||'',phone:S.profile.phone||'',profile:S.profile.profile||{}});
   const inp=(k,l,ph,max)=>`<label class="f">${l}<input class="field" id="pf-${k}" data-pf="${k}" value="${esc(k in d&&k!=='profile'?d[k]:pr[k]||'')}" placeholder="${esc(ph||'')}" maxlength="${max||60}"></label>`;
   const sw=(k,list,cur)=>`<div class="swatches">${list.map(c=>`<button class="${(cur||list[0])===c?'on':''}" style="background:${c}" data-act="pf-set" data-k="${k}" data-v="${c}" aria-label="${c}"></button>`).join('')}</div>`;
-  return `${msPanel()}<div class="grid2 pf-grid"><div class="panel pad"><div class="sec-h" style="margin-top:0"><h2>My profile</h2><span>${dirty?'Unsaved changes':'What the crew sees'}</span></div>
+  return `${navPosPanel()}${msPanel()}<div class="grid2 pf-grid"><div class="panel pad"><div class="sec-h" style="margin-top:0"><h2>My profile</h2><span>${dirty?'Unsaved changes':'What the crew sees'}</span></div>
     <div class="fg">${inp('full_name','Name','','80')}${inp('title','Title / position','e.g. Senior estimator','80')}${inp('phone','Phone','','40')}${inp('hometown','Hometown','')}</div>
     <div class="fg"><label class="f s4">Tagline<input class="field" id="pf-tagline" data-pf="tagline" value="${esc(pr.tagline||'')}" placeholder="e.g. Measure twice, dig once" maxlength="80"></label>
       <label class="f s4">About me<textarea class="field" id="pf-about" data-pf="about" rows="3" maxlength="400" placeholder="A few lines about you">${esc(pr.about||'')}</textarea></label></div>
@@ -18654,3 +18654,9 @@ function mbSaveRows(r,b,X){const atts=mbAtts(r);if(!X.items)return '';const mult
       <div class="mb-svn"><span class="small dim">Into</span>${it.dest?`<span class="mb-destp">📁 ${it.dest.label.map(esc).join(' <span class="dim">›</span> ')}</span>`:'<span class="warn-t small">No folder</span>'}<button class="btn sm ghost" data-act="mb-dest" data-i="${i}">Choose…</button>${it.dest&&it.dest.why?`<span class="small dim">${esc(it.dest.why)}</span>`:''}</div></div>`}).join('')}</div>`}
 document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset||t.dataset.mbv==null||!M||!M.mbSave||!M.mbSave.items)return;const X=M.mbSave;const it=X.items[+t.dataset.mbv];if(!it)return;const row=(S.mb||[]).find(x=>x.id===X.id);const b=M.draft;
   it.vid=t.value||null;mbNamesFor(X,mbAtts(row));if(!it.destSet){try{it.dest=await mbDestFor(b,row.kind,it.vid,X.cache||(X.cache={}))}catch(er){}}renderModal()});
+/* menu bar position: along the top (default) or down the left side. Saved on this computer. */
+function navPos(){try{return localStorage.getItem('bp-navpos')==='left'?'left':'top'}catch(e){return 'top'}}
+function navPosApply(){document.documentElement.classList.toggle('nav-left',navPos()==='left');if(typeof navFit==='function')setTimeout(navFit,0)}
+navPosApply();
+function navPosPanel(){const v=navPos();return `<div class="panel pad navpos"><b>Menu bar</b><span class="small dim">Where the main menu sits on your screen. Saved on this computer.</span><div class="seg">${[['top','Along the top'],['left','Down the left side']].map(([k,l])=>`<button class="${v===k?'on':''}" data-act="navpos" data-v="${k}">${l}</button>`).join('')}</div></div>`}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act=navpos]');if(!t)return;try{localStorage.setItem('bp-navpos',t.dataset.v)}catch(er){}navPosApply();render();toast(t.dataset.v==='left'?'Menu moved to the left side':'Menu moved to the top')});
