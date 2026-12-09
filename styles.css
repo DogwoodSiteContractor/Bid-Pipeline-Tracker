@@ -4128,3 +4128,6 @@ button.ibx-chip{cursor:pointer;font:inherit}button.ibx-chip:hover{border-color:v
 .em-filepick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
 .em-chip .em-chipv{background:none;border:0;padding:0;color:var(--ink);cursor:pointer;max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-chip .em-chipv small{color:var(--ink-3);margin-left:4px}
+.sp-th{background:none;border:0;padding:0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer}.sp-th.on{color:var(--accent)}
+.sp-pickbox .sp-row{grid-template-columns:minmax(200px,1fr) 100px 0 80px 80px}
+.sp-pickbox .sp-row>span:nth-child(4){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
