@@ -4112,3 +4112,4 @@ button.ibx-chip{cursor:pointer;font:inherit}button.ibx-chip:hover{border-color:v
 .av-pdf{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px;background:#525659}
 .av-page{background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.35);flex:none}
 .av-zoom{display:inline-flex;align-items:center;gap:4px}.av-zoom #av-zl{min-width:40px;text-align:center}
+.mb-askq{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--warn)}

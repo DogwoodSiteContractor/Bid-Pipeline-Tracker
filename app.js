@@ -17987,7 +17987,7 @@ function mbKind(o,isVendor){const s=mbSubj(o.subject).toLowerCase();const t=s+' 
   if(/\brevis(ed|ion|ions)\b|\brev\.?\s?\d+\b|\bre-?issued?\b|\bupdated (plans|drawings|sheets|set|civils?)\b|\bsuperseded?\b/.test(t))return 'revisions';
   if(isVendor)return 'quotes';
   if(/\brfis?\b|\bquestions?\b|\bclarifications?\b/.test(s))return 'rfis';
-  if(/\b(quote|quotes|quotation|pricing|our (number|price|proposal)|bid form|price)\b/.test(s))return 'quotes';
+  if(/\b(quote|quotes|quotation|pricing|our (number|price|proposal|bid)|bid form|price|bid (for|attached))\b/.test(s))return 'quotes';
   if(/\b(plans?|drawings?|civil set|bid (docs|documents|set|package)|plan room|invitation to bid|invite to bid|invited to bid|itb|buildingconnected|procore|planhub|isqft|specs|specifications|cad files?)\b/.test(t))return 'plans';
   return 'other'}
 
@@ -18164,7 +18164,7 @@ function mbRead(r,b,work){const c=(S.mbC||{})[r.id]||{loading:true};const X=M&&M
   const save=X?`<div class="mb-save"><b>Save attachments</b>${folder?`<div class="mb-save-l">${atts.map((x,i)=>`<label class="check"><input type="checkbox" data-mbatt="${i}"${X.skip&&X.skip[i]?'':' checked'}> <span>${esc(x.a.name)} <span class="dim small">${x.a.size?emSize(x.a.size):''}</span></span></label>`).join('')}</div>
       <div class="mb-dest"><span class="f-lab">Into</span>${X.finding?'<span class="dim small">Finding the right folder…</span>':X.dest?`<span class="mb-destp">📁 ${X.dest.label.map(esc).join(' <span class="dim">›</span> ')}</span>`:'<span class="warn-t small">No folder picked</span>'}<button class="btn sm" data-act="mb-dest"${X.finding?' disabled':''}>Choose folder…</button></div>
       ${X.dest&&X.dest.why?`<div class="small dim">${esc(X.dest.why)}</div>`:''}
-      <div class="adders"><button class="btn sm primary" data-act="mb-save-go"${X.busy||!X.dest?' disabled':''}>${X.busy?'Saving…':'Save'}</button><button class="btn sm ghost" data-act="mb-save-x">${X.done?'Close':'Cancel'}</button></div>${X.msg?`<div class="small ${X.err?'bad-t':'dim'}">${esc(X.msg)}</div>`:''}`
+      <div class="adders"><button class="btn sm primary" data-act="mb-save-go"${X.busy||!X.dest?' disabled':''}>${X.busy?'Saving…':'Save'}</button><button class="btn sm ghost" data-act="mb-save-x">${X.done?'Close':'Cancel'}</button></div>${X.msg?`<div class="small ${X.err?'bad-t':'dim'}">${esc(X.msg)}</div>`:''}${X.askQ&&b?`<div class="mb-askq"><span class="small"><b>Whose quote is this?</b> Mark it received:</span>${[...new Set((b.quotes||[]).filter(q=>q.status==='Requested'&&q.vendor_id).map(q=>q.vendor_id))].map(id=>`<button class="btn sm" data-act="mb-qpick" data-id="${r.id}" data-v="${id}">${esc((byId(S.vendors,id)||{}).company||'Vendor')}</button>`).join('')}</div>`:''}`
       :`<p class="small">This bid doesn’t have a project folder yet.</p>${work&&msTok()?'<button class="btn sm primary" data-act="fold-pick">Choose the folder in SharePoint</button>':''}`}</div>`:'';
   const saved=r.saved_at?`<p class="small dim">Attachments saved to the project folder by ${esc(r.saved_by||'')} ${fmtShort(String(r.saved_at).slice(0,10))}</p>`:'';
   const nudge=b?mbNudge(r,b,work):'';
@@ -18177,7 +18177,7 @@ function mbAddNum(s){const m=String(s||'').match(/add(?:endum)?\.?\s*(?:no\.?|nu
 function mbNudge(r,b,work){if(!work||r.status!=='filed'||r.bid_id!==b.id||r.direction==='out')return '';
   if(r.kind==='addenda'){const n=mbAddNum(r.subject);const have=n&&(b.addenda||[]).some(x=>+x.number===n);if(have)return '';
     return `<div class="mb-nudge"><b>${n?'Addendum '+n+' isn’t':'This addendum isn’t'} on the bid’s addenda list yet</b><span class="mb-sp"></span><button class="btn sm" data-act="mb-addad" data-id="${r.id}">Log ${n?'Addendum '+n:'it'}</button>${(b.quotes||[]).some(qAsked)?'<button class="btn sm ghost" data-act="rfq-start" title="Send the addendum to the vendors who are pricing this">Send to vendors…</button>':''}</div>`}
-  if(r.kind==='quotes'&&r.vendor_id){const i=(b.quotes||[]).findIndex(q=>q.vendor_id===r.vendor_id&&q.status==='Requested');if(i<0)return '';const v=byId(S.vendors,r.vendor_id);
+  const qv=r.kind==='quotes'?mbQuoteVendor(r,b):null;if(qv){const i=(b.quotes||[]).findIndex(q=>q.vendor_id===qv&&q.status==='Requested');if(i<0)return '';const v=byId(S.vendors,qv);
     return `<div class="mb-nudge"><b>${esc((v&&v.company)||'This vendor')}’s quote is still marked Requested</b><span class="mb-sp"></span><button class="btn sm" data-act="mb-qrcv" data-id="${r.id}">Mark received</button></div>`}
   return ''}
 
@@ -18237,13 +18237,14 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     case 'mb-save-go':{const X=M.mbSave;const row=(S.mb||[]).find(x=>x.id===X.id);if(!row)return;const b=M.draft;const atts=mbAtts(row).filter((_,i)=>!(X.skip&&X.skip[i]));if(!atts.length){toast('Tick at least one file');return}
       X.busy=true;X.err=false;X.msg='';renderModal();
       try{const tg=X.dest;if(!tg)throw new Error('Choose a folder first.');let n=0;for(const x of atts){X.msg=`Saving ${x.a.name}…`;renderModal();await emUpload(tg,x.a.name,await mbBlob(row,x));n++}
-        try{localStorage.setItem('mb-dest:'+b.id+':'+row.kind,JSON.stringify({drive:tg.drive,id:tg.id,label:tg.label}))}catch(er){}
-        const qr=await mbQuoteIn(b.id,row.vendor_id||mbVendorOf(row.from_email),String(row.received_at).slice(0,10),row.kind);
+        try{localStorage.setItem(mbDestKey(row,b),JSON.stringify({drive:tg.drive,id:tg.id,label:tg.label}))}catch(er){}
+        const vid=row.kind==='quotes'?mbQuoteVendor(row,b):null;if(vid&&row.vendor_id!==vid){row.vendor_id=vid;sb.from('bid_mail').update({vendor_id:vid}).eq('id',row.id).then(()=>{})}
+        const qr=vid?await mbQuoteIn(b.id,vid,String(row.received_at).slice(0,10),row.kind):'';X.askQ=row.kind==='quotes'&&!vid&&(b.quotes||[]).some(q=>q.status==='Requested');
         X.msg=`✓ Saved ${n} file${n===1?'':'s'} to ${tg.label.slice(-2).join(' › ')}.${qr?' '+qr:''}`;X.done=true;const p={saved_at:new Date().toISOString(),saved_by:myName()};Object.assign(row,p);sb.from('bid_mail').update(p).eq('id',row.id).then(()=>{})}
       catch(er){X.err=true;X.msg=errMsg(er)}X.busy=false;renderModal();break}
     case 'mb-addad':{const b=M.draft;const n=mbAddNum(r.subject)||(b.addenda||[]).reduce((m,x)=>Math.max(m,+x.number||0),0)+1;b.addenda=b.addenda||[];if(b.addenda.some(x=>+x.number===n)){toast(`Addendum ${n} is already on the list`);return}
       b.addenda.push({id:newId(),number:n,date:String(r.received_at).slice(0,10),description:String(r.subject||'').slice(0,200),priced:false,acknowledged:false});renderModal();toast(`Addendum ${n} added to the bid’s addenda. It saves with the bid.`);break}
-    case 'mb-qrcv':{const b=M.draft;const q=(b.quotes||[]).find(q=>q.vendor_id===r.vendor_id&&q.status==='Requested');if(!q)return;q.status='Received';q.received_date=String(r.received_at).slice(0,10);renderModal();toast('Quote marked received. It saves with the bid.');break}
+    case 'mb-qrcv':case 'mb-qpick':{const b=M.draft;const vid=a==='mb-qpick'?t.dataset.v:mbQuoteVendor(r,b);if(!vid)return;const msg=await mbQuoteIn(b.id,vid,String(r.received_at).slice(0,10),'quotes');if(r.vendor_id!==vid){r.vendor_id=vid;sb.from('bid_mail').update({vendor_id:vid}).eq('id',r.id).then(()=>{})}if(M.mbSave)M.mbSave.askQ=false;renderModal();toast(msg?msg+' It saves with the bid.':'Already marked received');break}
   }}catch(er){toast(errMsg(er));mbPaint()}});
 document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset)return;
   try{if(t.dataset.mbkind){const r=(S.mb||[]).find(x=>x.id===t.dataset.mbkind);if(!r)return;await mbSetKind(r,t.value);mbPaint();toast('Type changed');return}
@@ -18442,12 +18443,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
 var MB_DEST_RX={plans:/plan|drawing|civil|bid ?doc/i,addenda:/addend/i,revisions:/revis|rev\b/i,quotes:/quote|pricing|sub ?bid|vendor/i,rfis:/rfi|question/i,results:/result|award|bid ?tab/i,other:/corresp|misc|email/i};
 function mbDestLabel(path){const p=(path||[]).filter(Boolean);return p.length>3?p.slice(-3):p}
 function mbNameFit(a,b){const n=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();a=n(a);b=n(b);if(!a||!b)return false;return a===b||a.includes(b)||b.includes(a)||a.split(' ').filter(w=>w.length>3).some(w=>b.split(' ').includes(w))}
-async function mbDestGuess(r,b){try{const k=localStorage.getItem('mb-dest:'+b.id+':'+r.kind);if(k){const d=JSON.parse(k);if(d&&d.id)return {...d,why:'The folder you used last time for this bid.'}}}catch(e){}
+function mbDestKey(r,b){const v=r.kind==='quotes'?(mbQuoteVendor(r,b)||r.vendor_id):null;return 'mb-dest:'+b.id+':'+r.kind+(v?':'+v:'')}
+async function mbDestGuess(r,b){try{const k=localStorage.getItem(mbDestKey(r,b));if(k){const d=JSON.parse(k);if(d&&d.id)return {...d,why:'The folder you used last time for this bid.'}}}catch(e){}
   const root=await emSpTarget({bid:'__link',link:rfqOf(b).folder,sub:''});const rootName=rfqOf(b).folderName||'Project folder';
   const kids=async id=>((await msJ(`/drives/${root.drive}/items/${id}/children?$select=id,name,folder&$top=200`)).value||[]).filter(x=>x.folder);
   const top=await kids(root.id);const rx=MB_DEST_RX[r.kind];const hit=rx&&top.find(x=>rx.test(x.name));
   if(!hit)return {drive:root.drive,id:root.id,label:[rootName],why:`No ${MB_SUB[r.kind]||''} folder found, so it goes in the project folder. Choose a folder to change it.`};
-  if(r.kind==='quotes'){const v=r.vendor_id&&byId(S.vendors,r.vendor_id);const scopes=[...(v&&v.trade?[v.trade]:[]),...((b.quotes||[]).filter(q=>q.vendor_id===r.vendor_id).flatMap(q=>qScopes(q)))];
+  if(r.kind==='quotes'){const qv=mbQuoteVendor(r,b)||r.vendor_id;const v=qv&&byId(S.vendors,qv);const scopes=[...(v&&v.trade?[v.trade]:[]),...((b.quotes||[]).filter(q=>q.vendor_id===qv).flatMap(q=>qScopes(q)))];
     if(scopes.length){const sub=await kids(hit.id);const s2=sub.find(x=>scopes.some(sc=>mbNameFit(x.name,sc)));if(s2)return {drive:root.drive,id:s2.id,label:[rootName,hit.name,s2.name],why:`Matched ${v?v.company+'’s':'the vendor’s'} scope.`}}}
   return {drive:root.drive,id:hit.id,label:[rootName,hit.name],why:''}}
 // a vendor's quote attachment was saved: flip that vendor's quote on the bid from Requested to Received
@@ -18471,3 +18473,19 @@ async function avPdfDraw(){const doc=AV.doc;const box=document.getElementById('a
     const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.width=(vp.width/dpr)+'px';c.style.height=(vp.height/dpr)+'px';c.className='av-page';box.appendChild(c);
     await pg.render({canvas:c,canvasContext:c.getContext('2d'),viewport:vp}).promise}
   if(doc.numPages>max){const m=document.createElement('p');m.className='small dim';m.textContent=`Showing the first ${max} of ${doc.numPages} pages. Download it to see the rest.`;box.appendChild(m)}}
+/* which vendor on this bid a quote email is from. Group emails carry no sender address on the filing card,
+   so this also looks at the opened email: sender addresses, the sender's company domain, contact names,
+   and the vendor's company name in the email or signature. Only vendors whose quote is still Requested count. */
+function mbQuoteVendor(r,b){const req=[...new Set((b.quotes||[]).filter(q=>q.status==='Requested'&&q.vendor_id).map(q=>q.vendor_id))].map(id=>byId(S.vendors,id)).filter(Boolean);if(!req.length)return null;
+  if(r.vendor_id&&req.some(v=>v.id===r.vendor_id))return r.vendor_id;
+  const c=(S.mbC||{})[r.id]||{};const FREE=/^(gmail|yahoo|outlook|hotmail|icloud|aol|live|msn|comcast|att|bellsouth|me|dogwoodsite)\./;
+  const froms=[r.from_email,...(c.posts||[]).map(p=>emAddr(p.from).address),c.m?emAddr(c.m.from).address:''].map(x=>String(x||'').toLowerCase()).filter(x=>x.includes('@')&&!x.endsWith('@dogwoodsite.com'));
+  const names=[...String(r.from_name||'').split(','),...(c.posts||[]).map(p=>emAddr(p.from).name),c.m?emAddr(c.m.from).name:''].map(x=>String(x||'').toLowerCase().trim()).filter(Boolean);
+  const text=(' '+[r.subject,r.preview,...(c.posts||[]).map(p=>p.body&&p.body.content),c.m&&c.m.body&&c.m.body.content].join(' ').replace(/<[^>]+>/g,' ').toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ');
+  const score=v=>{const j=String(JSON.stringify(v)||'').toLowerCase();let sc=0;
+    if(froms.some(e=>j.includes(e)))sc+=10;
+    if(froms.some(e=>{const d=e.split('@')[1];return d&&!FREE.test(d)&&j.includes('@'+d)}))sc+=6;
+    if(names.some(n=>n.length>3&&(v.contacts||[]).some(x=>String(x.name||'').toLowerCase().trim()===n)||n===String(v.contact_name||'').toLowerCase().trim()))sc+=5;
+    const co=String(v.company||'').toLowerCase().replace(/\b(inc|llc|co|corp|company|the|ltd|lp)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();if(co.length>3&&text.includes(' '+co+' '))sc+=4;
+    const w=co.split(' ').filter(x=>x.length>3);if(w.length&&froms.some(e=>w.some(x=>(e.split('@')[1]||'').includes(x))))sc+=3;return sc};
+  const L=req.map(v=>({v,sc:score(v)})).filter(x=>x.sc>=3).sort((a,b)=>b.sc-a.sc);if(!L.length)return null;if(L[1]&&L[1].sc===L[0].sc)return null;return L[0].v.id}
