@@ -4185,3 +4185,14 @@ html[data-pw=full] .bp-one{max-width:none}
 .mb-svbar{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line,#2a332c);border-radius:8px;margin:6px 0;color:var(--muted,#9aa)}
 .mb-sv.was{opacity:.75}
 .mb-svwas{color:var(--good,#6fbf8a);margin-bottom:2px}
+/* bid summary popup (board) */
+.bs .prog{margin:2px 0 14px}
+.bs-hr{display:flex;align-items:center;gap:10px}
+.bs-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+@media(max-width:700px){.bs-g{grid-template-columns:1fr}}
+.bs-h{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#8a948e);margin-bottom:4px}
+.bs-r{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line,rgba(127,127,127,.18))}
+.bs-r span:last-child{text-align:right}
+.bs-gc{padding:5px 0;border-bottom:1px solid var(--line,rgba(127,127,127,.18))}
+.bs-notes{white-space:pre-wrap}
+.bs-acts{justify-content:flex-end;margin-top:16px}
