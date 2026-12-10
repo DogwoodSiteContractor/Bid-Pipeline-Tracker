@@ -10,25 +10,30 @@ const SCOPE_CLS={'Not Started':'','In Progress':'warn','Complete':'good','N/A':'
 const PROPOSAL_ST=['Not Started','In Progress','Complete','Sent'];
 const PROP_CLS={'Not Started':'','In Progress':'warn','Complete':'good','Sent':'info'};
 // The pipeline, in the order the work happens: invitation in → RFQs out → takeoff → quotes back → build the estimate → check the proposal → send it → decision
-const BID_ST=['Project Created','RFQ Sent','Takeoff','Quotes Received','Estimating','Proposal Review','Submitted','On Hold','Awarded','Not Awarded','No Bid'];
-const BID_ABOUT={'Project Created':'Invitation is in; nothing started yet','RFQ Sent':'Quote requests are out to vendors and subs','Takeoff':'Quantities are being taken off','Quotes Received':'Waiting on vendor and sub quotes, or they’re all in','Estimating':'Building and pricing the estimate','Proposal Review':'Estimate is being checked and the proposal written','Submitted':'Proposal has gone to the GC','On Hold':'Paused','Awarded':'We got it','Not Awarded':'Went to someone else','No Bid':'We passed on it'};
-const BID_CLS={'Project Created':'','RFQ Sent':'st2','Takeoff':'st3','Quotes Received':'st4','Estimating':'warn','Proposal Review':'hot','Submitted':'info','On Hold':'','Awarded':'good','Not Awarded':'bad','No Bid':'na'};
+const BID_ST=['Project Created','RFQ Sent','Takeoff','Takeoff Done','Estimating','Proposal Review','Submitted','On Hold','Awarded','Not Awarded','No Bid'];
+const BID_ABOUT={'Project Created':'Invitation is in; nothing started yet','RFQ Sent':'Quote requests are out to vendors and subs','Takeoff':'Quantities are being taken off','Takeoff Done':'Takeoff is finished; the estimate hasn’t started','Estimating':'Building and pricing the estimate','Proposal Review':'Estimate is being checked and the proposal written','Submitted':'Proposal has gone to the GC','On Hold':'Paused','Awarded':'We got it','Not Awarded':'Went to someone else','No Bid':'We passed on it'};
+const BID_CLS={'Project Created':'','RFQ Sent':'st2','Takeoff':'st3','Takeoff Done':'st4','Estimating':'warn','Proposal Review':'hot','Submitted':'info','On Hold':'','Awarded':'good','Not Awarded':'bad','No Bid':'na'};
 const ST_LABEL={'Estimating':'Estimate & proposal','Proposal Review':'Ready for review'};const stLabel=s=>ST_LABEL[s]||s;
 const stPill=(s,b)=>b&&closedOf(b)?pill('Closed · no decision','na'):b&&needsOf(b)?pill('Needs outcome','warn'):pill(b?stLabelB(b):stLabel(s),BID_CLS[s]);
-function stLabelB(b){if(b.status==='Proposal Review'&&typeof epPhase==='function'){const ph=epPhase(b);if(ph==='ir')return 'In review';if(ph==='ok')return 'Ready to send'}if(b.status!=='Quotes Received')return stLabel(b.status);const qs=(b.quotes||quotesFor(b.id)).filter(qAsked);const out=qs.filter(q=>q.status==='Requested').length;
-  return !qs.length?'Quotes':out?`Waiting on quotes ${qs.length-out}/${qs.length}`:'Quotes in'}
-const ACTIVE=['Project Created','RFQ Sent','Takeoff','Quotes Received','Estimating','Proposal Review','Submitted'];
+function stLabelB(b){if(b.status==='Proposal Review'&&typeof epPhase==='function'){const ph=epPhase(b);if(ph==='ir')return 'In review';if(ph==='ok')return 'Ready to send'}return stLabel(b.status)}
+const ACTIVE=['Project Created','RFQ Sent','Takeoff','Takeoff Done','Estimating','Proposal Review','Submitted'];
 // On Hold: the job is parked (budget pricing, owner paused…) with a date to check back. Not active, not decided, never archived.
 const HOLD_REASONS=['Budget / early pricing','Owner paused','Funding','Design not ready','Waiting on the GC','Other'];
 const holdOf=b=>(b&&b.rfq&&typeof b.rfq==='object'&&b.rfq.hold)||null;
 const holdDue=b=>b&&b.status==='On Hold'&&!!holdOf(b)?.until&&holdOf(b).until<=new Date().toISOString().slice(0,10);
 const addMonths=(n,from)=>{const d=from?new Date(from+'T12:00'):new Date();d.setMonth(d.getMonth()+n);return d.toISOString().slice(0,10)};
-const PRE_SUBMIT=['Project Created','RFQ Sent','Takeoff','Quotes Received','Estimating','Proposal Review'];
+const PRE_SUBMIT=['Project Created','RFQ Sent','Takeoff','Takeoff Done','Estimating','Proposal Review'];
 const stageNo=s=>PRE_SUBMIT.indexOf(s);   // -1 once it's sent, on hold or decided
 const DECIDED=['Awarded','Not Awarded','No Bid'];
 // older status names → current ones (bids saved before the status update)
 const LEGACY_STATUS={Lost:'Not Awarded',Pending:'Estimating','Not Started':'Project Created','Takeoff Complete':'Estimating'};
-function normBid(b){if(LEGACY_STATUS[b.status])b.status=LEGACY_STATUS[b.status];if(!BID_ST.includes(b.status))b.status='Project Created';return b}
+function normBid(b){const raw=b.status;if(LEGACY_STATUS[b.status])b.status=LEGACY_STATUS[b.status];if(b.status==='Quotes Received')b.status='Takeoff';
+  try{tdSync(b)}catch(e){}if(!BID_ST.includes(b.status))b.status='Project Created';if(b.status!==raw&&['Quotes Received','Takeoff','Takeoff Done'].includes(raw))TD_FIX.push({id:b.id,from:raw,to:b.status});return b}
+// "Takeoff Done": the takeoff is finished but the estimate hasn't started. Follows the takeoff both ways.
+var TD_FIX=[];
+function tdSync(b){if(b.status==='Takeoff'&&wkTakeoff(b)==='done')b.status='Takeoff Done';else if(b.status==='Takeoff Done'&&wkTakeoff(b)!=='done')b.status='Takeoff'}
+// bids saved before Takeoff Done existed: store the corrected stage once (only rows still holding the old value)
+async function tdPersist(){const L=TD_FIX.splice(0);for(const f of L){try{await sb.from('bids').update({status:f.to}).eq('id',f.id).eq('status',f.from)}catch(e){}}}
 // "Proposal sent" = the proposal has gone to at least one GC. Awaiting decision = sent and not yet decided.
 const isSent=b=>b.status==='Submitted'||b.proposal_status==='Sent'||(b.client_ids||[]).some(id=>['Sent','Lost','Awarded'].includes(((b.client_proposals||{})[id]||{}).status))||['Awarded','Not Awarded'].includes(b.status);
 const isPending=b=>ACTIVE.includes(b.status)&&isSent(b);
@@ -387,7 +392,7 @@ async function loadTable(t){
   if(error){console.error(t,error);if(S.tableErr&&!S.tableErr[t]){S.tableErr[t]=true;schedule()}return}
   if(S.tableErr)delete S.tableErr[t];S.lastLoaded=new Date();
   if(t==='settings'){S.settings=Object.fromEntries((data||[]).map(r=>[r.key,r.value||{}]));tradesApply()}
-  else S[t]=t==='bids'?(data||[]).map(normBid):(data||[]);
+  else S[t]=t==='bids'?(data||[]).map(normBid):(data||[]);if(t==='bids'&&TD_FIX.length)setTimeout(tdPersist,1500);
   if(t==='quotes'&&typeof sbxQMerge==='function')sbxQMerge();
   if(t==='awards'&&typeof awMergePend==='function')awMergePend();
   if(t==='codebook'||t==='settings')rbRefreshAll();
@@ -1009,7 +1014,7 @@ const CLOSED_FILTER=['closednd','Closed, no decision',b=>!b.archived_at&&closedO
 // a due date we picked ourselves because the GC hasn't given one
 const dueTgt=b=>!!(b&&b.rfq&&b.rfq.dueTarget);
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.arf)return;S[t.dataset.arf]=t.value||null;render()});
-const FILTERS=[['active','All active',b=>ACTIVE.includes(b.status)],['notstarted','Project created',b=>b.status==='Project Created'],['rfq','RFQ sent',b=>b.status==='RFQ Sent'],['takeoff','Takeoff',b=>b.status==='Takeoff'],['quotes','Quotes',b=>b.status==='Quotes Received'],['estimating','Estimate & proposal',b=>b.status==='Estimating'||b.status==='Proposal Review'],['review','Ready for review',b=>b.status==='Proposal Review'],['submitted','Submitted',b=>b.status==='Submitted'],['hold','On hold',b=>b.status==='On Hold'&&!holdOf(b)?.back],['awarded','Awarded',b=>b.status==='Awarded'],['lost','Not awarded',b=>b.status==='Not Awarded'],['nobid','No bid',b=>b.status==='No Bid'],['target','Target due dates',b=>dueTgt(b)&&!DECIDED.includes(b.status)&&!isSent(b)],['all','Everything',()=>true]];
+const FILTERS=[['active','All active',b=>ACTIVE.includes(b.status)],['notstarted','Project created',b=>b.status==='Project Created'],['rfq','RFQ sent',b=>b.status==='RFQ Sent'],['takeoff','Takeoff',b=>b.status==='Takeoff'],['tkdone','Takeoff done',b=>b.status==='Takeoff Done'],['estimating','Estimate & proposal',b=>b.status==='Estimating'||b.status==='Proposal Review'],['review','Ready for review',b=>b.status==='Proposal Review'],['submitted','Submitted',b=>b.status==='Submitted'],['hold','On hold',b=>b.status==='On Hold'&&!holdOf(b)?.back],['awarded','Awarded',b=>b.status==='Awarded'],['lost','Not awarded',b=>b.status==='Not Awarded'],['nobid','No bid',b=>b.status==='No Bid'],['target','Target due dates',b=>dueTgt(b)&&!DECIDED.includes(b.status)&&!isSent(b)],['all','Everything',()=>true]];
 /* =====================================================================
    Pipeline views: Cards / List / Calendar, filters, sort and search
    (view choices are remembered per browser)
@@ -1699,7 +1704,7 @@ function pickerFinish(){
 // Four stages. Working holds takeoff, quotes, and the estimate & proposal, each with its own status,
 // so nobody has to catch the bid's stage up while the real work happens in other programs.
 const BP_TABS=[['project','Project','Project Created'],['rfq','Scopes & RFQs','RFQ Sent'],['work','Working','Takeoff'],['outcome','Follow-up & outcome','Submitted']];
-const WORK_ST=['Takeoff','Quotes Received','Estimating','Proposal Review'];
+const WORK_ST=['Takeoff','Takeoff Done','Estimating','Proposal Review'];
 const WORK_TABS=['takeoff','quotes','estprop'];
 const BP_ORDER=BP_TABS.map(x=>x[2]);
 // where the bid stands: 0..6 on the way, 7 once decided; on hold → best guess from the work
@@ -1764,12 +1769,12 @@ const estOn=()=>!tabOff('estimates');
 function bpBackTo(b){if(b.status==='On Hold')return null;if(DECIDED.includes(b.status))return {st:'Submitted',l:'Proposal sent',tab:'outcome'};
   if(b.status==='Submitted')return {st:'Proposal Review',l:'Ready for review',tab:'work',ep:'rr'};if(b.status==='Proposal Review')return {st:'Estimating',l:'Estimate in progress',tab:'work',ep:'ip'};
   if(b.status==='Estimating')return {st:'Takeoff',l:'Working (estimate not started)',tab:'work',ep:'ns'};
-  if(b.status==='Takeoff'||b.status==='Quotes Received')return {st:'RFQ Sent',l:'Scopes & RFQs',tab:'rfq'};if(b.status==='RFQ Sent')return {st:'Project Created',l:'Project',tab:'project'};return null}
+  if(b.status==='Takeoff'||b.status==='Takeoff Done')return {st:'RFQ Sent',l:'Scopes & RFQs',tab:'rfq'};if(b.status==='RFQ Sent')return {st:'Project Created',l:'Project',tab:'project'};return null}
 function bpBack(){const b=M.draft;const t=bpBackTo(b);if(!t)return;
   const extra=DECIDED.includes(b.status)?`\n\nIt comes off ${b.status==='Awarded'?'Awarded':b.status==='No Bid'?'No bid':'Not awarded'} and goes back to waiting on the GC.`:b.status==='Submitted'?'\n\nThe GCs’ proposals go back to Not sent and the follow-up clock stops.':'';
   if(!confirm(`Move “${b.name||'this bid'}” back to ${t.l}?${extra}\n\nNothing you entered is deleted.`))return;const from=stLabel(b.status);
   if(t.ep==='rr'){propIds(b).forEach(id=>{const p=propOf(b,id);if(p.status==='Sent')b.client_proposals={...(b.client_proposals||{}),[id]:{...p,status:'Not sent'}}});b.status='Proposal Review';b.proposal_status='Complete';M.tab=t.tab;renderModal()}
-  else if(t.ep){M.tab=t.tab;epGo(t.ep,true);if(t.ep==='ns')b.status='Takeoff';M.tab=t.tab;renderModal()}else{b.status=t.st;if(t.st==='RFQ Sent'){const r=rfqOf(b);if(r.work)r.work.takeoff='none'}M.tab=t.tab;renderModal()}
+  else if(t.ep){M.tab=t.tab;epGo(t.ep,true);if(t.ep==='ns'){b.status='Takeoff';tdSync(b)}M.tab=t.tab;renderModal()}else{b.status=t.st;if(t.st==='RFQ Sent'){const r=rfqOf(b);if(r.work)r.work.takeoff='none'}M.tab=t.tab;renderModal()}
   const bd=$('#modal .mbody');if(bd)bd.scrollTop=0;toast(`Moved back from ${from} to ${t.l}.`)}
 function bpAdvanceHtml(b,work,isNew){
   const i=BP_TABS.findIndex(x=>x[0]===M.tab);const prev=BP_TABS[i-1],next=BP_TABS[i+1];
@@ -1890,17 +1895,17 @@ document.addEventListener('change',e=>{const t=e.target;if(!(t.dataset&&t.datase
     if(t.value==='done'){if(open.length){M.tkSign=true;renderModal();setTimeout(()=>$('#tk-sign-init')?.focus(),30);return}}
     else if(t.value==='wip'){open.forEach(x=>{if((x.status||'Not Started')==='Not Started')x.status='In Progress'})}
     else{const signed=(b.scope_items||[]).filter(x=>x&&x.status==='Complete').length;open.forEach(x=>{if(x.status==='In Progress')x.status='Not Started'});if(signed)toast(`${signed} signed-off scope${signed===1?' stays':'s stay'} signed off. Reopen ${signed===1?'it':'them'} below to start over.`)}
-    M.tkSign=false;if(t.value!=='none'&&['Project Created','RFQ Sent'].includes(b.status))b.status='Takeoff';if(t.value==='none'&&b.status==='Takeoff'&&!(b.scope_items||[]).some(x=>x&&x.status==='Complete'))b.status='RFQ Sent';
+    M.tkSign=false;if(t.value!=='none'&&['Project Created','RFQ Sent'].includes(b.status))b.status='Takeoff';if(t.value==='none'&&['Takeoff','Takeoff Done'].includes(b.status)&&!(b.scope_items||[]).some(x=>x&&x.status==='Complete'))b.status='RFQ Sent';tdSync(b);
     if(!b._new)bpSaveUI('Editing…');renderModal();return}
   r.work={...(r.work||{}),[t.dataset.wk]:t.value};
-  if(t.dataset.wk==='takeoff'){if(t.value!=='none'&&['Project Created','RFQ Sent'].includes(b.status))b.status='Takeoff';if(t.value==='none'&&b.status==='Takeoff')b.status='RFQ Sent'}
+  if(t.dataset.wk==='takeoff'){if(t.value!=='none'&&['Project Created','RFQ Sent'].includes(b.status))b.status='Takeoff';if(t.value==='none'&&['Takeoff','Takeoff Done'].includes(b.status))b.status='RFQ Sent';tdSync(b)}
   if(!b._new)bpSaveUI('Editing…');renderModal()});
 document.addEventListener('click',async e=>{const t=e.target instanceof Element&&e.target.closest('[data-act=tk-sign-confirm],[data-act=tk-sign-cancel]');if(!t||!M||M.kind!=='bid')return;e.stopPropagation();
   if(t.dataset.act==='tk-sign-cancel'){M.tkSign=false;renderModal();return}
   const b=M.draft;const ini=($('#tk-sign-init')?.value||'').trim().toUpperCase();if(!/^[A-Z]{1,4}$/.test(ini)){toast('Enter your initials (letters only).');return}
   const ms=(b.scope_items||[]).filter(x=>x&&x.status!=='Complete'&&x.status!=='N/A');const prev=ms.map(x=>clone(x));const at=new Date().toISOString();
   ms.forEach(x=>Object.assign(x,{status:'Complete',signed_initials:ini,signed_by_name:myName(),signed_by_user:S.session.user.id,signed_by_estimator_id:myEst()?.id||null,signed_at:at}));M.tkSign=false;
-  const r=rfqOf(b);if(r.work&&r.work.takeoff){r.work={...r.work};delete r.work.takeoff}if(['Project Created','RFQ Sent'].includes(b.status))b.status='Takeoff';
+  const r=rfqOf(b);if(r.work&&r.work.takeoff){r.work={...r.work};delete r.work.takeoff}if(['Project Created','RFQ Sent'].includes(b.status))b.status='Takeoff';tdSync(b);
   if(b._new){renderModal();toast('Signed off. Create the bid to keep it.');return}
   try{await saveBid();renderModal();toast(`Takeoff done: ${ms.length} scope${ms.length===1?'':'s'} signed off by ${ini}`)}catch(err){ms.forEach((x,k)=>{Object.keys(x).forEach(key=>delete x[key]);Object.assign(x,prev[k])});renderModal();toast(errMsg(err))}},true);
 // opening a section closes the others (the summary click is handled here so the choice survives redraws)
@@ -1964,7 +1969,7 @@ function epGo(k,ok){const b=M.draft;const e=epState(b);const ph=epPhase(b);if(k=
   {const R=frOf(b);if(R.claim||R.ok){delete R.claim;delete R.ok;M.epApArm=null;setTimeout(()=>frPush(b),0)}}
   if(e==='sent'&&!ok){M.epArm=k;renderModal();return}M.epArm=null;
   if(e==='sent'){propIds(b).forEach(id=>{const p=propOf(b,id);if(p.status==='Sent'){b.client_proposals={...(b.client_proposals||{}),[id]:{...p,status:'Not sent'}}}})}
-  if(k==='ns'){b.status=['Estimating','Proposal Review','Submitted'].includes(b.status)?'Quotes Received':b.status;b.proposal_status='Not Started'}
+  if(k==='ns'){if(['Estimating','Proposal Review','Submitted'].includes(b.status)){b.status='Takeoff';tdSync(b)}b.proposal_status='Not Started'}
   if(k==='ip'){b.status='Estimating';b.proposal_status='In Progress'}
   if(k==='rr'){b.status='Proposal Review';b.proposal_status='Complete'}
   renderModal();toast(k==='rr'?'Ready for review. Managers see it on their dashboard.':k==='ip'?'Estimate & proposal in progress.':'Set to not started.')}
@@ -2414,11 +2419,12 @@ async function saveBid(opt={},m=M){
   // status follows the takeoff: first scope started → Estimating; every scope signed off → Takeoff Complete
   const its=d.scope_items||[];
   // The stage only ever moves forward by itself; anyone working the bid can set it by hand.
-  //   some quote requests out → RFQ Sent · every request out, or a scope started → Takeoff · every scope signed off and every quote answered → Quotes Received
+  //   some quote requests out → RFQ Sent · every request out, or a scope started → Takeoff · takeoff done (scopes signed off or the Takeoff box set to Done) → Takeoff Done
   const qs=(d.quotes||[]).filter(qAsked);const qIn=qs.length&&qs.every(q=>['Received','Declined','No response'].includes(q.status))&&qs.some(q=>q.status==='Received');
   const toDone=its.length&&its.every(x=>x.status==='Complete'||x.status==='N/A');const toStarted=its.some(x=>x.status&&x.status!=='Not Started');
   // (the bid page's Advance button now moves the stage; it lights up when a step is done)
   void qIn,toDone,toStarted;
+  tdSync(d);
   // proposal went out → Submitted; Submitted → proposal marked Sent
   if(PRE_SUBMIT.includes(d.status)&&(d.proposal_status==='Sent'||sent.length))d.status='Submitted';
   if(d.status==='Submitted'&&d.proposal_status!=='Sent')d.proposal_status='Sent';
@@ -2630,7 +2636,7 @@ function xStatus(v){const t=normH(v);if(!t)return '';
   if(['projectcreated','created','notstarted','new','received','open'].includes(t))return 'Project Created';
   if(['rfqsent','rfq','rfqssent','quotesrequested'].includes(t))return 'RFQ Sent';
   if(['takeoff','takeoffinprogress','takeoffstarted'].includes(t))return 'Takeoff';
-  if(['quotesreceived','rfqreceived','rfqsreceived','quotesin'].includes(t))return 'Quotes Received';
+  if(['quotesreceived','rfqreceived','rfqsreceived','quotesin','takeoffdone','takeoffcomplete','takeoffcompleted'].includes(t))return 'Takeoff Done';
   if(['estimating','estimate','pending','inprogress','active','bidding','takeoffcomplete','takeoffdone','complete','completed'].includes(t))return 'Estimating';
   if(['proposalreview','proposal','review','finalreview'].includes(t))return 'Proposal Review';
   if(['submitted','sent','pendingdecision','awaitingdecision','proposalsent'].includes(t))return 'Submitted';
@@ -10654,7 +10660,7 @@ function trackStage(b){if(b.status==='No Bid')return {n:0,note:'We’re not able
   if(b.status==='Awarded')return {n:5,note:b.awarded_to_you?'Awarded to us — thank you!':'Closed',cls:b.awarded_to_you?'win':'done'};
   if(b.status==='Not Awarded')return {n:5,note:'Closed',cls:'done'};
   if(b.sent)return {n:5,wait:true,head:'Proposal sent',note:b.sent_date?'Sent '+fmtShort(b.sent_date):'Waiting on your decision'};   // sent is done: Decision is the step we're waiting on
-  if(b.status==='Proposal Review')return {n:3};if(['RFQ Sent','Takeoff','Quotes Received','Estimating','Takeoff Complete'].includes(b.status))return {n:2};
+  if(b.status==='Proposal Review')return {n:3};if(['RFQ Sent','Takeoff','Takeoff Done','Estimating'].includes(b.status))return {n:2};
   if(b.status==='On Hold')return {n:2,note:'On hold',cls:'hold'};return {n:1}}
 // which step a bid is on for the stage filter and sort (sent and waiting counts as Proposal sent)
 const trackStep=b=>{const st=trackStage(b);return st.wait?4:st.n};
@@ -14700,7 +14706,7 @@ new MutationObserver(()=>{if(TOUR){clearTimeout(tourPaint._t);tourPaint._t=setTi
    job, nearer the edge = due sooner). Blobs that share bids are pulled together and merge at the edges. Up-for-grabs
    bids drift in the open, pulled toward whoever has the most room. A slider looks ahead up to 4 weeks; the grid view
    shows the same numbers week by week. Look-only for now. */
-const WL_STAGE={'Project Created':.6,'RFQ Sent':.8,'Takeoff':1,'Quotes Received':.9,'Estimating':1,'Proposal Review':.6,'Submitted':.1};
+const WL_STAGE={'Project Created':.6,'RFQ Sent':.8,'Takeoff':1,'Takeoff Done':.9,'Estimating':1,'Proposal Review':.6,'Submitted':.1};
 S.wl={day:0,mode:'map'};
 function wlSize(b){const sc=scopeItems(b).length;let f=.7+Math.min(1.3,sc*.12);const v=bidValue(b);if(v)f=Math.max(f,.7+Math.min(1.3,v/2e6));return f}
 function wlTime(b,t){if(!b.due_date)return .6;const d=Math.round((parseD(b.due_date)-t)/864e5);if(d<0)return isSent(b)?0:1.2;return d<=3?1.5:d<=7?1.2:d<=14?1:d<=28?.7:.4}
