@@ -14097,9 +14097,9 @@ function rfqView(){const b=M.draft;const R=M.rfq;const T=rfqTpl();const r=rfqOf(
      <label class="f">Quotes due<input type="date" class="field" id="rfq-due-modal" data-rfqdue value="${esc(due)}"></label>
      ${f('time','Due time','5PM')}
      ${f('note','Note (shows in bold, and in the subject)','e.g. Pricing and Quotes needed are for only Phase 1 & 2','s2')}
-     <div class="f s2 rfq-plans"><span>Plans link</span><div class="rfq-plans-r"><input class="field" data-rfqf="plans" value="${esc(r.plans||'')}" placeholder="Paste the SharePoint / Dropbox / plan room link">${msTok()?'<button class="btn sm" data-act="rfq-plans-pick" title="Pick the plan set or plans folder in SharePoint. Pick again to add more links.">📁 Pick from SharePoint</button>':''}</div></div>
+     <div class="f s2 rfq-plans"><span>Plans link</span><div class="rfq-plans-r"><input class="field" data-rfqf="plans" value="${esc(r.plans||'')}" placeholder="Paste the SharePoint / Dropbox / plan room link">${msTok()?'<button class="btn sm" data-act="rfq-plans-pick" title="Pick the plan set or plans folder in SharePoint. Pick again to add more links.">📁 Pick from SharePoint</button>':''}</div>${rfqLinkNote(r.plans)}</div>
      ${f('plansLabel','Link text',r.planDate?`${r.planDate.replace(/-/g,'')} - ${b.name||'Plans'} Civil Set.pdf`:'e.g. 20260918 - River Hill Communities Civil Set.pdf','s2')}
-     <div class="f s4 rfq-more">${(r.plansMore||[]).map((x,i)=>`<div class="rfq-more-row"><span class="rfq-more-n">Link ${i+2}</span><input class="field" data-rfqpl="${i}:url" value="${esc(x.url||'')}" placeholder="Link"><input class="field" data-rfqpl="${i}:label" value="${esc(x.label||'')}" placeholder="Link text (optional)"><button class="btn sm ghost" data-act="rfq-plans-del" data-i="${i}" title="Remove this link">×</button></div>`).join('')}<button class="btn sm ghost rfq-more-add" data-act="rfq-plans-add">+ Add another link</button></div>
+     <div class="f s4 rfq-more">${(r.plansMore||[]).map((x,i)=>`<div class="rfq-more-row"><span class="rfq-more-n">Link ${i+2}</span><input class="field" data-rfqpl="${i}:url" value="${esc(x.url||'')}" placeholder="Link"><input class="field" data-rfqpl="${i}:label" value="${esc(x.label||'')}" placeholder="Link text (optional)"><button class="btn sm ghost" data-act="rfq-plans-del" data-i="${i}" title="Remove this link">×</button>${rfqLinkNote(x.url)}</div>`).join('')}<button class="btn sm ghost rfq-more-add" data-act="rfq-plans-add">+ Add another link</button></div>
      ${f('engineer','Engineer','e.g. LJA Engineering')}
      ${f('start','Anticipated start','TBD')}
      ${f('desc','Description line',`This is a ${ptShort(b.project_type)||'Commercial'} Development which includes the following:`,'s2')}
@@ -14151,6 +14151,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   if(a==='rfq-cancel'){M.rfq=null;renderModal();return}
   if(a==='rfq-copy'){const o=M.rfq.out||{};const v=t.dataset.v;let ok;if(v==='bcc')ok=await rfqClip('',o.bcc.join('; '));else ok=await rfqClip(o.html,o.text);M.rfq.copied=ok?(v==='bcc'?'Bcc list':'Formatted message'):'';if(!ok)toast('Couldn’t copy. Select the message and copy it by hand.');renderModal();return}
   if(a==='rfq-mark'){const n=rfqMark();toast(`${n} marked requested.`);renderModal();return}
+  if((a==='rfq-sendnow'||a==='rfq-open')&&!await rfqLinksGate())return;
   if(a==='rfq-sendnow'){const o=M.rfq.out||{};if(!(o.bcc||[]).length){toast('None of the picked vendors have an email on file.');return}M.rfq.busy=true;renderModal();
     try{await msSendNow({to:[(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email],cc:o.cc||'',bcc:o.bcc,subject:o.subj,html:M.rfq.plain?'':o.html,text:o.text});const n=rfqMark(true);mbLogSent({bids:[M.draft.id],subject:o.subj,to:o.bcc,toLine:`${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)`,text:o.text,kind:'quotes'});M.rfq.busy=false;M.rfq.sent='graph';renderModal();toast(`RFQ sent to ${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)${n?` · ${n} marked requested`:''}`)}catch(er){M.rfq.busy=false;renderModal();toast(errMsg(er))}return}
   if(a==='rfq-open'){const o=M.rfq.out||{};if(!(o.bcc||[]).length){toast('None of the picked vendors have an email on file.');return}
@@ -14177,6 +14178,7 @@ document.addEventListener('input',e=>{const t=e.target;if(!M||!M.rfq)return;
 document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='bid')return;
   if(t.dataset.rfqsel&&M.rfq){t.checked?M.rfq.sel.add(t.dataset.rfqsel):M.rfq.sel.delete(t.dataset.rfqsel);M.rfq.copied='';M.rfq.subj=null;renderModal();return}
   if(t.dataset.rfqplain!=null&&M.rfq){M.rfq.plain=t.checked;return}
+  if(M.rfq&&(t.dataset.rfqf==='plans'||(t.dataset.rfqpl||'').endsWith(':url'))){rfqAnonLinks(M.draft).then(()=>{if(M&&M.rfq){rfqRefresh();renderModal()}});return}
   // one "quotes due" date for the whole RFQ: every open quote takes it
   if(t.dataset.rfqdue!=null){rfqSetDue(t.value);return}
   // putting in the date a quote came back marks it received
@@ -18836,3 +18838,28 @@ function bsPrint(){const b=byId(S.bids,M&&M.id);if(!b)return;const D=bsData(b);c
   w.document.close();setTimeout(()=>{w.focus();w.print()},250)}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act=bs-print],[data-act=bs-full]');if(!t||!M||M.kind!=='bsum')return;
   if(t.dataset.act==='bs-print'){bsPrint();return}const id=M.id;closeModal();openBid(id)});
+
+/* ----- RFQ plans links: SharePoint links must open for anyone with the link (vendors have no Dogwood account) ----- */
+var RFQ_LINK={};// url -> 'ok' | 'org' | 'unk' | 'checking'
+function rfqIsSp(u){try{return /(^|\.)sharepoint\.com$/i.test(new URL(String(u).trim()).hostname)}catch(e){return false}}
+function rfqLinkNote(u){u=String(u||'').trim();if(!u||!rfqIsSp(u))return '';const st=RFQ_LINK[u];
+  if(st==='ok')return '<div class="rfq-ln ok small">✓ Anyone with the link can view</div>';
+  if(st==='checking')return '<div class="rfq-ln small dim">Checking sharing…</div>';
+  if(st==='org')return '<div class="rfq-ln bad small">⚠ Only Dogwood accounts can open this link. Vendors won’t be able to see the plans. Anyone-with-the-link sharing is turned off for that file or site.</div>';
+  if(st==='unk')return `<div class="rfq-ln bad small">⚠ Couldn’t check this link${msTok()?'':' (connect Microsoft 365 first)'}. Make sure it’s set to “Anyone with the link can view.”</div>`;return ''}
+// turns every SharePoint plans link into a view-only "anyone with the link" link (SharePoint hands back the same one if it already exists)
+async function rfqAnonLinks(b){const r=rfqOf(b);if(!msTok())return;const fix=async u=>{u=String(u||'').trim();if(!u||!rfqIsSp(u)||RFQ_LINK[u]==='ok')return u;RFQ_LINK[u]='checking';
+    try{const enc='u!'+btoa(unescape(encodeURIComponent(u))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-');
+      const it=await msJ(`/shares/${enc}/driveItem?$select=id,parentReference`);const d=it.parentReference&&it.parentReference.driveId;
+      let out=null;try{const k=await msJ(`/drives/${d}/items/${it.id}/createLink`,{method:'POST',body:JSON.stringify({type:'view',scope:'anonymous'})});out=k.link&&k.link.webUrl}catch(e){}
+      if(out){RFQ_LINK[out]='ok';if(out!==u)delete RFQ_LINK[u];return out}RFQ_LINK[u]='org';return u}catch(e){RFQ_LINK[u]='unk';return u}};
+  const n=await fix(r.plans);if(n!==String(r.plans||'').trim()&&n)r.plans=n;
+  for(const x of r.plansMore||[]){const m=await fix(x.url);if(m&&m!==String(x.url||'').trim())x.url=m}
+  if(!b._new)bpSaveUI('Editing…')}
+// before sending: fix the links, and stop if a vendor couldn't open one
+async function rfqLinksGate(){const b=M.draft;const r=rfqOf(b);const L=[r.plans,...(r.plansMore||[]).map(x=>x.url)].map(u=>String(u||'').trim()).filter(rfqIsSp);if(!L.length)return true;
+  if(!msTok()){return confirm('The plans link is a SharePoint link, but Microsoft 365 isn’t connected, so the app can’t make sure vendors can open it. Send anyway?')}
+  M.rfq.busy=true;renderModal();await rfqAnonLinks(b);M.rfq.busy=false;rfqRefresh();renderModal();
+  const bad=[r.plans,...(r.plansMore||[]).map(x=>x.url)].map(u=>String(u||'').trim()).filter(u=>rfqIsSp(u)&&RFQ_LINK[u]!=='ok');
+  if(bad.length)return confirm(`${bad.length===1?'A plans link':bad.length+' plans links'} may not open for vendors (only Dogwood accounts, or the app couldn’t check). Send anyway?`);
+  return true}
