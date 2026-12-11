@@ -9980,7 +9980,7 @@ function funProfile(){const F=S.fun;const me=crewOf(myId())||{id:myId(),full_nam
   const dirty=JSON.stringify(d)!==JSON.stringify({full_name:S.profile.full_name||'',title:S.profile.title||'',phone:S.profile.phone||'',profile:S.profile.profile||{}});
   const inp=(k,l,ph,max)=>`<label class="f">${l}<input class="field" id="pf-${k}" data-pf="${k}" value="${esc(k in d&&k!=='profile'?d[k]:pr[k]||'')}" placeholder="${esc(ph||'')}" maxlength="${max||60}"></label>`;
   const sw=(k,list,cur)=>`<div class="swatches">${list.map(c=>`<button class="${(cur||list[0])===c?'on':''}" style="background:${c}" data-act="pf-set" data-k="${k}" data-v="${c}" aria-label="${c}"></button>`).join('')}</div>`;
-  return `${navPosPanel()}${msPanel()}<div class="grid2 pf-grid"><div class="panel pad"><div class="sec-h" style="margin-top:0"><h2>My profile</h2><span>${dirty?'Unsaved changes':'What the crew sees'}</span></div>
+  return `${navPosPanel()}${npPopPanel()}${msPanel()}<div class="grid2 pf-grid"><div class="panel pad"><div class="sec-h" style="margin-top:0"><h2>My profile</h2><span>${dirty?'Unsaved changes':'What the crew sees'}</span></div>
     <div class="fg">${inp('full_name','Name','','80')}${inp('title','Title / position','e.g. Senior estimator','80')}${inp('phone','Phone','','40')}${inp('hometown','Hometown','')}</div>
     <div class="fg"><label class="f s4">Tagline<input class="field" id="pf-tagline" data-pf="tagline" value="${esc(pr.tagline||'')}" placeholder="e.g. Measure twice, dig once" maxlength="80"></label>
       <label class="f s4">About me<textarea class="field" id="pf-about" data-pf="about" rows="3" maxlength="400" placeholder="A few lines about you">${esc(pr.about||'')}</textarea></label></div>
@@ -17938,7 +17938,7 @@ async function npLoad(){
   try{const k='bp-np-toast.'+myId();const last=localStorage.getItem(k);const fresh=S.np.rows.filter(r=>/^assign:/.test(r.source||'')&&r.user_id===myId()&&(!last||r.created_at>last));
     if(last&&fresh.length)toast(fresh.length===1?`🔔 ${fresh[0].title}`:`🔔 You were put on ${fresh.length} bids. See the bell.`);
     const top=S.np.rows[0];if(top&&(!last||top.created_at>last))localStorage.setItem(k,top.created_at);else if(!last)localStorage.setItem(k,new Date().toISOString())}catch(e){}
-  if(npOpen())npSetSeen();npPaint();
+  if(npOpen())npSetSeen();npPaint();npPopSoon();
 }
 function npLoadSoon(){clearTimeout(npLoadSoon._t);npLoadSoon._t=setTimeout(npLoad,300)}
 // light markdown: "## heading", "- bullet", "**bold**", blank line = paragraph break
@@ -18891,3 +18891,43 @@ function spTiles(X,pick){const L=spSorted(X.folderMode?(X.items||[]).filter(it=>
       const W=Math.min(520,innerWidth*0.45);const left=(r.right+12+W>innerWidth?Math.max(8,r.left-W-12):r.right+12)/z;const top=Math.max(8,Math.min(r.top,innerHeight-W*1.3-8))/z;pk.style.left=left+'px';pk.style.top=top+'px';pk.style.width=W/z+'px'},350)});
   document.addEventListener('mouseout',e=>{if(e.target.closest&&e.target.closest('img[data-peek]'))hide()});
   document.addEventListener('scroll',hide,true);document.addEventListener('mousedown',hide,true)})();
+
+/* ----- morning summary pop-up: once a weekday, the first time you open the app after your summary lands ----- */
+function npPopCfg(){const r=funStat(myId(),'np_pop');return {off:!!(r&&r.data&&r.data.off),day:(r&&r.data&&r.data.day)||''}}
+function npPopVar(){return 'full'}
+function npPopRows(){const d=todayStr();const mine=S.np.rows.filter(r=>r.kind==='personal'&&r.user_id===myId()&&String(r.for_date||r.created_at).slice(0,10)===d);
+  const team=npTeamOk()?S.np.rows.filter(r=>r.kind==='team'&&String(r.for_date||r.created_at).slice(0,10)===d):[];return {mine:mine.reverse(),team:team.slice(0,1)}}
+function npPopSoon(){clearTimeout(npPopSoon._t);npPopSoon._t=setTimeout(npPopMaybe,800)}
+function npPopMaybe(force){if(!S.session||!S.np.loaded||document.getElementById('np-pop'))return;
+  if(!force){const wd=new Date().getDay();if(wd===0||wd===6)return;const c=npPopCfg();if(c.off||c.day===todayStr())return;try{if(localStorage.getItem('np-pop-day.'+myId())===todayStr())return}catch(e){}}
+  const R=npPopRows();if(!R.mine.length&&!R.team.length)return;
+  if(M&&!force){clearTimeout(npPopMaybe._t);npPopMaybe._t=setTimeout(npPopMaybe,20000);return}// don't cover something you're in the middle of
+  S.npPop={tab:R.mine.length?'me':'team',all:npPopVar()==='full'};npPopDraw()}
+// bold names in the summary that match a bid become links to it
+function npBidLinks(html){const L=S.bids.filter(b=>!b._new&&b.name);return html.replace(/<b>([^<]{3,80})<\/b>/g,(m,txt)=>{const t=txt.replace(/&amp;/g,'&').trim().toLowerCase();
+  const hit=L.filter(b=>String(b.name).toLowerCase()===t)[0]||L.filter(b=>String(b.name).toLowerCase().includes(t)).sort((a,b)=>(!!a.archived_at-!!b.archived_at)||(DECIDED.includes(a.status)-DECIDED.includes(b.status)))[0];
+  return hit?`<button class="np-bid" data-act="np-pop-bid" data-id="${hit.id}">${txt}</button>`:m})}
+function npPopBody(rows,all){const html=rows.map(r=>npBidLinks(npMd(r.body))).join('<hr>');if(all)return {html,more:0};
+  const parts=html.split(/(?=<h4>)/);const keep=parts.slice(0,3).join('');const rest=parts.slice(3);const names=rest.map(x=>(x.match(/^<h4>(.*?)<\/h4>/)||[])[1]).filter(Boolean);
+  return {html:keep,more:rest.length,names}}
+function npPopDraw(){const P=S.npPop;let el=document.getElementById('np-pop');if(!P){el&&el.remove();return}const R=npPopRows();
+  if(!el){el=document.createElement('div');el.id='np-pop';document.body.appendChild(el)}
+  const rows=P.tab==='team'?R.team:R.mine;const B=npPopBody(rows,P.all);const first=(myName()||'').split(' ')[0];const at=rows[0]?new Date(rows[0].created_at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
+  const h=new Date().getHours();const hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+  el.innerHTML=`<div class="np-pop-bg" data-act="np-pop-x"></div><div class="np-pop-card" role="dialog" aria-label="Your daily summary">
+    <div class="np-pop-h"><div><b>${hi}${first?', '+esc(first):''}</b><div class="small dim">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${at?' · summary from '+at:''}</div></div><button class="x" data-act="np-pop-x" aria-label="Close">×</button></div>
+    ${R.mine.length&&R.team.length?`<div class="np-pop-tabs"><button class="${P.tab==='me'?'on':''}" data-act="np-pop-tab" data-v="me">For me</button><button class="${P.tab==='team'?'on':''}" data-act="np-pop-tab" data-v="team">Team</button></div>`:''}
+    <div class="np-pop-b np-body">${B.html}${B.more?`<button class="linkbtn small np-pop-more" data-act="np-pop-all">Show all · ${B.more} more section${B.more===1?'':'s'}${B.names&&B.names.length?': '+B.names.map(esc).join(', '):''}</button>`:''}</div>
+    <div class="np-pop-f"><span class="small dim">Always in the 🔔 bell too · <button class="linkbtn small" data-act="np-pop-off">Don’t show this pop-up</button></span><button class="btn primary" data-act="np-pop-x">Got it</button></div></div>`}
+async function npPopDone(){S.npPop=null;npPopDraw();try{localStorage.setItem('np-pop-day.'+myId(),todayStr())}catch(e){}const c=npPopCfg();try{await funSave('np_pop',c.off?1:0,{day:todayStr(),off:c.off},'set')}catch(e){}}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act^="np-pop"]');if(!t)return;const a=t.dataset.act;
+  if(a==='np-pop-x'){npPopDone();return}
+  if(a==='np-pop-tab'){S.npPop.tab=t.dataset.v;npPopDraw();return}
+  if(a==='np-pop-all'){S.npPop.all=true;npPopDraw();return}
+  if(a==='np-pop-bid'){const id=t.dataset.id;await npPopDone();openBid(id);return}
+  if(a==='np-pop-off'){await funSave('np_pop',1,{day:todayStr(),off:true},'set');S.npPop=null;npPopDraw();toast('Pop-up turned off. Your summary still comes to the bell. Turn it back on in My profile.');return}
+  if(a==='np-pop-on'){const v=t.dataset.v==='1';await funSave('np_pop',v?0:1,{off:!v},'set');render();return}
+  if(a==='np-pop-test'){npPopMaybe(true);if(!document.getElementById('np-pop'))toast('No summary for you today yet.');return}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.npPop){npPopDone()}});
+function npPopPanel(){if(!npRoleOk())return '';const c=npPopCfg();return `<div class="panel pad navpos"><b>Morning summary pop-up</b><span class="small dim">Weekdays, the first time you open the app after your summary arrives. It always goes to the 🔔 bell either way.</span>
+  <div class="seg"><button class="${c.off?'':'on'}" data-act="np-pop-on" data-v="1">On</button><button class="${c.off?'on':''}" data-act="np-pop-on" data-v="0">Off</button></div><button class="linkbtn small" data-act="np-pop-test">Show today’s now</button></div>`}
