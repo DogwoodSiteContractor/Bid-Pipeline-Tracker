@@ -1620,7 +1620,7 @@ let M=null;
 function closeModal(){const ae=document.activeElement;if(ae&&$('#modal')?.contains(ae))ae.blur();if(M&&M.kind==='bid'&&M.draft&&M.draft._sample&&!M.picker&&!M.sup&&!M.rfq&&!M.op&&!M.trk){setTimeout(()=>{if(TOUR&&TOUR.kind==='bids'){TOUR=null;tourLayer().innerHTML='';tourMark()}tourCleanup();render()},0)}if(M&&M.kind==='bid'&&!M.picker&&!M.sup){bpHash('');if(bpCanAuto()&&bpSig(M.draft)!==M.bpSig){const m=M;saveBid({auto:true},m).then(()=>toast(`Saved ${m.draft.name}`)).catch(e=>toast('Not saved: '+errMsg(e)))}}const back=M&&M.kind==='lib'&&M.back;if(back){M=back;renderModal();return}M=null;$('#modal').innerHTML='';document.body.style.overflow=''}
 function showModal(){document.body.style.overflow='hidden';renderModal(true)}
 // keep the cursor in the same field when a modal re-renders
-const FOCUS_ATTRS=['data-grab','data-rfqf','data-rfqpl','data-rfqsn','data-rfqsubj','data-rfqt','data-bprfq','data-itp','data-jip','data-itf','data-entf','data-logf','data-jobf','data-logdate','data-ef','data-bf','data-qf','data-cp','data-ad','data-rv','data-sf','data-lf','data-ctf','data-ff','data-tn','data-pickq','data-bulktype'];
+const FOCUS_ATTRS=['data-grab','data-rfqto','data-rfqf','data-rfqpl','data-rfqsn','data-rfqsubj','data-rfqt','data-bprfq','data-itp','data-jip','data-itf','data-entf','data-logf','data-jobf','data-logdate','data-ef','data-bf','data-qf','data-cp','data-ad','data-rv','data-sf','data-lf','data-ctf','data-ff','data-tn','data-pickq','data-bulktype'];
 function focusKey(el){if(!el||!$('#modal')?.contains(el))return null;if(el.id)return '#'+CSS.escape(el.id);for(const a of FOCUS_ATTRS)if(el.hasAttribute(a))return `[${a}="${CSS.escape(el.getAttribute(a))}"]`;return null}
 function renderModal(first){if(!M||renderModal._busy)return;renderModal._busy=true;try{renderModalNow(first)}finally{renderModal._busy=false}}
 function renderModalNow(first){
@@ -14108,7 +14108,8 @@ function rfqView(){const b=M.draft;const R=M.rfq;const T=rfqTpl();const r=rfqOf(
      ${noMail.length?`<p class="hint bad">${noMail.map(v=>esc(v.company)).join(', ')} ${noMail.length===1?'has':'have'} no email on file and will be left off. Add it on the Vendors page.</p>`:''}${vqRfqHtml(vs)}</fieldset>
    </div><div>
    <fieldset><legend>Email</legend>
-     <div class="rfq-hdr"><span>Cc</span><div><b>${esc(T.cc||'—')}</b></div>
+     <div class="rfq-hdr"><span>To</span><div><input class="field" data-rfqto value="${esc(R.to||'')}" placeholder="Anyone else, optional: name@company.com; another@company.com">${rfqToBad().length?`<div class="small bad">Not an email: ${rfqToBad().map(esc).join(', ')}</div>`:R.to?'<div class="small dim">They see the email and each other. Vendors stay on Bcc.</div>':''}</div>
+       <span>Cc</span><div><b>${esc(T.cc||'—')}</b></div>
        <span>Bcc</span><div class="rfq-bcc">${bcc.map(esc).join('; ')||'<span class="dim">—</span>'} ${bcc.length?'<button class="btn xs" data-act="rfq-copy" data-v="bcc">Copy</button>':''}</div>
        <span>Subject</span><div><input class="field" data-rfqsubj value="${esc(subj)}"></div></div>
      ${R.edited!=null?`<div class="notice small rfq-edited"><span>You edited this message by hand. Changes in the boxes on the left won’t show up in it.</span><button class="btn sm" data-act="rfq-rebuild">↺ Rebuild from template</button></div>`:''}
@@ -14123,7 +14124,7 @@ function rfqView(){const b=M.draft;const R=M.rfq;const T=rfqTpl();const r=rfqOf(
    </div></div></div>
   <div class="mfoot"><div><button class="btn" data-act="rfq-cancel">Back to the bid</button></div><div class="r">
     <button class="btn" data-act="rfq-mark"${qs.some(q=>(q.status||'Not requested')==='Not requested')?'':' disabled'}>Mark ${qs.filter(q=>(q.status||'Not requested')==='Not requested').length} requested</button>
-    ${(()=>{const how=rfqHow();const ms=!!msTok();const B=(k,l,cls)=>`<button class="btn ${cls}" data-act="rfq-open" data-v="${k}"${bcc.length?'':' disabled'}>${l}</button>`;const opts=[['owa','✉ Open in Outlook (web)'],['eml','⬇ Outlook draft file'],['mailto','Open in mail app']];return (ms?opts.map(o=>B(o[0],o[1],'ghost')).join('')+`<button class="btn primary" data-act="rfq-sendnow"${bcc.length&&!R.busy?'':' disabled'}>${R.busy?'Sending…':`✉ Send now (${bcc.length})`}</button>`:opts.filter(o=>o[0]!==how).map(o=>B(o[0],o[1],'')).join('')+B(how,opts.find(o=>o[0]===how)[1],'primary'))})()}</div></div>`}
+    ${(()=>{const how=rfqHow();const ms=!!msTok();const nTo=rfqToList().length;const any=bcc.length||nTo;const B=(k,l,cls)=>`<button class="btn ${cls}" data-act="rfq-open" data-v="${k}"${any?'':' disabled'}>${l}</button>`;const opts=[['owa','✉ Open in Outlook (web)'],['eml','⬇ Outlook draft file'],['mailto','Open in mail app']];return (ms?opts.map(o=>B(o[0],o[1],'ghost')).join('')+`<button class="btn primary" data-act="rfq-sendnow"${any&&!R.busy?'':' disabled'}>${R.busy?'Sending…':`✉ Send now (${bcc.length}${nTo?' + '+nTo:''})`}</button>`:opts.filter(o=>o[0]!==how).map(o=>B(o[0],o[1],'')).join('')+B(how,opts.find(o=>o[0]===how)[1],'primary'))})()}</div></div>`}
 function rfqEditView(){const R=M.rfq;const T=R.tpl;
   return mhead('RFQ email template','Shared by the whole team. **bold**, __underline__, and {fields} filled in from the bid.').replace('data-act="close"','data-act="rfq-edit-cancel"')+`<div class="mbody">
    <fieldset><legend>Template</legend>
@@ -14152,15 +14153,15 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   if(a==='rfq-copy'){const o=M.rfq.out||{};const v=t.dataset.v;let ok;if(v==='bcc')ok=await rfqClip('',o.bcc.join('; '));else ok=await rfqClip(o.html,o.text);M.rfq.copied=ok?(v==='bcc'?'Bcc list':'Formatted message'):'';if(!ok)toast('Couldn’t copy. Select the message and copy it by hand.');renderModal();return}
   if(a==='rfq-mark'){const n=rfqMark();toast(`${n} marked requested.`);renderModal();return}
   if((a==='rfq-sendnow'||a==='rfq-open')&&!await rfqLinksGate())return;
-  if(a==='rfq-sendnow'){const o=M.rfq.out||{};if(!(o.bcc||[]).length){toast('None of the picked vendors have an email on file.');return}M.rfq.busy=true;renderModal();
-    try{await msSendNow({to:[(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email],cc:o.cc||'',bcc:o.bcc,subject:o.subj,html:M.rfq.plain?'':o.html,text:o.text});const n=rfqMark(true);mbLogSent({bids:[M.draft.id],subject:o.subj,to:o.bcc,toLine:`${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)`,text:o.text,kind:'quotes'});M.rfq.busy=false;M.rfq.sent='graph';renderModal();toast(`RFQ sent to ${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)${n?` · ${n} marked requested`:''}`)}catch(er){M.rfq.busy=false;renderModal();toast(errMsg(er))}return}
-  if(a==='rfq-open'){const o=M.rfq.out||{};if(!(o.bcc||[]).length){toast('None of the picked vendors have an email on file.');return}
+  if(a==='rfq-sendnow'){const o=M.rfq.out||{};const toL=rfqToList();if(rfqToBad().length){toast('Fix the To line first: '+rfqToBad().join(', '));return}if(!(o.bcc||[]).length&&!toL.length){toast('Pick vendors with an email on file, or type an address in To.');return}M.rfq.busy=true;renderModal();
+    try{await msSendNow({to:toL.length?toL:[(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email],cc:o.cc||'',bcc:o.bcc||[],subject:o.subj,html:M.rfq.plain?'':o.html,text:o.text});const n=rfqMark(true);mbLogSent({bids:[M.draft.id],subject:o.subj,to:[...toL,...(o.bcc||[])],toLine:[toL.join('; '),o.bcc.length?`${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)`:''].filter(Boolean).join(' + '),text:o.text,kind:'quotes'});M.rfq.busy=false;M.rfq.sent='graph';renderModal();toast(`RFQ sent to ${[o.bcc.length?`${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)`:'',toL.length?toL.length+' more in To':''].filter(Boolean).join(' and ')}${n?` · ${n} marked requested`:''}`)}catch(er){M.rfq.busy=false;renderModal();toast(errMsg(er))}return}
+  if(a==='rfq-open'){const o=M.rfq.out||{};if(rfqToBad().length){toast('Fix the To line first: '+rfqToBad().join(', '));return}if(!(o.bcc||[]).length&&!rfqToList().length){toast('Pick vendors with an email on file, or type an address in To.');return}
     const how=t.dataset.v||rfqHow();try{localStorage.setItem('rfqHow',how)}catch(_){}
     const plain=M.rfq.plain;let ok=true;
     if(how==='eml'){rfqEml(o)}
     else{if(!plain)ok=await rfqClip(o.html,o.text);const body=plain||!ok?o.text:'';
-      if(how==='owa'){const q=new URLSearchParams();q.set('cc',o.cc||'');q.set('bcc',o.bcc.join(';'));q.set('subject',o.subj);if(body)q.set('body',body);window.open('https://outlook.office.com/mail/deeplink/compose?'+q.toString().replace(/\+/g,'%20'),'_blank')}
-      else location.href=`mailto:?cc=${encodeURIComponent(o.cc||'')}&bcc=${encodeURIComponent(o.bcc.join(','))}&subject=${encodeURIComponent(o.subj)}${body?`&body=${encodeURIComponent(body.replace(/\r?\n/g,'\r\n'))}`:''}`}
+      if(how==='owa'){const q=new URLSearchParams();if(rfqToList().length)q.set('to',rfqToList().join(';'));q.set('cc',o.cc||'');q.set('bcc',o.bcc.join(';'));q.set('subject',o.subj);if(body)q.set('body',body);window.open('https://outlook.office.com/mail/deeplink/compose?'+q.toString().replace(/\+/g,'%20'),'_blank')}
+      else location.href=`mailto:${rfqToList().map(encodeURIComponent).join(',')}?cc=${encodeURIComponent(o.cc||'')}&bcc=${encodeURIComponent(o.bcc.join(','))}&subject=${encodeURIComponent(o.subj)}${body?`&body=${encodeURIComponent(body.replace(/\r?\n/g,'\r\n'))}`:''}`}
     const n=rfqMark(true);M.rfq.sent=how;M.rfq.sentPlain=plain||!ok;renderModal();const nx=$('#modal .rfq-next');if(nx)nx.scrollIntoView({block:'nearest'});
     if(n)toast(`${n} marked requested.`);return}
   if(a==='rfq-edit'){M.rfq.edit=true;M.rfq.tpl=rfqTpl();renderModal();return}
@@ -14178,6 +14179,7 @@ document.addEventListener('input',e=>{const t=e.target;if(!M||!M.rfq)return;
 document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='bid')return;
   if(t.dataset.rfqsel&&M.rfq){t.checked?M.rfq.sel.add(t.dataset.rfqsel):M.rfq.sel.delete(t.dataset.rfqsel);M.rfq.copied='';M.rfq.subj=null;renderModal();return}
   if(t.dataset.rfqplain!=null&&M.rfq){M.rfq.plain=t.checked;return}
+  if(t.dataset.rfqto!=null&&M.rfq){M.rfq.to=t.value;renderModal();return}
   if(M.rfq&&(t.dataset.rfqf==='plans'||(t.dataset.rfqpl||'').endsWith(':url'))){rfqAnonLinks(M.draft).then(()=>{if(M&&M.rfq){rfqRefresh();renderModal()}});return}
   // one "quotes due" date for the whole RFQ: every open quote takes it
   if(t.dataset.rfqdue!=null){rfqSetDue(t.value);return}
@@ -14208,7 +14210,7 @@ function rfqRefresh(){if(!M||!M.rfq||M.rfq.edit)return;const b=M.draft;const R=M
 // an Outlook draft: opens as a new, unsent email with everything filled in
 function rfqEml(o){const b64=s=>btoa(unescape(encodeURIComponent(s)));const wrap=s=>s.replace(/.{1,76}/g,'$&\r\n');
   const name=(M.draft.name||'RFQ').replace(/[\\/:*?"<>|]+/g,' ').trim();
-  const eml=['X-Unsent: 1','To: ',`Cc: ${o.cc||''}`,`Bcc: ${o.bcc.join(', ')}`,`Subject: =?UTF-8?B?${b64(o.subj)}?=`,'MIME-Version: 1.0','Content-Type: text/html; charset="UTF-8"','Content-Transfer-Encoding: base64','',wrap(b64(`<html><head><meta charset="utf-8"></head><body>${o.html}</body></html>`))].join('\r\n');
+  const eml=['X-Unsent: 1','To: '+rfqToList().join(', '),`Cc: ${o.cc||''}`,`Bcc: ${o.bcc.join(', ')}`,`Subject: =?UTF-8?B?${b64(o.subj)}?=`,'MIME-Version: 1.0','Content-Type: text/html; charset="UTF-8"','Content-Transfer-Encoding: base64','',wrap(b64(`<html><head><meta charset="utf-8"></head><body>${o.html}</body></html>`))].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([eml],{type:'message/rfc822'}));a.download=`RFQ - ${name}.eml`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 
 /* ----- takeoff groups: put several scopes together so one person, one status and one sign-off covers them all.
@@ -18863,3 +18865,8 @@ async function rfqLinksGate(){const b=M.draft;const r=rfqOf(b);const L=[r.plans,
   const bad=[r.plans,...(r.plansMore||[]).map(x=>x.url)].map(u=>String(u||'').trim()).filter(u=>rfqIsSp(u)&&RFQ_LINK[u]!=='ok');
   if(bad.length)return confirm(`${bad.length===1?'A plans link':bad.length+' plans links'} may not open for vendors (only Dogwood accounts, or the app couldn’t check). Send anyway?`);
   return true}
+
+// RFQ "To" line: extra people who should get the RFQ (they see it openly; vendors stay on Bcc)
+function rfqToParts(){return String((M&&M.rfq&&M.rfq.to)||'').split(/[;,\s]+/).map(x=>x.trim().replace(/^<|>$/g,'')).filter(Boolean)}
+function rfqToList(){return [...new Set(rfqToParts().filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).map(x=>x.toLowerCase()))]}
+function rfqToBad(){return rfqToParts().filter(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))}
