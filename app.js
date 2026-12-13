@@ -406,7 +406,7 @@ async function loadProfiles(){
 }
 const pending={};
 function debounceLoad(t){clearTimeout(pending[t]);pending[t]=setTimeout(()=>loadTable(t),250)}
-async function afterLogin(){if(window.__msJust||window.__msErr)setTimeout(()=>document.querySelector('[data-act=fun-me]')?.click(),1200);setTimeout(()=>sbxInbox(true),4000);setTimeout(()=>autoCloseSweep(),7000);
+async function afterLogin(){setTimeout(()=>{try{msDaily()}catch(e){}},600);if(window.__msJust||window.__msErr)setTimeout(()=>document.querySelector('[data-act=fun-me]')?.click(),1200);setTimeout(()=>sbxInbox(true),4000);setTimeout(()=>autoCloseSweep(),7000);
   const uid=S.session?.user?.id;if(!uid||S.profileFor===uid)return;S.profileFor=uid;
   const {data,error}=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();
   if(error||!data){S.profile={role:'pending'};S.authMsg={err:'Your account has no profile yet. Ask your admin to check the database setup (see README).'}}
@@ -8275,7 +8275,7 @@ async function checkConfig(){
   render();
 }
 async function start(){
-  if(sessionStorage.getItem('ms-ret'))setTimeout(()=>msFinish().catch(()=>{}).then(()=>{render();if(window.__msJust||window.__msErr)setTimeout(()=>document.querySelector('[data-act=fun-me]')?.click(),1500)}),0);
+  if(sessionStorage.getItem('ms-ret'))setTimeout(()=>msFinish().catch(()=>{}).then(()=>{render();if(window.__msRenewed)window.__msRenewed=false;if(window.__msJust||window.__msErr)setTimeout(()=>document.querySelector('[data-act=fun-me]')?.click(),1500)}),0);
   const VQ=new URLSearchParams(location.search).get('vq');if(VQ&&sb){S.tracker=true;setTimeout(()=>vqPage(VQ),0);return}
   const VP=new URLSearchParams(location.search).get('vp');if(VP&&sb){S.tracker=true;setTimeout(()=>vpPage(VP),0);return}
   const TRK=new URLSearchParams(location.search).get('track');if(TRK&&sb){S.tracker=true;setTimeout(()=>trackPage(TRK),0);return}
@@ -9531,9 +9531,10 @@ const msTok=()=>{try{return JSON.parse(localStorage.getItem(msKey())||'null')}ca
 const msSave=t=>{try{t?localStorage.setItem(msKey(),JSON.stringify(t)):localStorage.removeItem(msKey())}catch(e){}};
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const msRand=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
-async function msConnect(){const c=msCfg();const verifier=msRand(48);const state=msRand(16);const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-  sessionStorage.setItem('ms-pkce',JSON.stringify({verifier,state,uid:S.session&&S.session.user.id}));
-  const q=new URLSearchParams({client_id:c.client,response_type:'code',redirect_uri:msRedirect(),response_mode:'query',scope:MS_SCOPES,state,code_challenge:ch,code_challenge_method:'S256',prompt:'select_account'});
+async function msConnect(o){o=o||{};const c=msCfg();const verifier=msRand(48);const state=msRand(16);const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  sessionStorage.setItem('ms-pkce',JSON.stringify({verifier,state,uid:S.session&&S.session.user.id,silent:!!o.silent}));
+  const q=new URLSearchParams({client_id:c.client,response_type:'code',redirect_uri:msRedirect(),response_mode:'query',scope:MS_SCOPES,state,code_challenge:ch,code_challenge_method:'S256',prompt:o.silent?'none':'select_account'});
+  if(o.silent&&o.hint)q.set('login_hint',o.hint);
   location.href=`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/authorize?${q}`}
 async function msTokenCall(body){const c=msCfg();const r=await fetch(`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:c.client,scope:MS_SCOPES,...body})});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error_description||j.error||('Sign-in failed ('+r.status+')'));return {access:j.access_token,refresh:j.refresh_token,exp:Date.now()+((j.expires_in||3600)-60)*1000,got:Date.now()}}
@@ -9541,11 +9542,19 @@ async function msTokenCall(body){const c=msCfg();const r=await fetch(`https://lo
 async function msFinish(){let r={};try{r=JSON.parse(sessionStorage.getItem('ms-ret')||'{}')}catch(e){}sessionStorage.removeItem('ms-ret');const u={get:k=>r[k]||null};let pk=null;try{pk=JSON.parse(sessionStorage.getItem('ms-pkce')||'null')}catch(e){}sessionStorage.removeItem('ms-pkce');
   const clean=()=>{};
   if(!pk||u.get('state')!==pk.state){clean();return}
-  if(u.get('error')){window.__msErr=(u.get('error_description')||u.get('error')||'').split(/\r?\n/)[0];clean();return}
-  try{const t=await msTokenCall({grant_type:'authorization_code',code:u.get('code'),redirect_uri:msRedirect(),code_verifier:pk.verifier});try{localStorage.setItem('ms-tok:'+(pk.uid||'anon'),JSON.stringify(t))}catch(e){}window.__msJust=true}
-  catch(e){window.__msErr=errMsg(e)}clean()}
+  if(u.get('error')){if(pk.silent){window.__msSilentFail=true;return}window.__msErr=(u.get('error_description')||u.get('error')||'').split(/\r?\n/)[0];clean();return}
+  try{const t=await msTokenCall({grant_type:'authorization_code',code:u.get('code'),redirect_uri:msRedirect(),code_verifier:pk.verifier});t.signed=Date.now();try{localStorage.setItem('ms-tok:'+(pk.uid||'anon'),JSON.stringify(t))}catch(e){}try{const me=await (await fetch('https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName',{headers:{Authorization:'Bearer '+t.access}})).json();const h=me.userPrincipalName||me.mail;if(h)localStorage.setItem('ms-hint.'+(pk.uid||'anon'),h)}catch(e){}if(pk.silent)window.__msRenewed=true;else window.__msJust=true}
+  catch(e){if(pk.silent)window.__msSilentFail=true;else window.__msErr=errMsg(e)}clean()}
+// once a day, the first time you open the app: quietly sign in to Microsoft again so the 24-hour clock starts fresh for the workday.
+// A quick hop to Microsoft and back using the sign-in your browser already has; no clicks. If Microsoft needs you, the normal Reconnect shows.
+function msDaily(){if(!S.session||sessionStorage.getItem('ms-ret')||sessionStorage.getItem('ms-pkce'))return;const uid=S.session.user.id;const day=todayStr();
+  let tried='';try{tried=localStorage.getItem('ms-daily.'+uid)||''}catch(e){}if(tried===day)return;
+  const t=msTok();let hint='';try{hint=localStorage.getItem('ms-hint.'+uid)||''}catch(e){}if(!t&&!hint)return;// never connected on this computer
+  const signed=t&&(t.signed||0);if(t&&signed&&new Date(signed).toDateString()===new Date().toDateString())return;// already fresh today
+  try{localStorage.setItem('ms-daily.'+uid,day)}catch(e){}
+  hint=hint||(S.ms&&S.ms.me&&(S.ms.me.mail||S.ms.me.userPrincipalName))||'';msConnect({silent:true,hint})}
 async function msAccess(){const t=msTok();if(!t)return null;if(t.access&&t.exp>Date.now())return t.access;if(!t.refresh)return null;
-  try{const n=await msTokenCall({grant_type:'refresh_token',refresh_token:t.refresh});if(!n.refresh)n.refresh=t.refresh;msSave(n);return n.access}catch(e){msSave(null);return null}}
+  try{const n=await msTokenCall({grant_type:'refresh_token',refresh_token:t.refresh});if(!n.refresh)n.refresh=t.refresh;n.signed=t.signed||t.got;msSave(n);return n.access}catch(e){msSave(null);return null}}
 async function msApi(path,opt={}){const a=await msAccess();if(!a)throw new Error('Not connected to Microsoft. Click Connect.');
   const r=await fetch(path.startsWith('http')?path:'https://graph.microsoft.com/v1.0'+path,{...opt,headers:{Authorization:'Bearer '+a,...(opt.body?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}});
   if(r.status===202||r.status===204)return null;const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||('Microsoft returned '+r.status));return j}
@@ -18082,7 +18091,7 @@ async function mbScan(force){if(!mbOn()||!msTok()||S.mbMissing||S.mb==null||S.mb
   if(!force&&Date.now()-last<4*60e3)return;S.mbScan=true;if(force)mbPaint();const started=Date.now();const since=new Date(last?last-15*60e3:Date.now()-30*864e5).toISOString().replace(/\.\d+Z$/,'Z');
   const ctx=mbCtx();const rows=[],ups=[];let ok=false;const SEL='id,subject,from,receivedDateTime,sentDateTime,hasAttachments,bodyPreview,conversationId,internetMessageId,parentFolderId,toRecipients,ccRecipients,bccRecipients,isDraft';
   const addrs=L=>(L||[]).map(a=>String(emAddr(a).address||'').toLowerCase()).filter(Boolean);const names=L=>(L||[]).map(a=>emAddr(a).name||emAddr(a).address).filter(Boolean);
-  try{if(!S.ms)S.ms={};if(!S.ms.me){try{S.ms.me=await msJ('/me?$select=displayName,mail,userPrincipalName')}catch(e){}}
+  try{if(!S.ms)S.ms={};if(!S.ms.me){try{S.ms.me=await msJ('/me?$select=displayName,mail,userPrincipalName')}catch(e){}}try{const h=S.ms.me&&(S.ms.me.userPrincipalName||S.ms.me.mail);if(h&&S.session)localStorage.setItem('ms-hint.'+S.session.user.id,h)}catch(e){}
     const me=mbMe();const gm=emGroupMail().toLowerCase();
     let grpOk=false;try{const g=await emGroup();if(g){grpOk=true;let url=`/groups/${g.id}/threads?$top=50&$select=id,topic,lastDeliveredDateTime,preview,hasAttachments,uniqueSenders`;
       for(let p=0;p<6&&url;p++){const r=await msJ(url,{},true);let stop=false;for(const t of r.value||[]){if(String(t.lastDeliveredDateTime)<since){stop=true;continue}const snd=t.uniqueSenders||[];
