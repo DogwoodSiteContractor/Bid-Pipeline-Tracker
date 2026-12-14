@@ -9545,6 +9545,27 @@ async function msFinish(){let r={};try{r=JSON.parse(sessionStorage.getItem('ms-r
   if(u.get('error')){if(pk.silent){window.__msSilentFail=true;return}window.__msErr=(u.get('error_description')||u.get('error')||'').split(/\r?\n/)[0];clean();return}
   try{const t=await msTokenCall({grant_type:'authorization_code',code:u.get('code'),redirect_uri:msRedirect(),code_verifier:pk.verifier});t.signed=Date.now();try{localStorage.setItem('ms-tok:'+(pk.uid||'anon'),JSON.stringify(t))}catch(e){}try{const me=await (await fetch('https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName',{headers:{Authorization:'Bearer '+t.access}})).json();const h=me.userPrincipalName||me.mail;if(h)localStorage.setItem('ms-hint.'+(pk.uid||'anon'),h)}catch(e){}if(pk.silent)window.__msRenewed=true;else window.__msJust=true}
   catch(e){if(pk.silent)window.__msSilentFail=true;else window.__msErr=errMsg(e)}clean()}
+// renew in a hidden frame: no page reload, so an app left open all day is never interrupted
+async function msSilentFrame(hint){const c=msCfg();const verifier=msRand(48);const state=msRand(16);const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  const q=new URLSearchParams({client_id:c.client,response_type:'code',redirect_uri:msRedirect(),response_mode:'query',scope:MS_SCOPES,state,code_challenge:ch,code_challenge_method:'S256',prompt:'none'});if(hint)q.set('login_hint',hint);
+  const f=document.createElement('iframe');f.style.cssText='position:absolute;width:0;height:0;border:0;visibility:hidden';f.setAttribute('aria-hidden','true');
+  const ans=await new Promise(res=>{const done=v=>{clearTimeout(tm);removeEventListener('message',on);f.remove();res(v)};const tm=setTimeout(()=>done(null),15000);
+    const on=e=>{if(e.origin!==location.origin||!e.data||typeof e.data.msSilent!=='string')return;done(new URLSearchParams(e.data.msSilent))};addEventListener('message',on);
+    f.src=`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/authorize?${q}`;document.body.appendChild(f)});
+  if(!ans||ans.get('state')!==state||!ans.get('code'))return false;
+  try{const t=await msTokenCall({grant_type:'authorization_code',code:ans.get('code'),redirect_uri:msRedirect(),code_verifier:verifier});t.signed=Date.now();msSave(t);return true}catch(e){return false}}
+// app left open: check now and then (and when you come back to it) whether a new day has started, and renew quietly
+function msStale(){const t=msTok();if(!t)return false;const s=t.signed||0;return !s||new Date(s).toDateString()!==new Date().toDateString()}
+async function msKeepFresh(){if(!S.session||msKeepFresh.busy)return;if(new Date().getHours()<5)return;const uid=S.session.user.id;let hint='';try{hint=localStorage.getItem('ms-hint.'+uid)||''}catch(e){}
+  if(!msTok()&&!hint)return;if(msTok()&&!msStale())return;
+  const last=msKeepFresh.last||0;if(Date.now()-last<30*60e3)return;msKeepFresh.last=Date.now();msKeepFresh.busy=true;
+  try{if(await msSilentFrame(hint)){try{localStorage.setItem('ms-daily.'+uid,todayStr())}catch(e){}if(S.view==='email'||S.view==='m365')render();return}}finally{msKeepFresh.busy=false}
+  // the frame didn't work (browser blocks it): fall back to the quick hop, but only when nothing's open and you haven't touched the app for a while
+  const idle=Date.now()-(window.__lastAct||0)>10*60e3;if(!M&&idle&&!document.querySelector('input:focus,textarea:focus,[contenteditable]:focus'))msDaily()}
+['mousedown','keydown','wheel','touchstart'].forEach(k=>addEventListener(k,()=>{window.__lastAct=Date.now()},{capture:true,passive:true}));
+setInterval(()=>{try{msKeepFresh()}catch(e){}},10*60e3);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>{try{msKeepFresh()}catch(e){}},1500)});
+addEventListener('focus',()=>setTimeout(()=>{try{msKeepFresh()}catch(e){}},1500));
 // once a day, the first time you open the app: quietly sign in to Microsoft again so the 24-hour clock starts fresh for the workday.
 // A quick hop to Microsoft and back using the sign-in your browser already has; no clicks. If Microsoft needs you, the normal Reconnect shows.
 function msDaily(){if(!S.session||sessionStorage.getItem('ms-ret')||sessionStorage.getItem('ms-pkce'))return;const uid=S.session.user.id;const day=todayStr();
@@ -9552,7 +9573,9 @@ function msDaily(){if(!S.session||sessionStorage.getItem('ms-ret')||sessionStora
   const t=msTok();let hint='';try{hint=localStorage.getItem('ms-hint.'+uid)||''}catch(e){}if(!t&&!hint)return;// never connected on this computer
   const signed=t&&(t.signed||0);if(t&&signed&&new Date(signed).toDateString()===new Date().toDateString())return;// already fresh today
   try{localStorage.setItem('ms-daily.'+uid,day)}catch(e){}
-  hint=hint||(S.ms&&S.ms.me&&(S.ms.me.mail||S.ms.me.userPrincipalName))||'';msConnect({silent:true,hint})}
+  hint=hint||(S.ms&&S.ms.me&&(S.ms.me.mail||S.ms.me.userPrincipalName))||'';
+  if(msDaily.frameTried!==day){msDaily.frameTried=day;msKeepFresh.busy=true;msSilentFrame(hint).then(ok=>{msKeepFresh.busy=false;if(!ok)msConnect({silent:true,hint})});return}
+  msConnect({silent:true,hint})}
 async function msAccess(){const t=msTok();if(!t)return null;if(t.access&&t.exp>Date.now())return t.access;if(!t.refresh)return null;
   try{const n=await msTokenCall({grant_type:'refresh_token',refresh_token:t.refresh});if(!n.refresh)n.refresh=t.refresh;n.signed=t.signed||t.got;msSave(n);return n.access}catch(e){msSave(null);return null}}
 async function msApi(path,opt={}){const a=await msAccess();if(!a)throw new Error('Not connected to Microsoft. Click Connect.');
