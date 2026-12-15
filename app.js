@@ -18816,7 +18816,7 @@ function fdMakeHtml(b,work){if(!work||!fdReady(b))return '';const F=fdState(b);c
   if(st.busy)return `<span class="small dim">📁 Creating folder ${esc(fdName(b))}…</span>`;
   if(st.err)return `<span class="small bad-t" title="${esc(st.err)}">Couldn’t create the folder: ${esc(st.err.slice(0,80))}</span><button class="btn sm" data-act="fold-make">Try again</button>`;
   if(F.list==null)return '';          // still looking for an existing folder
-  if(F.list.length)return '';         // there are candidates to pick from
+  if(F.list.length)return `<span class="small dim">or</span><button class="btn sm" data-act="fold-make" title="None of those? Copies ${esc(FD_TPL)} as “${esc(fdName(b))}”">+ New folder</button>`;   // candidates to pick from, or start a new one
   if(fdFresh(b)&&!st.tried){st.tried=true;FDM[b.id]=st;setTimeout(()=>fdMake(b.id),0);return `<span class="small dim">📁 Creating folder…</span>`}
   return `<button class="btn sm primary" data-act="fold-make" title="Copies ${esc(FD_TPL)} as “${esc(fdName(b))}”">+ Create folder</button>`}
 async function fdMake(bidId){const b=(M&&M.kind==='bid'&&M.draft&&M.draft.id===bidId)?M.draft:byId(S.bids,bidId);if(!b||!fdReady(b))return;const st=FDM[bidId]=FDM[bidId]||{};if(st.busy)return;st.busy=true;st.err=null;fdRepaint();
