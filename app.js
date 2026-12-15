@@ -126,7 +126,7 @@ const BUCKET='bid-files';
 const SHOW_ODDS=false;
 const BID_COLS=['id','name','location','project_type','units','bid_type','size','status','probability','due_date','due_time','walk_date','rfi_date','lead_estimator_id','support_estimator_ids','client_ids','client_contacts','client_proposals','awarded_client_id','addenda','revisions','archived_at','scope_items','proposal_status','amount_with','amount_without','use_for','margin','follow_ups','notes','submitted_date','awarded_date','awarded_amount','awarded_to','lost_reason'];
 const Q_COLS=['id','bid_id','vendor_id','scope','status','requested_date','due_date','received_date','amount','note','file_path','file_name','meta'];
-const ENT_COLS={estimators:['id','name','title','email','phone','active'],clients:['id','company','type','phone','email','address','notes','contacts'],vendors:['id','company','vendor_type','trade','scopes','contact_name','phone','email','area','preferred','notes']};
+const ENT_COLS={estimators:['id','name','title','email','phone','active'],clients:['id','company','type','phone','email','address','notes','contacts'],vendors:['id','company','vendor_type','trade','scopes','contact_name','phone','email','area','preferred','notes','contacts']};
 const VENDOR_TYPES=['Supplier','Subcontractor','Supplier & sub','Service / testing','Trucking'];
 
 /* ---------- Supabase client with "remember me" ---------- */
@@ -2392,9 +2392,10 @@ function vendorModal(){const v=M.draft,isNew=M.isNew;const s=vendorStats(v.id);
    ${isNew?'':`<div class="statline"><div><b>${s.asked}</b>Quotes asked</div><div><b>${s.rec}</b>Received</div><div><b>${s.rate==null?'—':s.rate+'%'}</b>Response rate</div><div><b>${s.open}</b>Open now</div></div>`}
    <fieldset><legend>Vendor</legend><div class="fg">
    <label class="f s2"><span class="f-lab">Company${isAdmin()?' <span class="req">required</span>':''}</span>${ef('company','e.g. Metro Pipe Supply')}</label><label class="f">Vendor type<select class="field" data-ef="vendor_type"${DIS()}><option value="">Pick one…</option>${VENDOR_TYPES.map(o=>`<option${v.vendor_type===o?' selected':''}>${esc(o)}</option>`).join('')}</select></label><label class="f">Trade${efSel('trade',TRADES)}</label>
-   <label class="f s2">Contact name${ef('contact_name','Estimator or rep')}</label><label class="f">Phone${ef('phone','(000) 000-0000','tel')}</label><label class="f">Email${ef('email','quotes@vendor.com','email')}</label>
+   <label class="f s2">Main contact${ef('contact_name','Estimator or rep')}</label><label class="f">Phone${ef('phone','(000) 000-0000','tel')}</label><label class="f">Email${ef('email','quotes@vendor.com','email')}</label>
    ${S.vx&&S.vx.loaded&&!S.vx.missing?`<label class="f s2">Service regions<input class="field" data-vxregs list="vx-reglist" value="${esc(vxRegions(v).join(', '))}" placeholder="e.g. Metro Atlanta, North GA, Gwinnett"${DIS()}><datalist id="vx-reglist">${[...new Set(S.vendors.flatMap(vxRegions))].sort().map(r=>`<option value="${esc(r)}">`).join('')}</datalist></label><label class="f">Home base${ef('base','City, ST')}</label>`:''}<label class="f s2">Area served notes${ef('area','e.g. 60 mi around Atlanta, no work east of I-75')}</label><label class="check s2" style="align-self:end;padding-bottom:10px"><input type="checkbox" data-ef="preferred" ${v.preferred?'checked':''}${DIS()}> Preferred vendor</label>
    <label class="f s4">Notes<textarea class="field" data-ef="notes" placeholder="Pricing terms, lead times, insurance on file…"${DIS()}>${esc(v.notes||'')}</textarea></label></div></fieldset>
+   <fieldset><legend>More contacts${(v.contacts||[]).length?` (${v.contacts.length})`:''}</legend><div class="rows">${(v.contacts||[]).map((x,i)=>`<div class="rowline contact"><input class="field" data-ctf="${i}.name" value="${esc(x.name||'')}" placeholder="Name"${DIS()}><input class="field" data-ctf="${i}.title" value="${esc(x.title||'')}" placeholder="Role, e.g. Estimator"${DIS()}><input class="field" data-ctf="${i}.phone" value="${esc(x.phone||'')}" placeholder="Phone"${DIS()}><input class="field" data-ctf="${i}.email" value="${esc(x.email||'')}" placeholder="Email"${DIS()}>${DIS()?'<span></span>':`<button class="rm" data-act="rm-contact" data-i="${i}" aria-label="Remove">×</button>`}</div>`).join('')||'<div class="dim small">Only the main contact. Add others here; you pick who gets each RFQ in the RFQ email.</div>'}</div>${DIS()?'':'<div class="adders"><button class="btn sm" data-act="add-contact">+ Add contact</button></div>'}</fieldset>
    ${vendorScopeField(v)}
    ${isNew?'':`<fieldset><legend>Quote history</legend>${s.qs.length?`<div class="list">${s.qs.sort((a,b)=>(b.q.requested_date||'').localeCompare(a.q.requested_date||'')).map(({b,q})=>`<div class="li"><div><button class="linkish" data-act="open-bid" data-id="${b.id}">${esc(b.name)}</button><div class="dim small">${esc(q.scope||'')}${q.requested_date?' · asked '+fmtShort(q.requested_date):''}${q.file_path?` · <button class="linkbtn" style="font-size:12.5px" data-act="dl" data-path="${esc(q.file_path)}" data-name="${esc(q.file_name||'quote')}">${esc(q.file_name||'Quote file')}</button>`:''}</div></div><div style="text-align:right">${pill(q.status,QUOTE_CLS[q.status])}<div class="num small">${q.amount!=null?money(q.amount):''}</div></div></div>`).join('')}</div>`:'<div class="empty">No quote requests yet.</div>'}</fieldset>`}</div>`+entFoot('Add vendor',isNew)}
 function boardModal(){const cfg=M.draft;return mhead('Customize board view','Choose what board members see. Saved for everyone.')+`<div class="mbody"><fieldset><legend>Sections</legend><div class="rows">
@@ -14069,7 +14070,11 @@ function rfqOf(b){if(!b.rfq||typeof b.rfq!=='object')b.rfq={...(rfqLS(b.id)||{})
 // the bid's "quotes due" date: set once for the whole RFQ (falls back to what the open quotes share)
 function rfqDueNote(b,due,mixed){return mixed?'The quotes have different due dates. Pick one to set them all.':due?`${rfqDate(due)}${b.due_date?` · ${Math.round((parseD(b.due_date)-parseD(due))/864e5)} days before the bid`:''}`:'One date for the whole RFQ. Every vendor gets the same one.'}
 function rfqDue(b){const r=rfqOf(b);if(r.due)return r.due;const ds=[...new Set((b.quotes||[]).filter(q=>qOpen(q)).map(q=>q.due_date).filter(Boolean))];return ds.length===1?ds[0]:''}
-const vEmail=v=>(/[^\s<>(),;]+@[^\s<>(),;]+/.exec(String(v&&v.email||''))||[''])[0];
+const vEmail=v=>vContacts(v).map(c=>c.email)[0]||'';
+// every contact on a vendor that has an email: the main contact first, then the others
+function vContacts(v){if(!v)return [];const em=x=>(/[^\s<>(),;]+@[^\s<>(),;]+/.exec(String(x||''))||[''])[0].trim();const out=[];const seen=new Set();
+  const add=(name,email,title,main)=>{const e=em(email);if(!e||seen.has(e.toLowerCase()))return;seen.add(e.toLowerCase());out.push({name:String(name||'').trim(),email:e,title:title||'',main})};
+  add(v.contact_name,v.email,'',true);(v.contacts||[]).forEach(c=>add(c&&c.name,c&&c.email,c&&c.title,false));return out}
 // how a scope reads in RFQ emails: this bid's wording, else the name saved on the scope, else the scope itself
 const rfqLibName=n=>{const L=lib();const k=String(n).toLowerCase();const m=(L.rfqNames||{})[k];if(m)return m;const x=(L.scopes||[]).find(s=>s.name.toLowerCase()===k);return x&&x.rfq||''};
 const rfqName=(b,n)=>{const o=(rfqOf(b).scopeNames||{})[String(n).toLowerCase()];return o||rfqLibName(n)||n};
@@ -14119,10 +14124,14 @@ function rfqStart(){const b=M.draft;rfqOf(b);const pick=b.quotes.filter(q=>(q.st
 function rfqView(){const b=M.draft;const R=M.rfq;const T=rfqTpl();const r=rfqOf(b);const due=rfqDue(b);
   if(R.edit)return rfqEditView();
   const qs=b.quotes.filter(q=>R.sel.has(q.id));const vs=[...new Set(qs.map(q=>q.vendor_id))].map(vendorOf).filter(Boolean);
-  const bcc=vs.map(vEmail).filter(Boolean);const noMail=vs.filter(v=>!vEmail(v));
+  R.cto=R.cto||{};const pickOf=v=>{const L=vContacts(v);if(!R.cto[v.id])R.cto[v.id]=new Set(L.slice(0,1).map(c=>c.email.toLowerCase()));return L.filter(c=>R.cto[v.id].has(c.email.toLowerCase())).map(c=>c.email)};
+  const bcc=[...new Set(vs.flatMap(pickOf))];const noMail=vs.filter(v=>!pickOf(v).length);
   const subj=R.subj??rfqLines(T.subject,rfqMap(b,qs)).replace(/\*\*|__/g,'');let html=rfqHtml(b,qs,T.body);let text=rfqText(b,qs,T.body);if(R.edited!=null){html=R.edited;text=rfqStrip(R.edited)}
   R.out={bcc,subj,html,text,cc:T.cc};
-  const rows=b.quotes.map(q=>{const v=vendorOf(q.vendor_id);const em=vEmail(v);return `<label class="rfq-v${em?'':' nomail'}"><input type="checkbox" data-rfqsel="${q.id}"${R.sel.has(q.id)?' checked':''}><span><b>${esc(v?.company||'Removed vendor')}</b> <span class="dim small">${esc(qScopes(q).join(', '))}</span></span><span class="small ${em?'dim':'bad'}">${em?esc(em):'No email on file'}</span>${pill(q.status||'Not requested',QUOTE_CLS[q.status||'Not requested']||'')}</label>`}).join('');
+  const rows=b.quotes.map(q=>{const v=vendorOf(q.vendor_id);const L=vContacts(v);const em=vEmail(v);const multi=L.length>1;const picked=v&&R.cto[v.id]||new Set(L.slice(0,1).map(c=>c.email.toLowerCase()));
+    const right=multi?`${picked.size} of ${L.length} contacts`:em?esc(em):'No email on file';
+    return `<div class="rfq-vw"><label class="rfq-v${em?'':' nomail'}"><input type="checkbox" data-rfqsel="${q.id}"${R.sel.has(q.id)?' checked':''}><span><b>${esc(v?.company||'Removed vendor')}</b> <span class="dim small">${esc(qScopes(q).join(', '))}</span></span><span class="small ${em?(multi&&!picked.size?'bad':'dim'):'bad'}">${right}</span>${pill(q.status||'Not requested',QUOTE_CLS[q.status||'Not requested']||'')}</label>
+      ${multi&&R.sel.has(q.id)?`<div class="rfq-cts">${L.map(c=>`<label class="rfq-ct${picked.has(c.email.toLowerCase())?' on':''}" title="${esc(c.email)}"><input type="checkbox" data-rfqct="${v.id}|${esc(c.email.toLowerCase())}"${picked.has(c.email.toLowerCase())?' checked':''}>${esc(c.name||c.email)}${c.title?` <span class="dim">· ${esc(c.title)}</span>`:''}${c.name?` <span class="dim small">${esc(c.email)}</span>`:''}</label>`).join('')}</div>`:''}</div>`}).join('');
   const f=(k,l,ph,w)=>`<label class="f${w?' '+w:''}">${l}<input class="field" data-rfqf="${k}" value="${esc(r[k]||'')}" placeholder="${esc(ph)}"></label>`;
   return mhead('RFQ email',`${b.name} · ${qs.length} quote request${qs.length===1?'':'s'} · ${bcc.length} email${bcc.length===1?'':'s'}`).replace('data-act="close"','data-act="rfq-cancel"')+`<div class="mbody rfq-wrap">
    <div class="rfq-cols"><div>
@@ -14169,7 +14178,7 @@ function rfqEditView(){const R=M.rfq;const T=R.tpl;
   <div class="mfoot"><div><button class="btn ghost" data-act="rfq-edit-reset">Reset to the Dogwood template</button></div><div class="r"><button class="btn" data-act="rfq-edit-cancel">Cancel</button><button class="btn primary" data-act="rfq-edit-save">Save template</button></div></div>`}
 async function rfqClip(html,text){try{if(html&&window.ClipboardItem&&navigator.clipboard?.write){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);return true}
   await navigator.clipboard.writeText(text);return true}catch(e){try{const d=document.createElement('div');d.contentEditable='true';d.style.cssText='position:fixed;left:-9999px';d.innerHTML=html||rfqEsc(text);document.body.appendChild(d);const rg=document.createRange();rg.selectNodeContents(d);const s=getSelection();s.removeAllRanges();s.addRange(rg);const ok=document.execCommand('copy');s.removeAllRanges();d.remove();return ok}catch(_){return false}}}
-function rfqMark(mailedOnly){const b=M.draft;const due=rfqDue(b);let n=0;b.quotes.forEach(q=>{if(M.rfq.sel.has(q.id)&&(q.status||'Not requested')==='Not requested'&&(!mailedOnly||vEmail(vendorOf(q.vendor_id)))){q.status='Requested';q.requested_date=todayStr();if(due&&!q.due_date)q.due_date=due;n++}});return n}
+function rfqMark(mailedOnly){const b=M.draft;const due=rfqDue(b);let n=0;b.quotes.forEach(q=>{if(M.rfq.sel.has(q.id)&&(q.status||'Not requested')==='Not requested'&&(!mailedOnly||rfqHasPick(q.vendor_id))){q.status='Requested';q.requested_date=todayStr();if(due&&!q.due_date)q.due_date=due;n++}});return n}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t||!M||M.kind!=='bid')return;const a=t.dataset.act;
   if(a==='rfq-start'){rfqStart();return}
   if(a==='rfq-rebuild'){M.rfq.edited=null;renderModal();return}
@@ -14213,6 +14222,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='bid')re
   if(t.dataset.rfqsel&&M.rfq){t.checked?M.rfq.sel.add(t.dataset.rfqsel):M.rfq.sel.delete(t.dataset.rfqsel);M.rfq.copied='';M.rfq.subj=null;renderModal();return}
   if(t.dataset.rfqplain!=null&&M.rfq){M.rfq.plain=t.checked;return}
   if(t.dataset.rfqto!=null&&M.rfq){M.rfq.to=t.value;renderModal();return}
+  if(t.dataset.rfqct&&M.rfq){const [vid,em]=t.dataset.rfqct.split('|');M.rfq.cto=M.rfq.cto||{};const S2=M.rfq.cto[vid]=M.rfq.cto[vid]||new Set();if(t.checked)S2.add(em);else S2.delete(em);renderModal();return}
   if(M.rfq&&(t.dataset.rfqf==='plans'||(t.dataset.rfqpl||'').endsWith(':url'))){rfqAnonLinks(M.draft).then(()=>{if(M&&M.rfq){rfqRefresh();renderModal()}});return}
   // one "quotes due" date for the whole RFQ: every open quote takes it
   if(t.dataset.rfqdue!=null){rfqSetDue(t.value);return}
@@ -18963,3 +18973,5 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act^
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.npPop){npPopDone()}});
 function npPopPanel(){if(!npRoleOk())return '';const c=npPopCfg();return `<div class="panel pad navpos"><b>Morning summary pop-up</b><span class="small dim">Weekdays, the first time you open the app after your summary arrives. It always goes to the 🔔 bell either way.</span>
   <div class="seg"><button class="${c.off?'':'on'}" data-act="np-pop-on" data-v="1">On</button><button class="${c.off?'on':''}" data-act="np-pop-on" data-v="0">Off</button></div><button class="linkbtn small" data-act="np-pop-test">Show today’s now</button></div>`}
+
+function rfqHasPick(vid){const v=vendorOf(vid);const L=vContacts(v);const P=M.rfq&&M.rfq.cto&&M.rfq.cto[vid];return P?L.some(c=>P.has(c.email.toLowerCase())):L.length>0}

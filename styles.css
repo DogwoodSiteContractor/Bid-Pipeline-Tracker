@@ -4229,3 +4229,8 @@ html[data-pw=full] .bp-one{max-width:none}
 .np-pop-more{margin-top:8px;text-align:left}
 .np-pop-f{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px;border-top:1px solid var(--line)}
 .np-bid{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--info);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+/* RFQ: pick which of a vendor's contacts get it */
+.rfq-cts{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0 2px 34px}
+.rfq-ct{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 6px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;cursor:pointer;background:var(--surface-2)}
+.rfq-ct.on{border-color:var(--accent);background:var(--accent-soft)}
+.rfq-ct input{margin:0}
