@@ -18997,14 +18997,14 @@ function cbApplyRemote(p){try{const ev=p.eventType;if(ev==='DELETE'){const id=p.
   else{const n=p.new;if(!n||!n.id||!('book' in n))return false;cbPutLocal(n)}
   clearTimeout(cbApplyRemote._t);cbApplyRemote._t=setTimeout(schedule,300);return true}catch(e){return false}}
 
-/* ----- copy one activity's costs onto another: crew, production and every cost line; the target keeps its name, code, category, unit and quantity ----- */
+/* ----- copy one activity's costs onto another: crew and every cost line (production rate stays); the target keeps its name, code, category, unit and quantity ----- */
 function actClip(){try{return JSON.parse(localStorage.getItem('act-clip')||'null')}catch(e){return null}}
 function actCopy(x){const a=x.data&&x.data.act||{};const c={id:x.id,from:x.description||'activity',at:Date.now(),crew:a.crew?clone(a.crew):null,res:clone(a.res||[]),mode:a.mode||'uph',prod:a.prod??null,shift:a.shift??null};
   try{localStorage.setItem('act-clip',JSON.stringify(c))}catch(e){}toast(`Copied the costs from “${c.from}”: ${c.res.length} line${c.res.length===1?'':'s'}${c.crew?' and a crew':''}. Open another activity and paste.`);if(M&&(M.kind==='cbtpl'||M.kind==='cbitem'))renderModal()}
 function actPaste(){const d=M&&(M.kind==='cbtpl'||M.kind==='cbitem')&&M.draft;const C=actClip();if(!d||d.book!=='activity'||!C)return;const a=d.data.act;
-  if(!confirm(`Replace this activity’s crew, production and all ${(a.res||[]).length} cost lines with the ones from “${C.from}”?\n\nName, code, category, unit and typical quantity stay the same. Nothing is saved until you click Save.`))return;
-  a.crew=C.crew?clone(C.crew):null;a.res=clone(C.res).map(r=>({...r,id:newId()}));a.mode=C.mode;a.prod=C.prod;a.shift=C.shift;renderModal();toast(`Pasted the costs from “${C.from}”. Check the production rate and units, then Save.`)}
+  if(!confirm(`Replace this activity’s crew and all ${(a.res||[]).length} cost lines with the ones from “${C.from}”?\n\nProduction rate, name, code, category, unit and typical quantity stay the same. Nothing is saved until you click Save.`))return;
+  a.crew=C.crew?clone(C.crew):null;a.res=clone(C.res).map(r=>({...r,id:newId()}));renderModal();toast(`Pasted the costs from “${C.from}”. Production rate unchanged. Check units, then Save.`)}
 function actCopyBar(a){if(!M||(M.kind!=='cbtpl'&&M.kind!=='cbitem'))return '';const C=actClip();const d=M.draft;const ed=cbEditable();
-  return `<div class="adders act-cpy"><button class="btn sm" data-act="act-copy">📋 Copy costs</button>${ed?`<button class="btn sm" data-act="act-paste"${C&&C.id!==d.id?'':' disabled'} title="${C?'Replaces this activity’s crew, production and cost lines':'Copy costs from another activity first'}">📥 Paste costs${C&&C.id!==d.id?` from “${esc(C.from)}”`:''}</button>`:''}<span class="small dim">Right-click an activity in the list to copy or paste too.</span></div>`}
+  return `<div class="adders act-cpy"><button class="btn sm" data-act="act-copy">📋 Copy costs</button>${ed?`<button class="btn sm" data-act="act-paste"${C&&C.id!==d.id?'':' disabled'} title="${C?'Replaces this activity’s crew and cost lines (production rate stays)':'Copy costs from another activity first'}">📥 Paste costs${C&&C.id!==d.id?` from “${esc(C.from)}”`:''}</button>`:''}<span class="small dim">Right-click an activity in the list to copy or paste too.</span></div>`}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act=act-copy],[data-act=act-paste]');if(!t||!M||M.kind!=='cbitem')return;
   if(t.dataset.act==='act-copy'){const d=M.draft;actCopy({id:d.id,description:d.description,data:{act:d.data.act}})}else actPaste()});
