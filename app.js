@@ -1624,13 +1624,13 @@ let M=null;
 function closeModal(){const ae=document.activeElement;if(ae&&$('#modal')?.contains(ae))ae.blur();if(M&&M.kind==='bid'&&M.draft&&M.draft._sample&&!M.picker&&!M.sup&&!M.rfq&&!M.op&&!M.trk){setTimeout(()=>{if(TOUR&&TOUR.kind==='bids'){TOUR=null;tourLayer().innerHTML='';tourMark()}tourCleanup();render()},0)}if(M&&M.kind==='bid'&&!M.picker&&!M.sup){bpHash('');if(bpCanAuto()&&bpSig(M.draft)!==M.bpSig){const m=M;saveBid({auto:true},m).then(()=>toast(`Saved ${m.draft.name}`)).catch(e=>toast('Not saved: '+errMsg(e)))}}const back=M&&M.kind==='lib'&&M.back;if(back){M=back;renderModal();return}M=null;$('#modal').innerHTML='';document.body.style.overflow=''}
 function showModal(){document.body.style.overflow='hidden';renderModal(true)}
 // keep the cursor in the same field when a modal re-renders
-const FOCUS_ATTRS=['data-grab','data-rfqto','data-rfqf','data-rfqpl','data-rfqsn','data-rfqsubj','data-rfqt','data-bprfq','data-itp','data-jip','data-itf','data-entf','data-logf','data-jobf','data-logdate','data-ef','data-bf','data-qf','data-cp','data-ad','data-rv','data-sf','data-lf','data-ctf','data-ff','data-tn','data-pickq','data-bulktype'];
+const FOCUS_ATTRS=['data-grab','data-rfqto','data-rfqf','data-rfqpl','data-rfqsn','data-rfqsubj','data-rfqt','data-bprfq','data-itp','data-jip','data-itf','data-entf','data-logf','data-jobf','data-logdate','data-ef','data-bf','data-qf','data-cp','data-ad','data-rv','data-sf','data-lf','data-ctf','data-ff','data-tn','data-pickq','data-bulktype','data-ren'];
 function focusKey(el){if(!el||!$('#modal')?.contains(el))return null;if(el.id)return '#'+CSS.escape(el.id);for(const a of FOCUS_ATTRS)if(el.hasAttribute(a))return `[${a}="${CSS.escape(el.getAttribute(a))}"]`;return null}
 function renderModal(first){if(!M||renderModal._busy)return;renderModal._busy=true;try{renderModalNow(first)}finally{renderModal._busy=false}}
 function renderModalNow(first){
   const body=$('#modal .mbody');const st=body?body.scrollTop:0;
   const ae=document.activeElement;const fk=focusKey(ae);let sel=null;const raw=ae&&ae.tagName==='INPUT'&&ae.type==='text'?ae.value:null;try{if(fk&&ae.selectionStart!=null)sel=[ae.selectionStart,ae.selectionEnd]}catch(e){}
-  const html={bsum:bsModal,sbxshare:sbxShareModal,propdrill:propDrillModal,outrec:outModal,arrev:arModal,eodet:eoDetModal,survey:svModal,estx:estxModal,shpick:shPickModal,cbbak:cbBakModal,qhist:qHistModal,tplsync:tplSyncModal,rfnew:rfNewModal,tidy:tidyModal,vpick:vpickModal,vximp:vxImpModal,vclean:vcModal,vxrate:vxRateModal,vxlink:vxLinkModal,vxhist:vxHistModal,arch:archModal,task:taskModal,twcad:cadModal,twsurf:twSurfModal,twqty:twQtyModal,peimp:peModal,dirt:dirtModal,push:pushModal,tko:tkoModal,welcome:welcomeModal,aslist:asListModal,trivia:triviaModal,fb:fbModal,devtest:devTestModal,access:accessModal,acctfmt:fmtModal,acctco:coModal,job:jobModal,jitem:jitemModal,jlog:logModal,bulkdel:bulkDelModal,import:importModal,bid:bidModal,lib:libModal,tpl:tplModal,est:estModal,client:clientModal,vendor:vendorModal,board:boardModal,company:companyModal,mats:matsModal,pipes:pipesModal,tkimp:tkImpModal,cbitem:cbItemModal,cbimp:cbImpModal,cbmass:cbMassModal,cbtpl:cbTplModal,proplib:propLibModal,esttpl:estTplModal,pt:ptModal,cx:cxModal,track:trackModal,fu:fuModal,fuco:fuCoModal,fulist:fuListModal,useradd:userAddModal,estrev:estRevModal,estdel:estDelModal,estnew:estNewModal,cbpick:cbPickModal,qtyapply:qaModal,simcheck:simModal,peqest:peqEstModal,biddel:bidDelModal,peeimp:peeModal,crnew:crNewModal,crbulk:crBulkModal,crlib:crLibModal,rpcard:rpCardModal,rpdrill:rpDrillModal,rppage:rpPageModal,airate:aiRateModal,aiinstr:aiInstrModal,vqlink:vqLinkModal,aitko:atkModal,aitkr:atkReportModal}[M.kind]();
+  const html={bsum:bsModal,sbxshare:sbxShareModal,propdrill:propDrillModal,outrec:outModal,arrev:arModal,eodet:eoDetModal,survey:svModal,estx:estxModal,shpick:shPickModal,cbbak:cbBakModal,qhist:qHistModal,tplsync:tplSyncModal,rfnew:rfNewModal,tidy:tidyModal,vpick:vpickModal,vximp:vxImpModal,vclean:vcModal,vxrate:vxRateModal,vxlink:vxLinkModal,vxhist:vxHistModal,arch:archModal,task:taskModal,twcad:cadModal,twsurf:twSurfModal,twqty:twQtyModal,peimp:peModal,dirt:dirtModal,push:pushModal,tko:tkoModal,welcome:welcomeModal,aslist:asListModal,trivia:triviaModal,fb:fbModal,devtest:devTestModal,access:accessModal,acctfmt:fmtModal,acctco:coModal,job:jobModal,jitem:jitemModal,jlog:logModal,bulkdel:bulkDelModal,import:importModal,bid:bidModal,lib:libModal,tpl:tplModal,est:estModal,client:clientModal,vendor:vendorModal,board:boardModal,company:companyModal,mats:matsModal,pipes:pipesModal,tkimp:tkImpModal,cbitem:cbItemModal,cbimp:cbImpModal,cbmass:cbMassModal,cbtpl:cbTplModal,proplib:propLibModal,esttpl:estTplModal,pt:ptModal,cx:cxModal,track:trackModal,fu:fuModal,fuco:fuCoModal,fulist:fuListModal,useradd:userAddModal,estrev:estRevModal,estdel:estDelModal,estnew:estNewModal,cbpick:cbPickModal,qtyapply:qaModal,simcheck:simModal,peqest:peqEstModal,peqren:peqRenModal,biddel:bidDelModal,peeimp:peeModal,crnew:crNewModal,crbulk:crBulkModal,crlib:crLibModal,rpcard:rpCardModal,rpdrill:rpDrillModal,rppage:rpPageModal,airate:aiRateModal,aiinstr:aiInstrModal,vqlink:vqLinkModal,aitko:atkModal,aitkr:atkReportModal}[M.kind]();
   $('#modal').innerHTML=`<div class="modal-wrap" data-act="backdrop"><div class="modal${first?' enter':''}${M.kind==='bid'?' bidpage':''}${['propdrill','outrec','arrev','eodet','rpcard','rpdrill','airate','aitko','aitkr','import','jlog','cbimp','cbmass','cbtpl','proplib','cbpick','simcheck','devtest','dirt','push','tko','peimp','twqty','twcad'].includes(M.kind)||M.kind==='cx'||M.kind==='fulist'||(M.kind==='cbitem'&&rbOn(M.draft))?' wide':''}" role="dialog" aria-modal="true">${html}</div></div>`;
   const nb=$('#modal .mbody');if(nb)nb.scrollTop=st;
   if(fk&&!first){const n=$('#modal '+fk);if(n){if(raw!=null&&n.tagName==='INPUT'&&n.type==='text'&&n.value!==raw&&num(raw.replace(/[,$\s]/g,''))===num(n.value))n.value=raw;n.focus({preventScroll:true});if(sel)try{n.setSelectionRange(sel[0],sel[1])}catch(e){}else if(n.type==='number'){const v=n.value;n.value='';n.value=v}}}
@@ -6379,7 +6379,7 @@ const epId=p=>'ep-'+String(p).replace(/\./g,'_');
 function epIn(p,v,o={}){const ro=EC().ro?' disabled':'';return `<input class="field${o.n?' num':''}${o.cls?' '+o.cls:''}" id="${epId(p)}" data-ep="${p}"${o.n?' data-ept="n" inputmode="decimal" autocomplete="off"':''}${o.list?` list="${o.list}"`:''} value="${esc(v??'')}"${o.ph!=null?` placeholder="${esc(o.ph)}"`:''}${o.title?` title="${esc(o.title)}"`:''}${o.aria?` aria-label="${esc(o.aria)}"`:''}${o.attrs||''}${ro}>`}
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.prodlink)return;const ec=EC();if(!ec||ec.ro)return;const a=epGet(ec.root,t.dataset.p);if(!a)return;
   const raw=String(t.value).replace(/[,\s]/g,'');const v=raw===''?null:num(raw);if(raw!==''&&v==null)return;
-  a.mode=t.dataset.prodlink==="day"?"upd":"uph";a.prod=v;delete a.prodSrc;
+  a.mode=t.dataset.prodlink==="day"?"upd":"uph";a.prod=v;delete a.prodSrc;delete a.chkProd;
   const hpd=num(ec.ctx.hpd)||10;const other=document.getElementById(epId(t.dataset.p+(t.dataset.prodlink==='day'?'.prodhr':'.prodday')));if(other)other.value=v==null?'':String(+(t.dataset.prodlink==='day'?v/hpd:v*hpd).toFixed(4));
   clearTimeout(t._rd);t._rd=setTimeout(()=>{if(EC())EC().redraw()},450)});
 function epSel(p,v,opts,o={}){const ro=EC().ro?' disabled':'';return `<select class="field${o.cls?' '+o.cls:''}" id="${epId(p)}" data-ep="${p}"${o.aria?` aria-label="${esc(o.aria)}"`:''}${ro}>${opts.map(([k,l])=>`<option value="${k}"${String(v)===String(k)?' selected':''}>${esc(l)}</option>`).join('')}</select>`}
@@ -6549,8 +6549,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   }});
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset.ep||t.type==='checkbox')return;const ec=EC();if(!ec.root||ec.ro)return;
   const v=t.dataset.ept==='n'?(t.value.trim()===''?null:num(t.value.replace(/[,$\s]/g,''))):t.value;epSet(ec.root,t.dataset.ep,v);
-  if(/\.res\.\d+\.price$/.test(t.dataset.ep)){const r=epGet(ec.root,t.dataset.ep.replace(/\.price$/,''));if(r)delete r.src}
-  if(/(^|\.)prod$/.test(t.dataset.ep)){const o=epGet(ec.root,t.dataset.ep.replace(/\.?prod$/,''))||ec.root;if(o)delete o.prodSrc}
+  if(/\.res\.\d+\.price$/.test(t.dataset.ep)){const r=epGet(ec.root,t.dataset.ep.replace(/\.price$/,''));if(r){delete r.src;delete r.np}}
+  if(/(^|\.)prod$/.test(t.dataset.ep)){const o=epGet(ec.root,t.dataset.ep.replace(/\.?prod$/,''))||ec.root;if(o){delete o.prodSrc;delete o.chkProd}}
   ec.redraw()});
 document.addEventListener('change',e=>{const t=e.target;const ec=EC();if(!ec.root||ec.ro)return;
   if(t.dataset.ep&&t.type==='checkbox'){epSet(ec.root,t.dataset.ep,t.checked);ec.redraw();return}
@@ -7096,7 +7096,7 @@ async function estCreate(mode,src){const b=byId(S.bids,S.est.bidId);if(!b)return
     const isSbx=!!S.est.sbx;if(isSbx){row.id=b.id;sbxPut(b.id,{data:d,total:r2(R.total)})}else await run(sb.from('estimates').insert(row));
     S.est={sbx:isSbx,bidId:b.id,row:{id:row.id,version:1,updated_at:new Date().toISOString(),updated_by_name:myName()},data:d,sel:{t:'sec',id:d.sections[0].id},tab:'build',dirty:false};
     if(mode==='tpl'){S.est.qtyMode=true;S.est.open=new Set(d.sections.map(s=>s.id));estOpenSave()}
-    loadEstIndex();render();if(S.twPending&&S.twPending.bidId===b.id)twPendingApply()}catch(e){toast(errMsg(e))}}
+    loadEstIndex();render();if(S.twPending&&S.twPending.bidId===b.id)twPendingApply();if(mode==='peq')peqRenOpen()}catch(e){toast(errMsg(e))}}
 // a master or section template opened in the builder (saved back to the codebook)
 function estOpenTpl(id){const t=cbById(id);if(!t)return;closeModal();const D=cbD(t);
   const d=estNorm(clone(t.book==='section'?tplSecData(D,t.description):(D.est||{})));estApplyStale(estStale(d));
@@ -7181,7 +7181,7 @@ function estBuildView(d,R,ro){const E=S.est;if(E.bv==null){try{E.bv=localStorage
       if(!io)return;
       it.acts.forEach((a,j)=>{const ar=x.acts[j];const ap=`${ip}.acts.${j}`;
         rows+=`<tr class="eo-act${sel.id===a.id||(eoF&&eoF.it===it&&eoF.j>=0&&eoF.it.acts[eoF.j]===a)?' sel':''}" data-act="eo-sel" data-t="act" data-id="${a.id}"><td class="eo-code">${ro?'':'<span class="eo-grip" title="Drag onto another bid item to copy this activity there">⠿</span>'}${g(ap+'.code',a.code,'code',{cls:'eo-c',aria:'Activity code'})}</td>
-          <td class="eo-dc">${g(ap+'.desc',a.desc,'desc',{cls:'eo-d',ph:'Activity',aria:'Activity description'})}</td><td>${g(ap+'.qty',a.qty,'qty',{n:1,cls:'eo-q',ph:it.qty!=null&&it.qty!==''?qtyFmt(it.qty):'',aria:'Activity quantity'})}</td>
+          <td class="eo-dc">${g(ap+'.desc',a.desc,'desc',{cls:'eo-d',ph:'Activity',aria:'Activity description'})}${a.chkProd?'<span class="ren-flag" title="Production was kept from '+esc(a.chkProd)+'">check production</span>':''}${(a.res||[]).some(z=>z.np)?'<span class="ren-flag" title="A material has no price yet">needs a price</span>':''}</td><td>${g(ap+'.qty',a.qty,'qty',{n:1,cls:'eo-q',ph:it.qty!=null&&it.qty!==''?qtyFmt(it.qty):'',aria:'Activity quantity'})}</td>
           <td>${g(ap+'.unit',a.unit,'unit',{cls:'eo-u',ph:it.unit||'',list:'cb-units',aria:'Unit'})}</td><td class="r num">${money(ar.total)}</td><td class="r num small dim">${ar.q?money2(ar.unit):''}</td><td class="r num small dim">${ar.hrs?fmtN(ar.hrs,1)+' hr':''}</td><td class="eo-more">${dots('act',a.id)}</td></tr>`})})});
   const secT=cbList('section').filter(t=>t.active!==false).sort((a,c)=>String(a.description).localeCompare(c.description));
   const blanks=d.items.filter(i=>!i.alt&&(i.qty==null||i.qty==='')).length;
@@ -7491,7 +7491,7 @@ function actCardHtml(a,p,r,itemQty,o={}){const ec=EC();const ro=ec.ro;const crew
       <span class="est-aq">${epIn(p+'.qty',a.qty,{n:1,ph:itemQty!=null&&itemQty!==''?qtyFmt(itemQty):'Qty',aria:'Activity quantity',title:'Leave blank to use the bid item quantity'})}${epIn(p+'.unit',a.unit,{cls:'est-unit',ph:o.unit||'unit',list:'cb-units',aria:'Unit'})}</span>
       ${ro?'':`<span class="est-actbtns"><button class="btn sm ghost" data-act="ep-mv" data-p="${p}" data-d="-1" title="Move up" aria-label="Move up">↑</button><button class="btn sm ghost" data-act="ep-mv" data-p="${p}" data-d="1" title="Move down" aria-label="Move down">↓</button><button class="btn sm ghost" data-act="ep-dup" data-p="${p}" title="Duplicate">⧉</button>${!ec.tpl&&cbEditable()?`<button class="btn sm ghost" data-act="ep-tocb" data-p="${p}" data-k="activity" title="Save to the Activities codebook">→ Codebook</button>`:''}<button class="btn sm ghost danger-t${S.epArm===p?' arm':''}" data-act="ep-del" data-p="${p}">${S.epArm===p?'Delete?':'×'}</button></span>`}</div>
       ${o.noHead?'':epIn(p+'.notes',a.notes,{cls:'est-anotes',ph:'Notes for this activity',aria:'Notes'})}`,ro||ec.tpl?'':'<button class="btn sm ef-cb" data-act="cbpick-open" data-v="activity" data-mode="fill" title="Fill this activity from the codebook">📖 From codebook</button>');
-  const prod=`<div class="est-prod"><label>Crew ${crewSel}${stale.has('crew')?'<span class="est-stale-dot" title="Crew rates changed in the codebook">●</span>':''}</label>
+  const prod=`${a.chkProd&&!ro?`<div class="ren-note">⚑ <b>Check production.</b> It was kept from ${esc(a.chkProd)}. Change it or <button class="linkbtn" data-act="ren-prodok" data-p="${p}">it’s right</button>.</div>`:''}<div class="est-prod"><label>Crew ${crewSel}${stale.has('crew')?'<span class="est-stale-dot" title="Crew rates changed in the codebook">●</span>':''}</label>
       ${(()=>{const md=a.mode||'uph';const hpd=num(ec.ctx.hpd)||10;
         if(md!=='uph'&&md!=='upd')return `<label>Production ${epIn(p+'.prod',a.prod,{n:1,ph:'0',aria:'Production',cls:'est-prodv'})}${epSel(p+'.mode',md,PROD_MODES.map(([k])=>[k,prodLabel(k,unit)]),{aria:'Production basis'})}</label>`;
         // per hour and per day are the same rate: type either one and the other follows (the day is the schedule's hours per day)
@@ -7508,7 +7508,7 @@ function actCardHtml(a,p,r,itemQty,o={}){const ec=EC();const ro=ec.ro;const crew
       <td>${g(rp+'.factor',x.factor,'f',{n:1,cls:'sh-n',aria:'Quantity'})}</td><td>${epSel(rp+'.basis',x.basis,BASIS,{aria:'Basis',cls:'sh-basis'})}</td>
       <td class="r num">${ro?qtyFmt(rr.qty):`<input class="field num sh-n sh-tq" data-restq="${rp}" data-mul="${x.basis==='unit'?(q||0):x.basis==='hour'?(r.hrs||0):1}" inputmode="decimal" autocomplete="off" value="${rr.qty?+(+rr.qty).toFixed(4):''}" placeholder="0" title="Type the total you want and the quantity works itself out" aria-label="Total quantity">`}</td><td>${x.cb?`<span class="small">${esc(x.unit||(x.basis==='hour'?'HR':''))}</span>`:g(rp+'.unit',x.unit,'u',{cls:'sh-u',ph:'unit',aria:'Unit',list:'cb-units'})}</td>
       <td>${x.kind==='material'?g(rp+'.waste',x.waste,'w',{n:1,cls:'sh-w',ph:'0',aria:'Waste %'}):''}</td>
-      <td class="sh-p">${g(rp+'.price',x.price,'p',{n:1,cls:'sh-n'+(stale.has(x)?' est-stale':''),ph:'0.00',aria:'Unit price'})}${stale.has(x)?`<span class="est-stale-dot" title="Codebook price is now ${money2(cbCost(cb))}">●</span>`:''}</td>
+      <td class="sh-p">${g(rp+'.price',x.price,'p',{n:1,cls:'sh-n'+(stale.has(x)?' est-stale':''),ph:'0.00',aria:'Unit price'})}${stale.has(x)?`<span class="est-stale-dot" title="Codebook price is now ${money2(cbCost(cb))}">●</span>`:''}${x.np?'<span class="ren-flag" title="New material from a renamed bid item. Type its price.">needs a price</span>':''}</td>
       <td class="r num"><b>${money(rr.cost+rr.tax)}</b>${rr.tax?`<div class="dim small">incl. ${money(rr.tax)} tax</div>`:''}</td>
       <td>${ro?'':`<button class="rm" data-act="ep-del" data-p="${rp}" aria-label="Remove">×</button>`}</td></tr>`};
   const crewRow=a.crew?`<tr class="sh-crew" data-ctx="crew" data-p="${p}"><td><span class="est-tag k-crew">CREW</span></td><td class="sh-desc"><div class="est-cbname">${esc(a.crew.name)}</div><div class="dim small">${fmtN(+a.crew.men||0,2)} people · labor ${money2(a.crew.labor)}/hr · equipment ${money2(a.crew.equip)}/hr</div></td><td></td><td class="small dim">crew hrs</td><td class="r num">${fmtN(r.hrs,1)}</td><td class="small">HR</td><td></td><td class="r num">${money2(crewRate)}</td><td class="r num"><b>${money(crewRate*r.hrs)}</b></td><td></td></tr>`:'';
@@ -15413,7 +15413,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act^="peqm
   if(t.dataset.act==='peqm-del'){rfqOf(b).peqx=peX(b).filter(x=>x.id!==it.id);delete peQ(b)[it.id];renderModal();toast('Row deleted.');return}
   const above=t.dataset.w==='above';const nb=above?L[i-1]:L[i+1];const a=num(it.s)??0;let sc;
   if(nb&&nb.g===it.g){const m2=(a+(num(nb.s)??a))/2;sc=Math.round(m2)!==a&&Math.round(m2)!==num(nb.s)?Math.round(m2):m2}else sc=above?a-1:a+1;
-  const copy=!!t.dataset.copy;const row={id:newId(),s:sc,p:copy?it.p:'',c:it.c,d:copy?it.d:'',u:it.u||'EACH',g:it.g};peX(b).push(row);
+  const copy=!!t.dataset.copy;const row={id:newId(),s:sc,p:copy?it.p:'',c:it.c,d:copy?it.d:'',u:it.u||'EACH',g:it.g,...(copy?{from:it.d0||it.from||it.d}:{})};peX(b).push(row);
   if(copy){const qv=peQ(b)[it.id];if(qv!=null)peQ(b)[row.id]=qv}M.peq.shut.delete(it.g);renderModal();peqCount();
   setTimeout(()=>{const el=document.querySelector(copy?`[data-peq="${row.id}"]`:`[data-peqx="${row.id}.d"]`);if(el){el.focus();if(copy)el.select()}},30);if(copy)toast('Row copied. Change its description or quantity as needed.')});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('peq-menu')){peqMenuClose();e.stopPropagation()}},true);
@@ -15452,18 +15452,19 @@ document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='bid'||!
    description) brings its activities, crews and prices along; anything else comes in as a plain bid item to fill in.
    Running it again updates quantities on items it brought in before; nothing is duplicated or deleted. */
 const peNum=v=>{const n=parseFloat(String(v??'').trim());return isFinite(n)?Math.round(n*10000)/10000:null};
-function peCbMatch(x){const L=cbList('biditem');const p=peNum(x.p);let m=p!=null?L.find(t=>peNum(t.code)===p):null;if(m)return m;
-  const k=normH(x.d);return L.find(t=>normH(t.description)===k)||null}
+function peCbMatch(x){const L=cbList('biditem');const k=normH(x.d);let m=k?L.find(t=>normH(t.description)===k):null;if(m)return m;
+  const p=peNum(x.p);return p!=null?L.find(t=>peNum(t.code)===p)||null:null}
 function peqFill(d,b){const items=peFilled(b);const q=peQ(b);const have=Object.fromEntries((d.items||[]).filter(it=>it.peq).map(it=>[it.peq,it]));const open=S.est&&S.est.data===d?estOpenSet():new Set();
   const secFor=name=>{const nm=String(name||'General').trim()||'General';let s=d.sections.find(z=>normH(z.name)===normH(nm));
     if(!s){if(d.sections.length===1&&!d.items.length&&/^(general|new section)?$/i.test(String(d.sections[0].name||'').trim())){s=d.sections[0];s.name=nm}else s=estAddSection(d,{name:nm},[])}open.add&&open.add(s.id);return s};
-  const r={added:0,linked:0,plain:[],changed:[],gone:[]};
+  const r={added:0,linked:0,plain:[],changed:[],gone:[],ren:[]};
   items.forEach(x=>{const qty=num(q[x.id]);const it0=have[x.id];
     if(it0){if(Math.abs((num(it0.qty)||0)-qty)>0.005){r.changed.push(`${it0.desc}: ${qtyFmt(num(it0.qty)||0)} → ${qtyFmt(qty)}`);it0.qty=qty}return}
     const tp=peCbMatch(x);const src=tp?(cbD(tp).item||{acts:[]}):{acts:[]};const sec=secFor(x.g);
     const it=estAddItem(d,sec.id,{...(tp?{tpl:tp.id}:{}),desc:x.d,unit:x.u||(tp?cbD(tp).unit||src.unit:'')||'',notes:src.notes||'',qty});it.peq=x.id;const pc=x.p!==''&&x.p!=null?pePay(x.p):'';if(pc)it.code=pc;
-    if(tp){it.acts=(src.acts||[]).map((a0,j)=>{const a=actFromTpl(a0);a.code=`${it.code}.${(j+1)*10}`;return a});r.linked++}else r.plain.push(x.d);r.added++});
-  const ids=new Set(items.map(x=>x.id));Object.entries(have).forEach(([id,it])=>{if(!ids.has(id))r.gone.push(it.desc)});return r}
+    if(tp){it.acts=(src.acts||[]).map((a0,j)=>{const a=actFromTpl(a0);a.code=`${it.code}.${(j+1)*10}`;return a});r.linked++}else r.plain.push(x.d);r.added++;
+    const old=tp&&peqRenFrom(x,tp);if(old){delete it.tpl;it.from=old;const e=renEntry(it,old);if(e)r.ren.push(e)}});
+  const ids=new Set(items.map(x=>x.id));Object.entries(have).forEach(([id,it])=>{if(!ids.has(id))r.gone.push(it.desc)});PEQ_REN=r.ren;return r}
 function peqEstSummary(b){const items=peFilled(b);const m=items.filter(x=>peCbMatch(x));return {n:items.length,linked:m.length,plain:items.filter(x=>!peCbMatch(x))}}
 function peqEstModal(){const x=M;const b=byId(S.bids,S.est.bidId);const s=peqEstSummary(b);const d=S.est.data;const already=(d.items||[]).filter(it=>it.peq).length;
   return mhead('Import bid item quantities',`From ${b?.name||'the bid'}’s Bid item quantities sheet`)+`<div class="mbody">
@@ -15477,7 +15478,57 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
 // fill the open estimate from the bid's quantities sheet: new items added, quantities updated, nothing duplicated or deleted
 function peqToEst(b){const d=S.est.data;const r=peqFill(d,b);estOpenSave&&estOpenSave();estTouch();S.est.tab='build';
     S.est.tkoNote=r.changed.length||r.gone.length?{moved:r.changed,gone:r.gone}:null;render();
-    toast(`${r.added?`${r.added} bid item${r.added===1?'':'s'} added (${r.linked} with codebook activities)`:''}${r.added&&r.changed.length?', ':''}${r.changed.length?`${r.changed.length} quantit${r.changed.length===1?'y':'ies'} updated`:''}${!r.added&&!r.changed.length?'Nothing changed':''}${r.gone.length?` · ${r.gone.length} earlier item${r.gone.length===1?' is':'s are'} no longer on the sheet`:''}`)}
+    peqRenOpen();toast(`${r.added?`${r.added} bid item${r.added===1?'':'s'} added (${r.linked} with codebook activities)`:''}${r.added&&r.changed.length?', ':''}${r.changed.length?`${r.changed.length} quantit${r.changed.length===1?'y':'ies'} updated`:''}${!r.added&&!r.changed.length?'Nothing changed':''}${r.gone.length?` · ${r.gone.length} earlier item${r.gone.length===1?' is':'s are'} no longer on the sheet`:''}`)}
+
+/* ----- copied or renamed bid items → review on import -----
+   A row copied or renamed on the quantities sheet keeps its pay item number, so it brings the original's activity.
+   On import: a codebook bid item with the new name wins outright (peCbMatch). Otherwise each one goes on a review list:
+   a codebook activity with the new name replaces the copied one; if there's none, the copied activity is renamed, its
+   main material swapped for the closest codebook material, and its production flagged to check. */
+var PEQ_REN=[];
+function peqRenFrom(x,tp){if(normH(tp.description)===normH(x.d))return '';
+  const sh=peSheet().find(y=>peNum(y.p)!=null&&peNum(y.p)===peNum(x.p));const old=x.d0||x.from||(x.x&&sh?sh.d:'');
+  return old&&normH(old)!==normH(x.d)?old:''}
+function renToks(s){return String(s||'').toLowerCase().replace(/(\d+(?:\.\d+)?)\s*(?:"|''|”|in\b|inch(?:es)?\b|-in\b)/g,' $1in ').replace(/(\d+)\s*°/g,' $1 ').replace(/\bdeg(?:ree)?s?\b/g,' ').replace(/[^a-z0-9.]+/g,' ').split(' ').map(t=>t.replace(/^\.+|\.+$/g,'')).filter(t=>t&&!['the','and','of','w','with','a','for','to','x'].includes(t))}
+const renW=t=>/^\d+(\.\d+)?in$/.test(t)?3:/^(pvc|hdpe|dip|rcp|cmp|di|ads|sdr|c900|precast|perforated|perf|solid|tee|wye|cap|plug|bend|elbow|reducer|coupling|sleeve|valve|hydrant|headwall|endwall|fes|inlet|manhole)$/.test(t)?2:/^\d+$/.test(t)?2:1;
+function renSim(a,b){const A=renToks(a),B=new Set(renToks(b));if(!A.length)return 0;let hit=0,tot=0;A.forEach(t=>{const w=renW(t);tot+=w;if(B.has(t))hit+=w});return hit/tot}
+function renMats(){return cbList('material').filter(x=>x.active!==false&&resKindOf(x)==='material')}
+function renSuggest(name,q){const nt=renToks(name);const sz=nt.filter(t=>/in$/.test(t)&&/^\d/.test(t));
+  if(q){const qs=q.toLowerCase().split(/\s+/).filter(Boolean);return renMats().filter(x=>qs.every(w=>(x.description+' '+(x.code||'')).toLowerCase().includes(w))).slice(0,25)}
+  return renMats().map(x=>{const ct=renToks(x.description);if(sz.length&&!sz.every(z=>ct.includes(z)))return null;const C=new Set(ct);let sc=0;nt.forEach(t=>{if(C.has(t))sc+=renW(t)});sc-=0.3*ct.filter(t=>!nt.includes(t)).length;return sc>0?{x,sc}:null})
+    .filter(Boolean).sort((a,c)=>c.sc-a.sc).slice(0,3).map(o=>o.x)}
+function renEntry(it,old){const acts=it.acts||[];if(!acts.length)return null;
+  let ai=acts.map((a,i)=>[i,Math.max(renSim(old,a.desc),renSim(a.desc,old))]).sort((a,c)=>c[1]-a[1]);let a=acts.length===1?acts[0]:ai[0][1]>=0.5?acts[ai[0][0]]:null;if(!a)a=acts[0];
+  const mats=(a.res||[]).filter(r=>r.kind==='material');let m=null;if(mats.length){const sc=mats.map(r=>[r,Math.max(renSim(old,r.desc),renSim(a.desc,r.desc))]).sort((x,y)=>y[1]-x[1]);m=sc[0][1]>=0.4||mats.length===1?sc[0][0]:null}
+  const ca=cbList('activity').find(x=>x.active!==false&&normH(x.description)===normH(it.desc));const sug=renSuggest(it.desc);
+  return {item:it.id,act:a.id,mat:m&&m.id,old,name:it.desc,ca:ca&&ca.id,use:ca?'cb':'ren',pick:m?(sug[0]?sug[0].id:'__new'):'',sug:sug.map(x=>x.id),q:'',on:true}}
+function peqRenOpen(){const L=PEQ_REN;PEQ_REN=[];if(!L.length||!S.est||!S.est.data)return;setTimeout(()=>{if(M)return;M={kind:'peqren',L};showModal()},60)}
+function peqRenModal(){const X=M;const d=S.est&&S.est.data;const n=X.L.filter(e=>e.on).length;
+  const row=(e,i)=>{const it=d&&d.items.find(y=>y.id===e.item);if(!it)return '';const a=it.acts.find(y=>y.id===e.act);const m=a&&(a.res||[]).find(r=>r.id===e.mat);const ca=e.ca&&cbById(e.ca);
+    const opt=(x)=>`<option value="${x.id}"${e.pick===x.id?' selected':''}>${esc(x.description)} · ${money2(cbCost(x))}/${esc(x.unit||'ea')}</option>`;
+    const list=e.q?renSuggest(e.name,e.q):e.sug.map(cbById).filter(Boolean);const pk=e.pick&&!list.some(x=>x.id===e.pick)&&cbById(e.pick);
+    const matUI=e.use==='cb'?'':m?`<div class="ren-l"><span class="ren-k">Material</span><span class="ren-old">${esc(m.desc)}</span><span class="ren-ar">→</span><span class="ren-pick"><select class="field sm" data-ren="${i}.pick">${pk?opt(pk):''}${list.length?`<optgroup label="${e.q?'Search results':'Closest in the codebook'}">${list.map(opt).join('')}</optgroup>`:''}<option value="__new"${e.pick==='__new'?' selected':''}>New line “${esc(e.name)}” (needs a price)</option><option value="__keep"${e.pick==='__keep'?' selected':''}>Keep ${esc(m.desc)}</option></select><input class="field sm ren-q" data-ren="${i}.q" placeholder="Search materials…" value="${esc(e.q)}"></span></div>`
+      :`<div class="ren-l"><span class="ren-k">Material</span><span class="dim small">No main material found in the copied activity. Nothing to swap.</span></div>`;
+    return `<div class="ren-row${e.on?'':' off'}"><label class="check ren-hd"><input type="checkbox" data-ren="${i}.on"${e.on?' checked':''}> <b>${esc(e.name)}</b> <span class="dim small">copied from ${esc(e.old)}</span></label>
+      ${ca?`<div class="ren-l"><span class="ren-k">Activity</span><select class="field sm" data-ren="${i}.use"><option value="cb"${e.use==='cb'?' selected':''}>Use the codebook activity “${esc(ca.description)}” (its crew, production and costs)</option><option value="ren"${e.use==='ren'?' selected':''}>Keep the copied activity and rename it</option></select></div>`:''}
+      ${e.use==='ren'?`<div class="ren-l"><span class="ren-k">Activity</span><span class="ren-old">${esc(a?a.desc:'')}</span><span class="ren-ar">→</span><b>${esc(e.name)}</b></div>${matUI}<div class="ren-l"><span class="ren-k"></span><span class="small dim">Crew, labor, equipment and other costs stay. Production stays too, flagged <span class="ren-flag">check production</span>.</span></div>`:''}</div>`};
+  return mhead('Check copied bid items',`${X.L.length} bid item${X.L.length===1?' was':'s were'} copied or renamed on the quantities sheet. Approve each one or pick something different.`)+`<div class="mbody ren">${X.L.map(row).join('')}</div>
+    <div class="mfoot"><div><button class="btn" data-act="ren-skip">Leave them as they are</button></div><div class="r"><button class="btn primary" data-act="ren-go"${n?'':' disabled'}>Update ${n} bid item${n===1?'':'s'}</button></div></div>`}
+function renApply(L){const d=S.est.data;let k=0;
+  L.filter(e=>e.on).forEach(e=>{const it=d.items.find(y=>y.id===e.item);if(!it)return;const j=it.acts.findIndex(y=>y.id===e.act);if(j<0)return;const a=it.acts[j];
+    if(e.use==='cb'){const ca=cbById(e.ca);if(!ca)return;const n=actFromTpl(cbD(ca).act||{desc:ca.description,unit:ca.unit,res:[]});n.code=a.code;n.qty=a.qty;n.desc=n.desc||ca.description;it.acts[j]=n;k++;return}
+    a.desc=e.name;a.chkProd=e.old;const r=(a.res||[]).findIndex(z=>z.id===e.mat);
+    if(r>=0&&e.pick&&e.pick!=='__keep'){const o=a.res[r];const x=e.pick==='__new'?null:cbById(e.pick);
+      a.res[r]=x?{...resFromCb(x),id:o.id,basis:o.basis,factor:o.factor,waste:o.waste}:{...o,cb:null,code:'',desc:e.name,price:null,np:true,src:undefined}}k++});
+  return k}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.ren==null||!M||M.kind!=='peqren')return;const [i,f]=t.dataset.ren.split('.');const x=M.L[+i];if(!x)return;
+  if(f==='on')x.on=t.checked;else if(f==='q')return;else x[f]=t.value;renderModal()});
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||t.dataset.ren==null||!M||M.kind!=='peqren'||!t.dataset.ren.endsWith('.q'))return;const x=M.L[+t.dataset.ren.split('.')[0]];x.q=t.value;
+  clearTimeout(t._t);t._t=setTimeout(()=>{if(!M||M.kind!=='peqren')return;const L=x.q.trim()?renSuggest(x.name,x.q.trim()):[];if(L[0]&&!L.some(y=>y.id===x.pick))x.pick=L[0].id;renderModal()},250)});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
+  if(a==='ren-skip'&&M&&M.kind==='peqren'){closeModal();toast('Left as they came in. They’re no longer linked to the bid item they were copied from.');return}
+  if(a==='ren-go'&&M&&M.kind==='peqren'){const n=renApply(M.L);closeModal();estTouch();render();toast(`${n} bid item${n===1?'':'s'} updated. Look for the “check production” flags.`);return}
+  if(a==='ren-prodok'){const ec=EC();if(!ec||ec.ro)return;const o=epGet(ec.root,t.dataset.p);if(o){delete o.chkProd;ec.redraw()}}});
 
 // tick / untick GC / client and Developer / owner on a company (one of them always stays ticked)
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.crole==null||!M||M.kind!=='bid'||!canWork(M.draft))return;const [id,k]=t.dataset.crole.split('.');const b=M.draft;
