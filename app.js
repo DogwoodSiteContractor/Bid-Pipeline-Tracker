@@ -382,13 +382,17 @@ const canWork=b=>!!(b&&b._sample)||can('bids','edit')&&(bidsAll()||assigned(b));
 const myName=()=>S.profile?.full_name||myEst()?.name||S.session?.user?.email||'';
 
 /* ---------- data ---------- */
-async function loadTable(t){
+// one load per table at a time: asks that arrive while one is running share a single follow-up load (stops request storms)
+const LT_RUN={},LT_AGAIN={};
+function loadTable(t){if(LT_RUN[t]){LT_AGAIN[t]=LT_AGAIN[t]||LT_RUN[t].then(()=>{LT_AGAIN[t]=null;return loadTable(t)});return LT_AGAIN[t]}
+  const p=loadTable1(t).finally(()=>{if(LT_RUN[t]===p)LT_RUN[t]=null});LT_RUN[t]=p;return p}
+async function loadTable1(t){
   if(t==='pay_apps'&&!can('acct')){S.pay_apps=[];return}
   if(t==='feedback'&&!isDev()){S.feedback=[];return}
   // page through big tables (Supabase returns at most 1,000 rows per request)
   const page=(from,ord)=>{let q=sb.from(t).select('*');if(ord)q=q.order('id');return q.range(from,from+999)};
-  let r=await page(0,false);let data=r.data||[],error=r.error;
-  if(!error&&data.length===1000){data=[];for(let from=0;;from+=1000){r=await page(from,true);if(r.error){error=r.error;break}data=data.concat(r.data||[]);if((r.data||[]).length<1000)break}}
+  const big=t==='codebook';let r=await page(0,big);let data=r.data||[],error=r.error;
+  if(!error&&data.length===1000){if(!big)data=[];for(let from=big?1000:0;;from+=1000){r=await page(from,true);if(r.error){error=r.error;break}data=data.concat(r.data||[]);if((r.data||[]).length<1000)break}}
   if(error){console.error(t,error);if(S.tableErr&&!S.tableErr[t]){S.tableErr[t]=true;schedule()}return}
   if(S.tableErr)delete S.tableErr[t];S.lastLoaded=new Date();
   if(t==='settings'){S.settings=Object.fromEntries((data||[]).map(r=>[r.key,r.value||{}]));tradesApply()}
@@ -421,7 +425,7 @@ async function afterLogin(){setTimeout(()=>{try{msDaily()}catch(e){}},600);if(wi
     await loadEstIndex();loadBidReqs();loadCOs();loadAcctInfo();
     if(channel)sb.removeChannel(channel);
     presStart();plLoad();if(can('contacts'))vxLoad();npLoad();
-    channel=sb.channel('bid-pipeline').on('postgres_changes',{event:'*',schema:'public'},p=>{if(p.table==='notifications'){npLoadSoon();return}if(p.table==='tasks'){plLoadSoon();return}if(p.table==='vendor_prices'||p.table==='vendor_ratings'){vxLoadSoon();return}if(TABLES.includes(p.table))debounceLoad(p.table);if(p.table==='estimates')estRemote(p)}).subscribe();
+    channel=sb.channel('bid-pipeline').on('postgres_changes',{event:'*',schema:'public'},p=>{if(p.table==='notifications'){npLoadSoon();return}if(p.table==='tasks'){plLoadSoon();return}if(p.table==='vendor_prices'||p.table==='vendor_ratings'){vxLoadSoon();return}if(p.table==='codebook'&&cbApplyRemote(p))return;if(TABLES.includes(p.table))debounceLoad(p.table);if(p.table==='estimates')estRemote(p)}).subscribe();
   }
   S.loading=false;schedule();
 }
@@ -7655,9 +7659,10 @@ async function estNewGo(){const x=M;let bidId=x.mode==='existing'?x.bidId:null;
   try{if(!bidId){const {data,error}=await sb.rpc('create_estimate_bid',{p_name:x.name.trim(),p_location:x.location||'',p_client:x.client||null,p_due:x.due||null,p_type:x.type||'Hard bid'});if(error)throw error;bidId=data;await loadTable('bids')}
     const start=x.start,src=x.src;closeModal();await estOpen(bidId,'estimates');if(S.est&&!S.est.row)await estCreate(start,src)}
   catch(e){x.busy=false;renderModal();toast(/create_estimate_bid|function/i.test(errMsg(e))?'Starting a new project from here needs a one-time database update (update-16-estimate-sections.sql).':errMsg(e))}}
-async function estNewTpl(book){const name=book==='section'?'New section template':'New master template';const d=estNorm(estBlank());d.sections.push({id:newId(),code:'100',name:book==='section'?'Section':'General',notes:''});
+async function estNewTpl(book){if(estNewTpl.busy)return;estNewTpl.busy=true;document.querySelectorAll('[data-act=ests-newtpl]').forEach(b=>{b.disabled=true;if(b.dataset.v===book)b.textContent='Creating…'});try{await estNewTpl1(book)}finally{estNewTpl.busy=false;if(S.view==='estimates')render()}}
+async function estNewTpl1(book){const name=book==='section'?'New section template':'New master template';const d=estNorm(estBlank());d.sections.push({id:newId(),code:'100',name:book==='section'?'Section':'General',notes:''});
   const data=book==='section'?{sec:{name:'Section',notes:''},items:[]}:{est:d};
-  try{const row=cbRow({...cbNew(book),description:name,data,cost:0});await run(sb.from('codebook').insert(row));await loadTable('codebook');estOpenTpl(row.id);S.estFrom='estimates'}
+  try{const row=cbRow({...cbNew(book),description:name,data,cost:0});await run(sb.from('codebook').insert(row));cbPutLocal(row);estOpenTpl(row.id);S.estFrom='estimates'}
   catch(e){toast(/codebook_book_check|check constraint/i.test(errMsg(e))?'Templates need a one-time database update (update-16-estimate-sections.sql).':cbErr(e))}}
 
 /* ---------- events ---------- */
@@ -16608,7 +16613,8 @@ async function chBackfill(){if(chBackfilled||!can('estimates','edit'))return;chB
 // delete a master or section template (admins), click twice to confirm; estimates already started from it keep their own copy
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act="tpl-del"]');if(!t)return;e.stopPropagation();if(!cbEditable())return;const id=t.dataset.id;const tp=cbById(id);if(!tp)return;
   if(!t.classList.contains('arm')){document.querySelectorAll('.tpl-del.arm').forEach(x=>{x.classList.remove('arm');x.textContent=x.dataset.lbl||'Delete'});t.dataset.lbl=t.textContent;t.classList.add('arm');t.textContent='Click again to delete';setTimeout(()=>{if(t.isConnected&&t.classList.contains('arm')){t.classList.remove('arm');t.textContent=t.dataset.lbl}},3500);return}
-  try{await run(sb.from('codebook').delete().eq('id',id));await loadTable('codebook');if(S.est&&S.est.tpl===id){S.est=null;S.view='estimates';S.estsTab='tpl'}render();toast(`Deleted “${tp.description}”. Estimates started from it keep their own copy.`)}catch(err){toast(typeof cbErr==='function'?cbErr(err):errMsg(err))}},true);
+  const was=(S.codebook||[]).slice();S.codebook=(S.codebook||[]).filter(x=>x.id!==id);if(S.est&&S.est.tpl===id){S.est=null;S.view='estimates';S.estsTab='tpl'}render();
+  try{await run(sb.from('codebook').delete().eq('id',id));toast(`Deleted “${tp.description}”. Estimates started from it keep their own copy.`)}catch(err){S.codebook=was;render();toast(typeof cbErr==='function'?cbErr(err):errMsg(err))}},true);
 
 const GAME_LIST=[['sprint','📐 Takeoff Sprint'],['trivia','🎓 Daily trivia'],['guess','👁️ Guess the quantity'],['stack','🏗️ Build It Up'],['grade','🚜 Fine Grade'],['pothole','🕳️ Pothole'],['pipe','🌧️ Pipe Dream'],['dirt','🚜 Dirt Mover (secret)'],['push','🚧 Push Crew (secret)']];
 const gamesOffList=()=>{const g=S.settings&&S.settings.games;return Array.isArray(g&&g.off)?g.off:[]};
@@ -18975,3 +18981,9 @@ function npPopPanel(){if(!npRoleOk())return '';const c=npPopCfg();return `<div c
   <div class="seg"><button class="${c.off?'':'on'}" data-act="np-pop-on" data-v="1">On</button><button class="${c.off?'on':''}" data-act="np-pop-on" data-v="0">Off</button></div><button class="linkbtn small" data-act="np-pop-test">Show today’s now</button></div>`}
 
 function rfqHasPick(vid){const v=vendorOf(vid);const L=vContacts(v);const P=M.rfq&&M.rfq.cto&&M.rfq.cto[vid];return P?L.some(c=>P.has(c.email.toLowerCase())):L.length>0}
+
+/* codebook is big (~3,000 rows): change it in place instead of reloading the whole thing */
+function cbPutLocal(row){if(!row||!row.id)return;const L=S.codebook=S.codebook||[];const i=L.findIndex(x=>x.id===row.id);if(i>=0)L[i]={...L[i],...row};else L.push(row)}
+function cbApplyRemote(p){try{const ev=p.eventType;if(ev==='DELETE'){const id=p.old&&p.old.id;if(!id)return false;S.codebook=(S.codebook||[]).filter(x=>x.id!==id)}
+  else{const n=p.new;if(!n||!n.id||!('book' in n))return false;cbPutLocal(n)}
+  clearTimeout(cbApplyRemote._t);cbApplyRemote._t=setTimeout(schedule,300);return true}catch(e){return false}}
