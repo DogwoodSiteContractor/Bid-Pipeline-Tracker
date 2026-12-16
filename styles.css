@@ -4238,3 +4238,4 @@ html[data-pw=full] .bp-one{max-width:none}
 .sh tr.sh-grp td{background:var(--surface-2);font-weight:700;font-size:12.5px;padding-top:7px;padding-bottom:7px;border-top:1px solid var(--line)}
 .sh tr.sh-grp .est-tag{margin-right:4px}
 tr.dt-grp td{font-size:12.5px;padding-top:8px;border-bottom:1px solid var(--line);color:var(--ink-2)}
+.sh-tq{width:84px;text-align:right}

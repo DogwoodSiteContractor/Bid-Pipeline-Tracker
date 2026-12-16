@@ -6554,6 +6554,11 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.dataset.ep||t.type=
   ec.redraw()});
 document.addEventListener('change',e=>{const t=e.target;const ec=EC();if(!ec.root||ec.ro)return;
   if(t.dataset.ep&&t.type==='checkbox'){epSet(ec.root,t.dataset.ep,t.checked);ec.redraw();return}
+  // total quantity typed in: work the per-unit / per-hour quantity back out of it (waste included)
+  if(t.dataset.restq){const r=epGet(ec.root,t.dataset.restq);if(!r)return;const tot=num(String(t.value).replace(/[,$\s]/g,''));if(tot==null){ec.redraw();return}
+    const mul=+t.dataset.mul||0;const w=1+(num(r.waste)||0)/100;
+    if(mul>0)r.factor=+(tot/(mul*w)).toFixed(6);else{r.basis='total';r.factor=+(tot/w).toFixed(6);toast(r.basis==='total'?'Set to a fixed total, since there’s no quantity or crew time to divide by yet.':'')}
+    ec.redraw();return}
   if(t.dataset.epcrew){const a=epGet(ec.root,t.dataset.epcrew);const x=cbById(t.value);a.crew=x?crewSnap(x):null;const m=x&&crewProdTo(a,x);ec.redraw();if(m)toast(m);return}
   if(t.dataset.epadd){const id=EST_PICK.map.get(t.value);if(!id){if(t.value.trim())toast('Pick an item from the list, or use “+ Custom…” for something not in the codebook.');return}const x=cbById(id);if(x)epAddRes(t.dataset.epadd,resFromCb(x));return}
   if(t.dataset.epcustom){if(!t.value)return;epAddRes(t.dataset.epcustom,resCustom(t.value));return}
@@ -7501,7 +7506,7 @@ function actCardHtml(a,p,r,itemQty,o={}){const ec=EC();const ro=ec.ro;const crew
     return `<tr data-ctx="res" data-p="${rp}"><td><span class="est-tag k-${x.kind}">${kind[2]}</span></td>
       <td class="sh-desc">${x.cb?`<div class="est-cbname">${esc(x.desc)}${x.code?` <span class="dim small">${esc(x.code)}</span>`:''}${!cb?' <span class="pill bad">removed from codebook</span>':''}</div>`:g(rp+'.desc',x.desc,'desc',{ph:`${kind[1]} description`,aria:'Description'})}${x.src?(x.src.vp?`<div><span class="pill ok est-src" title="From ${esc(x.src.v)}’s price list${x.src.at?', updated '+fmtDate(String(x.src.at).slice(0,10)):''}. Type a new price to replace it.">Price list · ${esc(x.src.v)}${x.src.at&&vxDays(x.src.at)>vxCfg().priceDays?` · <b>${vxDays(x.src.at)}d old</b>`:''}</span></div>`:`<div><span class="pill info est-src" title="Price from a vendor quote — type a new price to replace it">Quote · ${esc(x.src.v)}</span></div>`):''}</td>
       <td>${g(rp+'.factor',x.factor,'f',{n:1,cls:'sh-n',aria:'Quantity'})}</td><td>${epSel(rp+'.basis',x.basis,BASIS,{aria:'Basis',cls:'sh-basis'})}</td>
-      <td class="r num">${qtyFmt(rr.qty)}</td><td>${x.cb?`<span class="small">${esc(x.unit||(x.basis==='hour'?'HR':''))}</span>`:g(rp+'.unit',x.unit,'u',{cls:'sh-u',ph:'unit',aria:'Unit',list:'cb-units'})}</td>
+      <td class="r num">${ro?qtyFmt(rr.qty):`<input class="field num sh-n sh-tq" data-restq="${rp}" data-mul="${x.basis==='unit'?(q||0):x.basis==='hour'?(r.hrs||0):1}" inputmode="decimal" autocomplete="off" value="${rr.qty?+(+rr.qty).toFixed(4):''}" placeholder="0" title="Type the total you want and the quantity works itself out" aria-label="Total quantity">`}</td><td>${x.cb?`<span class="small">${esc(x.unit||(x.basis==='hour'?'HR':''))}</span>`:g(rp+'.unit',x.unit,'u',{cls:'sh-u',ph:'unit',aria:'Unit',list:'cb-units'})}</td>
       <td>${x.kind==='material'?g(rp+'.waste',x.waste,'w',{n:1,cls:'sh-w',ph:'0',aria:'Waste %'}):''}</td>
       <td class="sh-p">${g(rp+'.price',x.price,'p',{n:1,cls:'sh-n'+(stale.has(x)?' est-stale':''),ph:'0.00',aria:'Unit price'})}${stale.has(x)?`<span class="est-stale-dot" title="Codebook price is now ${money2(cbCost(cb))}">●</span>`:''}</td>
       <td class="r num"><b>${money(rr.cost+rr.tax)}</b>${rr.tax?`<div class="dim small">incl. ${money(rr.tax)} tax</div>`:''}</td>
@@ -7668,7 +7673,7 @@ async function estNewTpl1(book){const name=book==='section'?'New section templat
   catch(e){toast(/codebook_book_check|check constraint/i.test(errMsg(e))?'Templates need a one-time database update (update-16-estimate-sections.sql).':cbErr(e))}}
 
 /* ---------- events ---------- */
-FOCUS_ATTRS.push('data-esttpl','data-estnew','data-estrev','data-estdel');
+FOCUS_ATTRS.push('data-restq','data-esttpl','data-estnew','data-estrev','data-estdel');
 document.addEventListener('click',e=>{
   if(S.est&&S.est.ctx&&!e.target.closest('#eo-ctx')&&!e.target.closest('[data-act=eo-menu]')){S.est.ctx=null;if(S.view==='estimate')render()}
   const t=e.target.closest('[data-act]');if(!t||t.tagName==='SELECT')return;const a=t.dataset.act;
