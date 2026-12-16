@@ -4234,3 +4234,7 @@ html[data-pw=full] .bp-one{max-width:none}
 .rfq-ct{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 6px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;cursor:pointer;background:var(--surface-2)}
 .rfq-ct.on{border-color:var(--accent);background:var(--accent-soft)}
 .rfq-ct input{margin:0}
+/* activity cost lines grouped by type */
+.sh tr.sh-grp td{background:var(--surface-2);font-weight:700;font-size:12.5px;padding-top:7px;padding-bottom:7px;border-top:1px solid var(--line)}
+.sh tr.sh-grp .est-tag{margin-right:4px}
+tr.dt-grp td{font-size:12.5px;padding-top:8px;border-bottom:1px solid var(--line);color:var(--ink-2)}
