@@ -6509,7 +6509,7 @@ function cbTplModal(){const d=M.draft;const bk=d.book;const D=d.data;const admin
     <label class="f">Unit${epIn('unit',D.unit,{list:'cb-units',ph:'CY, LF, EA…'})}</label>${cbFieldHtml(F.find(f=>f.k==='notes'),d,dis)}</div>
     <label class="check small" style="margin-top:6px"><input type="checkbox" data-cbe="active"${d.active!==false?' checked':''}${dis}> Active</label></fieldset>`;
   const ctx={hpd:10,tax:0};let body='';
-  if(bk==='activity'){const a=D.act;const r=actCalc(a,num(D.qty)||1,ctx);body=`<fieldset><legend>Crew, production & costs</legend>${actCardHtml(a,'act',r,num(D.qty)||1,{noHead:true,unit:D.unit})}</fieldset>`}
+  if(bk==='activity'){const a=D.act;const r=actCalc(a,num(D.qty)||1,ctx);body=`<fieldset><legend>Crew, production & costs</legend>${actCopyBar(a)}${actCardHtml(a,'act',r,num(D.qty)||1,{noHead:true,unit:D.unit})}</fieldset>`}
   else{const it=D.item;it.qty=num(D.qty)||1;it.unit=D.unit||it.unit;const R=itemCalc(it,ctx);const tpls=cbList('activity').filter(t=>t.active!==false);
     body=`<fieldset><legend>Activities</legend>${it.acts.map((a,j)=>actCardHtml(a,`item.acts.${j}`,R.acts[j],it.qty,{unit:it.unit})).join('')||'<p class="dim small">No activities yet.</p>'}
       ${admin?`<div class="est-addact"><button class="btn primary sm" data-act="ep-add-act" data-p="item">+ Activity</button>${tpls.length?`<select class="field sm" data-epact="item"><option value="">+ From activity codebook…</option>${tpls.map(t=>`<option value="${t.id}">${esc((t.code?t.code+' · ':'')+t.description)}</option>`).join('')}</select>`:''}</div>`:''}
@@ -18814,6 +18814,8 @@ async function spAct(v,X,it){const d=(it.parentReference&&it.parentReference.dri
     if(!r.ok&&r.status!==202)throw new Error('Couldn’t duplicate it ('+r.status+')');toast(it.folder?`Copying the folder… it’ll show up in a moment as ${nm}`:`Duplicated as ${nm}`);setTimeout(()=>spList(X),it.folder?4000:1500);return}
   if(v==='move'){spPickOpen(async({id,drive,name})=>{try{if(drive&&drive!==d)throw new Error('Moving between libraries isn’t supported here. Use SharePoint for that.');await msJ(`/drives/${d}/items/${it.id}`,{method:'PATCH',body:JSON.stringify({parentReference:{id},'@microsoft.graph.conflictBehavior':'fail'})});toast(`Moved to ${name}`);await spList(X)}catch(er){toast(errMsg(er))}},{folders:true,title:`Move ${it.name} to…`});return}
   if(v==='del'){if(!confirm(`Delete ${it.folder?'the folder':''} “${it.name}”${it.folder?' and everything in it':''}?\n\nIt goes to the SharePoint recycle bin, so it can be restored for 93 days.`))return;const r=await msRaw(`/drives/${d}/items/${it.id}`,{method:'DELETE'});if(!r.ok&&r.status!==204)throw new Error('Couldn’t delete it ('+r.status+')');toast('Deleted (in the SharePoint recycle bin)');await spList(X);return}}
+document.addEventListener('contextmenu',e=>{const tr=e.target.closest&&e.target.closest('[data-act=cb-open][data-id]');const x=tr&&cbById(tr.dataset.id);if(!x||x.book!=='activity'||e.shiftKey)return;e.preventDefault();
+  const C=actClip();const ed=cbEditable();actmOpen(e.clientX,e.clientY,[['✏️','Open',()=>cbOpen(x.id),true],null,['📋','Copy costs',()=>actCopy(x),true],['📥',C?`Paste costs from “${C.from}”`:'Paste costs (copy an activity first)',()=>{cbOpen(x.id);actPaste()},!!(C&&ed&&C.id!==x.id)]])});
 document.addEventListener('contextmenu',e=>{const row=e.target.closest&&e.target.closest('.sp-row[data-id],.sp-tile[data-id]');if(!row)return;const ctx=row.dataset.ctx||(row.closest('#sp-pick')?'pick':'view');if(ctx==='pick')return;e.preventDefault();spCtx(ctx).selId=row.dataset.id;S.spCtxM={id:row.dataset.id,ctx,x:e.clientX,y:e.clientY};spCtxDraw()});
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act=spx]');if(!t){if(S.spCtxM&&!e.target.closest('#sp-ctx'))spCtxClose();return}const c=S.spCtxM;spCtxClose();if(!c)return;const X=spCtx(c.ctx);const it=(X.items||[]).find(x=>x.id===c.id);if(!it)return;
   try{await spAct(t.dataset.v,X,it)}catch(er){toast(errMsg(er))}});
@@ -18989,3 +18991,15 @@ function cbPutLocal(row){if(!row||!row.id)return;const L=S.codebook=S.codebook||
 function cbApplyRemote(p){try{const ev=p.eventType;if(ev==='DELETE'){const id=p.old&&p.old.id;if(!id)return false;S.codebook=(S.codebook||[]).filter(x=>x.id!==id)}
   else{const n=p.new;if(!n||!n.id||!('book' in n))return false;cbPutLocal(n)}
   clearTimeout(cbApplyRemote._t);cbApplyRemote._t=setTimeout(schedule,300);return true}catch(e){return false}}
+
+/* ----- copy one activity's costs onto another: crew, production and every cost line; the target keeps its name, code, category, unit and quantity ----- */
+function actClip(){try{return JSON.parse(localStorage.getItem('act-clip')||'null')}catch(e){return null}}
+function actCopy(x){const a=x.data&&x.data.act||{};const c={id:x.id,from:x.description||'activity',at:Date.now(),crew:a.crew?clone(a.crew):null,res:clone(a.res||[]),mode:a.mode||'uph',prod:a.prod??null,shift:a.shift??null};
+  try{localStorage.setItem('act-clip',JSON.stringify(c))}catch(e){}toast(`Copied the costs from “${c.from}”: ${c.res.length} line${c.res.length===1?'':'s'}${c.crew?' and a crew':''}. Open another activity and paste.`);if(M&&(M.kind==='cbtpl'||M.kind==='cbitem'))renderModal()}
+function actPaste(){const d=M&&(M.kind==='cbtpl'||M.kind==='cbitem')&&M.draft;const C=actClip();if(!d||d.book!=='activity'||!C)return;const a=d.data.act;
+  if(!confirm(`Replace this activity’s crew, production and all ${(a.res||[]).length} cost lines with the ones from “${C.from}”?\n\nName, code, category, unit and typical quantity stay the same. Nothing is saved until you click Save.`))return;
+  a.crew=C.crew?clone(C.crew):null;a.res=clone(C.res).map(r=>({...r,id:newId()}));a.mode=C.mode;a.prod=C.prod;a.shift=C.shift;renderModal();toast(`Pasted the costs from “${C.from}”. Check the production rate and units, then Save.`)}
+function actCopyBar(a){if(!M||(M.kind!=='cbtpl'&&M.kind!=='cbitem'))return '';const C=actClip();const d=M.draft;const ed=cbEditable();
+  return `<div class="adders act-cpy"><button class="btn sm" data-act="act-copy">📋 Copy costs</button>${ed?`<button class="btn sm" data-act="act-paste"${C&&C.id!==d.id?'':' disabled'} title="${C?'Replaces this activity’s crew, production and cost lines':'Copy costs from another activity first'}">📥 Paste costs${C&&C.id!==d.id?` from “${esc(C.from)}”`:''}</button>`:''}<span class="small dim">Right-click an activity in the list to copy or paste too.</span></div>`}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act=act-copy],[data-act=act-paste]');if(!t||!M||M.kind!=='cbitem')return;
+  if(t.dataset.act==='act-copy'){const d=M.draft;actCopy({id:d.id,description:d.description,data:{act:d.data.act}})}else actPaste()});
