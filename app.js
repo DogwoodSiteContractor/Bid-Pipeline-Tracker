@@ -456,7 +456,7 @@ function renderNow(){if(typeof S!=='undefined'&&S.quotes&&!sbxOn()&&S.quotes.som
   if(!S.profile){top.hidden=true;main.innerHTML=`<div class="auth">${dozerLoader('Loading')}</div>`;return}
   if(role()==='pending'){top.hidden=true;main.innerHTML=pendingScreen();return}
   top.hidden=false;if(S.settings.company!==coApply.last){coApply.last=S.settings.company;coApply(S.settings.company)}renderTop();
-  const a=document.activeElement;const fid=a&&a.id&&main.contains(a)?a.id:null;const pos=fid?a.selectionStart:null;const pe=fid?a.selectionEnd:null;const raw=fid&&a.tagName==='INPUT'&&a.type==='text'?a.value:null;
+  const a=document.activeElement;const fid=a&&a.id&&main.contains(a)?a.id:null;/* the same field can show twice (outline list + activity card): remember which copy had the cursor */const fix=fid?[...main.querySelectorAll('#'+CSS.escape(fid))].indexOf(a):0;const pos=fid?a.selectionStart:null;const pe=fid?a.selectionEnd:null;const raw=fid&&a.tagName==='INPUT'&&a.type==='text'?a.value:null;
   const views={email:vMail,files:vFiles,mailsort:vMailSort,chores:vChores,reports:vReports,awards:vAwards,award:vAward,admin:vAdmin,btpl:vBtpl,workload:vWorkload,positions:vPositions,grabs:vGrabs,lists:vLists,vendor:vVendor,vboard:vVboard,plan:vPlan,fun:vFun,help:vHelp,dev:vDev,teampm:vTeamPm,teamoffice:vTeamOffice,access:vAccess,acct:vAcct,dashboard:vDashboard,pipeline:vPipeline,jobs:vJobs,job:vJob,estimators:vEstimators,clients:vClients,vendors:vVendors,scopes:vScopes,team:vTeam,calc:vCalc,cb:vCb,tw:vTw,estimate:vEstimate,estimates:vEstimates,settings:vSettings};
   const navOk=v=>navGroups().some(g=>g[2].includes(v));
   if(!navOk(S.view))S.view=navItems()[0][0];
@@ -468,7 +468,7 @@ function renderNow(){if(typeof S!=='undefined'&&S.quotes&&!sbxOn()&&S.quotes.som
   keep.forEach(([id,top,left,ks])=>{const e=id&&document.getElementById(id);if(e&&(e.dataset.ksel||'')===ks){e.scrollTop=top;e.scrollLeft=left}});
   if(cellSel){const n=main.querySelector(cellSel);if(n){if(cellVal!=null)n.value=cellVal;n.focus({preventScroll:true});try{if(cellPos&&cellPos[0]!=null)n.setSelectionRange(cellPos[0],cellPos[1])}catch(e){}}}
   if(typeof wbPaint==='function'&&main.querySelector('#wb-grid'))requestAnimationFrame(()=>wbPaint());if(typeof xsPaint==='function'&&main.querySelector('#sh-wrap'))requestAnimationFrame(()=>xsPaint());if(main.querySelector('#prop-paper'))requestAnimationFrame(()=>ppPaginate());if(main.querySelector('#eb,#bal-fit'))ebFit();else document.documentElement.classList.remove('eb-lock');
-  if(fid){const n=document.getElementById(fid);if(n){if(raw!=null&&n.tagName==='INPUT'&&n.type==='text'&&n.value!==raw&&num(raw.replace(/[,$\s]/g,''))===num(n.value))n.value=raw;n.focus({preventScroll:true});try{n.setSelectionRange(pos,pe??pos)}catch(e){}if(n.type==='number'){const v=n.value;n.value='';n.value=v}}}
+  if(fid){const dup=main.querySelectorAll('#'+CSS.escape(fid));const n=dup[fix]||dup[0]||document.getElementById(fid);if(n){if(raw!=null&&n.tagName==='INPUT'&&n.type==='text'&&n.value!==raw&&num(raw.replace(/[,$\s]/g,''))===num(n.value))n.value=raw;n.focus({preventScroll:true});try{n.setSelectionRange(pos,pe??pos)}catch(e){}if(n.type==='number'){const v=n.value;n.value='';n.value=v}}}
   loadThumbs();if(S.view==='calc'&&$('#tk-canvas'))tkMount();if(S.view==='tw')twMount();
   // the page content can add a scrollbar after the top bar was fitted, so fit it again once laid out
   requestAnimationFrame(()=>{const nav=$('#top .nav');if(nav&&nav.scrollWidth>nav.clientWidth+1)navFit()});
