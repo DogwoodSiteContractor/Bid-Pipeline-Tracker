@@ -6246,6 +6246,9 @@ function estStale(d){const out=[];const acts=[];(d.items||[]).forEach(it=>(it.ac
       // a labor line also keeps its overtime base: refresh it too (a craft switched from monthly to hourly gains overtime)
       const op=x.book==='labor'&&r.otp!=null?+cbOtp(x).toFixed(4):null;
       if(c!=null&&(Math.abs(c-(+r.price||0))>.004||num(f.fp)!==num(r.fp)||num(f.fg)!==num(r.fg)||(op!=null&&Math.abs(op-(num(r.otp)||0))>.004)))out.push({r,price:+c.toFixed(4),fuel:f,otp:op})})});return out}
+// a labor line's overtime base always follows its rate file (it's never typed in): bring old ones up to date when the estimate opens
+function estHealOtp(d){let n=0;(d.items||[]).forEach(it=>(it.acts||[]).forEach(a=>{(a.res||[]).forEach(r=>{if(r.kind!=='labor'||!r.cb||r.src||r.lump)return;const x=cbById(r.cb);if(!x||x.book!=='labor')return;const op=+cbOtp(x).toFixed(4);if(r.otp==null||Math.abs(op-(num(r.otp)||0))>.004){r.otp=op;n++}});
+  if(a.crew&&a.crew.id){const x=cbById(a.crew.id);if(x&&x.book==='crew'){const op=+cbOtp(x).toFixed(4);if(a.crew.otp==null||Math.abs(op-(num(a.crew.otp)||0))>.004){a.crew.otp=op;n++}}}}));return n}
 function estApplyStale(list){list.forEach(s=>{if(s.crew){s.a.crew={...s.a.crew,...s.crew};if(!s.crew.fuel)delete s.a.crew.fuel}else{s.r.price=s.price;if(s.otp!=null)s.r.otp=s.otp;['ft','fp','fg','g'].forEach(k=>{if(s.fuel&&s.fuel[k]!=null)s.r[k]=s.fuel[k];else delete s.r[k]})}})}
 // a fresh copy of a template, with new ids and today's codebook prices
 function actFromTpl(src){const a=clone(src);a.id=newId();a.qty=null;a.res=(a.res||[]).map(r=>({...r,id:newId()}));if(a.crew&&!num(a.prod)){const x=cbById(a.crew.id);if(x)crewProdTo(a,x)}estApplyStale(estStale({act:a}));return a}
@@ -7146,7 +7149,7 @@ function vEstimate(){const E=S.est;const tpl=!!(E&&E.tpl);const b=tpl?null:byId(
   if(E.err==='missing'||S.estMissing)return `<div class="head"><div>${back}<h1>Estimate</h1></div></div><div class="notice"><b>One setup step:</b> run <b>update-14-estimates.sql</b> in Supabase (SQL Editor → New query → paste → Run), then refresh.</div>`;
   if(E.err)return `<div class="head"><div>${back}<h1>Estimate</h1></div></div><div class="err">${esc(E.err)}</div>`;
   if(!E.row)return estStartView(b,back);
-  const d=E.data;const R=estCalc(d);const ro=EC().ro;estPick();const stale=estStale(d);
+  const d=E.data;if(!E.otpOk){E.otpOk=1;if(!EC().ro&&estHealOtp(d))estTouch()}const R=estCalc(d);const ro=EC().ro;estPick();const stale=estStale(d);
   const tabs=tpl?[['build','Build'],['setup','Bid item setup'],['ind','Schedule & indirects'],['res','Resources'],['sum','Default markup']]:[['info','Project info'],['build','Build'],['setup','Bid item setup'],['ind','Schedule & indirects'],['res','Resources'],['quotes','Quotes'],['gantt','Gantt schedule'],['sum','Markup & totals'],['bal','Balance bid'],['cr','Credits & deducts'],['prop','Proposal']];
   if(!tabs.some(t=>t[0]===E.tab))E.tab='build';
   const kpi=(l,v,s,c)=>`<div class="est-kpi${c?' '+c:''}"><span>${l}</span><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
