@@ -6725,10 +6725,22 @@ async function qfMergeInto(d,from,to,remember){const E=S.est;const b=byId(S.bids
     if(remember&&cbEditable()){const cur=S.settings.est_settings||{};const v={...cur,qfAliases:{...(cur.qfAliases||{}),[from]:to}};await run(sb.from('settings').upsert({key:'est_settings',value:v}));await loadTable('settings')}
     await loadTable('quotes');estTouch();render();toast(`“${from}” merged into “${to}”${remember?'. New lines from it file there from now on.':''}`)}
   catch(e){toast(errMsg(e))}}
-function qGenerate(d){const L=qUnfiled(d);const made=new Set();L.forEach(o=>{const f=qfCanon(d,qFolderFor(o));if(!(d.pkgs||{})[f])made.add(f);qPkg(d,f).rows.push(o.rk)});return {lines:L.length,folders:made.size}}
+/* Underground pipe and fittings go in a folder per utility (Storm, Sewer, Water) by the estimate section they're used in.
+   Precast keeps its own folder. A line used in more than one utility goes where most of its cost is. */
+const QF_UG=['Pipe & utility supply','Pipe & fittings','Materials'];
+function qUgOf(name){const n=String(name||'').toLowerCase();return /storm|drain/.test(n)?'Storm':/sewer|sanitary/.test(n)?'Sewer':/water|fire ?line|domestic/.test(n)?'Water':''}
+function qUgCtx(d){const m=new Map();const sec=new Map(d.sections.map(x=>[x.id,qUgOf(x.name)]));const R=estCalc(d);
+  d.items.forEach((it,i)=>{const u=sec.get(it.sec)||'';it.acts.forEach((a,j)=>a.res.forEach((r,n)=>m.set(r,{u,cost:(R.items[i].acts[j].res[n]||{}).cost||0})))});return m}
+function qUgFolder(d,o,ctx){if(o.kind!=='material')return '';const base=qFolderFor(o);if(!QF_UG.some(x=>qfKey(x)===qfKey(base)))return '';
+  ctx=ctx||qUgCtx(d);const tot={};o.refs.forEach(r=>{const x=ctx.get(r);if(x&&x.u)tot[x.u]=(tot[x.u]||0)+x.cost+1e-6});
+  const best=Object.entries(tot).sort((a,b)=>b[1]-a[1])[0];return best?best[0]:''}
+function qUgSort(d){/* move lines out of a pipe-supply folder that has no vendor quotes yet */const b=S.est&&byId(S.bids,S.est.bidId);if(!b||!d.pkgs)return 0;let n=0;const idx=estResIndex(d);const ctx=qUgCtx(d);
+  Object.keys(d.pkgs).filter(k=>QF_UG.some(x=>qfKey(x)===qfKey(k))&&!qQuotes(b.id,k).length).forEach(k=>{(d.pkgs[k].rows||[]).slice().forEach(rk=>{const o=idx.get(rk);const u=o&&qUgFolder(d,o,ctx);if(u){qMove(d,rk,k,qfCanon(d,u));n++}})});return n}
+function qGenerate(d){const L=qUnfiled(d);const made=new Set();const ctx=qUgCtx(d);L.forEach(o=>{const f=qfCanon(d,qUgFolder(d,o,ctx)||qFolderFor(o));if(!(d.pkgs||{})[f])made.add(f);qPkg(d,f).rows.push(o.rk)});return {lines:L.length,folders:made.size}}
 function qMove(d,rk,from,to,remember){if(!to||to===from)return;const A=qPkg(d,from);A.rows=A.rows.filter(x=>x!==rk);if(A.pick)delete A.pick[rk];const B=qPkg(d,to);if(!B.rows.includes(rk))B.rows.push(rk);if(!A.rows.length&&S.est&&!qQuotes(S.est.bidId,from).length)delete d.pkgs[from];
   if(remember&&cbEditable()){const cb=cbById(rk);if(cb&&MATL(cb.book)&&cbD(cb).qfolder!==to){const r=cbRow(cb);r.data={...r.data,qfolder:to};cbUpsert([r]).then(()=>loadTable('codebook')).catch(e=>toast(cbErr(e)))}}}
 function estQuotesView(d,R,ro){const E=S.est;const b=byId(S.bids,E.bidId);const idx=estResIndex(d,R);if(!ro&&qfMerge(d)){estTouch();setTimeout(()=>toast('Merged the “Subs - …” folders into your scope folders'),0)}
+  if(!ro&&!d.ugSorted){const n=qUgSort(d);d.ugSorted=1;estTouch();if(n)setTimeout(()=>toast(`Moved ${n} pipe and fitting line${n===1?'':'s'} into Storm, Sewer and Water folders`),0)}
   const names=[...new Set([...S.quotes.filter(q=>q.bid_id===b.id).map(qFolder),...Object.keys(d.pkgs||{})])].filter(Boolean);
   if(!names.includes(E.pkg))E.pkg=names[0]||null;const pk=E.pkg;
   const inPkg=new Map();Object.entries(d.pkgs||{}).forEach(([n,P])=>(P.rows||[]).forEach(rk=>inPkg.set(rk,n)));
