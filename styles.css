@@ -4363,3 +4363,43 @@ html.eb-lock .eh{margin-bottom:6px}html.eb-lock .eh-tabs{margin-bottom:8px}html.
 .eb.focus table.eo .eo-tg{width:16px;padding:0}
 .eb.focus table.eo td.eo-code{width:90px}.eb.focus table.eo td.eo-code .eo-c{width:70px;text-overflow:clip}
 .eb.focus table.eo .eo-cnt{display:none}.eb.focus table.eo td.eo-dc:has(.eo-cnt) .eo-d{width:calc(100% - 4px)}
+
+/* ===== Scopes & quotes: a table per scope (Dec 2026) ===== */
+.qgs{gap:14px}
+.qg{padding:0;gap:0;overflow:visible;border-radius:12px;background:var(--surface)}
+.qg-h{background:var(--surface-2);border-left:4px solid var(--accent);border-radius:11px 11px 0 0;padding:10px 14px;border-bottom:1px solid var(--line)}
+.qg.shut .qg-h{border-radius:11px;border-bottom:0}
+.qg-h b{font-size:16px}
+.qg-t>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.qg-meta{margin-left:0;font-size:13px}
+.qg-perf{font-size:11.5px;font-weight:600;padding:2px 9px}
+.qg-perf.perf-self{background:var(--surface);color:var(--ink-2);border:1px solid var(--line)}
+.qg-perf.perf-sub{background:var(--info-soft);color:var(--info)}
+.qg-perf.perf-both{background:var(--good-soft);color:var(--good)}
+.qg-t .cat-parts{flex-basis:100%;margin-top:2px}
+.qg-none{padding:10px 16px;font-size:13px}
+.qg-sum{padding:0 0 0 28px}
+.qg-sub{padding:7px 16px;background:color-mix(in srgb,var(--surface-2) 60%,var(--surface));border-bottom:1px solid var(--line);font-size:12.5px;display:flex;gap:8px}
+.q-colh,.quote.q3{display:grid;grid-template-columns:minmax(0,1.7fr) 150px 70px 150px minmax(0,1.4fr) 28px;gap:12px;align-items:center}
+.q-colh{padding:7px 16px;font-size:11.5px;color:var(--ink-3);border-bottom:1px solid var(--line)}
+.quote.q3{background:none;border:0;border-radius:0;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);padding:9px 16px;row-gap:4px}
+.qg>.quote.q3:last-child,.qg>.q-mirror:last-child{border-bottom:0;border-radius:0 0 12px 12px}
+.quote.q3:hover{background:color-mix(in srgb,var(--surface-2) 50%,transparent)}
+.quote.q3 .vn{grid-column:auto;display:block;min-width:0}
+.quote.q3 .vn b{display:block;font-size:14px;font-weight:600}
+.quote.q3 .vn small{display:block;font-size:12px;color:var(--ink-3)}
+.quote.q3 .q-cov{margin-top:4px}
+.quote.q3 .q-ask{font-size:13px;color:var(--ink-2)}
+.quote.q3 .q-nt .field{width:100%}
+.quote.q3 .field{padding:6px 8px;font-size:13px}
+.q-st{font-weight:600;border-radius:999px!important;padding-left:12px!important}
+.q-st-good{background:var(--good-soft);color:var(--good);border-color:color-mix(in srgb,var(--good) 35%,transparent)}
+.q-st-warn{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+.q-st-bad,.q-st-na{background:var(--bad-soft);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
+.q-st-info{background:var(--info-soft);color:var(--info);border-color:color-mix(in srgb,var(--info) 35%,transparent)}
+.q-st option{background:var(--surface);color:var(--ink)}
+.q-mirror{padding:8px 16px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.q-sum{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}.q-sum .pill{font-size:12.5px;padding:3px 10px}.q-sum .hint{margin:0 0 0 4px}
+@media (max-width:900px){.q-colh{display:none}.quote.q3{grid-template-columns:1fr 1fr}.quote.q3 .vn,.quote.q3 .q-nt{grid-column:1/-1}}
+.qg-h .cat-add{background:none;border:1px dashed var(--line);color:var(--ink-3);font-size:12.5px;padding:3px 26px 3px 9px;border-radius:999px;width:auto}
+.qg-h .cat-add:hover{color:var(--ink);border-color:var(--ink-3)}
