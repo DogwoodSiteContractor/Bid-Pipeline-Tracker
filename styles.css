@@ -4410,3 +4410,7 @@ html.eb-lock .eh{margin-bottom:6px}html.eb-lock .eh-tabs{margin-bottom:8px}html.
 .tb-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;border-color:color-mix(in srgb,var(--info) 50%,var(--line));background:var(--info-soft)}
 .tb-bar.off{background:var(--surface-2)}
 .tb-bar .check{white-space:nowrap;margin:0}
+/* per-line days (part-time labor / equipment) */
+.rd-wrap{display:flex;align-items:center;gap:4px;margin-top:3px;white-space:nowrap}
+.rd-wrap .rd-in{width:58px;padding:3px 6px;font-size:12px}
+.rd-wrap.part .rd-in{border-color:var(--warn,#d9a441)}
