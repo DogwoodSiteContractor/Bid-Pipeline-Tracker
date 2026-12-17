@@ -15541,8 +15541,12 @@ document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='bid'||!
    description) brings its activities, crews and prices along; anything else comes in as a plain bid item to fill in.
    Running it again updates quantities on items it brought in before; nothing is duplicated or deleted. */
 const peNum=v=>{const n=parseFloat(String(v??'').trim());return isFinite(n)?Math.round(n*10000)/10000:null};
-function peCbMatch(x){const L=cbList('biditem');const k=normH(x.d);let m=k?L.find(t=>normH(t.description)===k):null;if(m)return m;
-  const p=peNum(x.p);return p!=null?L.find(t=>peNum(t.code)===p)||null:null}
+function peCbMatch(x){const L=cbList('biditem');const k=normH(x.d);const p=peNum(x.p);const same=k?L.filter(t=>normH(t.description)===k):[];
+  if(same.length){if(same.length>1&&p!=null){const exact=same.find(t=>peNum(t.code)===p);if(exact)return exact;
+      /* same name in several sections: take the one whose pay number is closest (same hundred-series = same section) */
+      const near=same.map(t=>({t,n:peNum(t.code)})).filter(o=>o.n!=null).sort((a,b)=>Math.abs(a.n-p)-Math.abs(b.n-p))[0];if(near)return near.t}
+    return same[0]}
+  return p!=null?L.find(t=>peNum(t.code)===p)||null:null}
 function peqFill(d,b){const items=peFilled(b);const q=peQ(b);const have=Object.fromEntries((d.items||[]).filter(it=>it.peq).map(it=>[it.peq,it]));const open=S.est&&S.est.data===d?estOpenSet():new Set();
   const secFor=name=>{const nm=String(name||'General').trim()||'General';let s=d.sections.find(z=>normH(z.name)===normH(nm));
     if(!s){if(d.sections.length===1&&!d.items.length&&/^(general|new section)?$/i.test(String(d.sections[0].name||'').trim())){s=d.sections[0];s.name=nm}else s=estAddSection(d,{name:nm},[])}open.add&&open.add(s.id);return s};
