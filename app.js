@@ -5346,8 +5346,9 @@ function cbCrew(x){let labor=0,equip=0,men=0,missing=0;const lines=[];
   return {labor,equip,total:labor+equip,men,missing,lines}}
 /* ---- labor rate files: named sets of rates (like ProEstimate rate files). The codebook's own rates are "Codebook rates". */
 const LPER={HR:['Hour','hr',1],DAY:['Day','day',10],WK:['Week','wk',50],MO:['Month','mo',216.5]};
-const lPer=x=>{const d=cbD(x);const p=d.per||(x&&x.unit&&LPER[x.unit]?x.unit:'HR');return LPER[p]?p:'HR'};
-const lHrs=x=>{const p=lPer(x);return p==='HR'?1:(num(cbD(x).pph)||LPER[p][2])};
+// how a craft is paid (hour / day / week / month) can differ by rate file: a travel file can carry the super as a monthly salary
+const lPer=(x,fid)=>{const d=x&&x.id&&x.book==='labor'?rfData(x,fid):cbD(x);const p=d.per||(x&&x.unit&&LPER[x.unit]?x.unit:'HR');return LPER[p]?p:'HR'};
+const lHrs=(x,fid)=>{const p=lPer(x,fid);return p==='HR'?1:(num((x&&x.id&&x.book==='labor'?rfData(x,fid):cbD(x)).pph)||LPER[p][2])};
 const RF_FIELDS=[['base','Base $/hr'],['fringe','Fringe $/hr'],['burden','Burden %'],['ot','OT factor']];
 const RF_EQ=[['rate','Rate $/hr'],['op','Operating $/hr']];
 const rfFields=book=>book==='equipment'?RF_EQ:RF_FIELDS;
@@ -5361,11 +5362,11 @@ const rfSetKey=book=>book==='equipment'?'eqRateFile':'rateFile';
 const rfCbKey=book=>book==='equipment'?'rfE':'rf';
 // which rate file prices this book right now: the open estimate's, else the one picked on the codebook
 function rfCtx(book='labor'){if(S.view==='estimate'&&S.est){const id=S.est.data?(S.est.data.settings||{})[rfSetKey(book)]:(book==='equipment'?S.est.pendEQ:S.est.pendRF);return rfGet(id)?id:''}const id=S.cb&&S.cb[rfCbKey(book)];return rfGet(id)?id:''}
-function rfData(x,fid){const d=cbD(x);const f=rfGet(fid===undefined?rfCtx(x.book):fid);const o=f&&f.rates&&f.rates[x.id];if(!o)return d;const m={...d};rfFields(x.book).forEach(([k])=>{if(o[k]!=null&&o[k]!=='')m[k]=o[k]});return m}
+function rfData(x,fid){const d=cbD(x);const f=rfGet(fid===undefined?rfCtx(x.book):fid);const o=f&&f.rates&&f.rates[x.id];if(!o)return d;const m={...d};[...rfFields(x.book),...(x.book==='equipment'?[]:[['per'],['pph']])].forEach(([k])=>{if(o[k]!=null&&o[k]!=='')m[k]=o[k]});return m}
 // the operator a machine brings with it (from the labor codebook)
 const eqOpr=x=>{if(!x||x.book!=='equipment')return null;const d=cbD(x);const L=d.opr&&cbById(d.opr);return L&&L.book==='labor'?{it:L,qty:num(d.oprq)||1}:null};
 function cbCost(x,fid){if(!x)return null;const d=cbD(x);
-  if(x.book==='labor'){const L=cbLabor(rfData(x,fid));return L?L.st/lHrs(x):num(x.cost)}
+  if(x.book==='labor'){const L=cbLabor(rfData(x,fid));return L?L.st/lHrs(x,fid):num(x.cost)}
   if(x.book==='equipment'){const e=rfData(x,fid);const r=num(e.rate),o=num(e.op);return r==null&&o==null?num(x.cost):(r||0)+(o||0)}
   if(x.book==='crew')return cbCrew(x).total;
   if(CB_TPL.has(x.book)){const r=tplCalc(x);return r?r.unit:null}
@@ -5524,9 +5525,9 @@ function rfGrid(all,admin,book='labor'){const f=rfGet(S.cb[rfCbKey(book)]);const
   if(book==='equipment')return rfGridEq(f,list,others,admin);
   const cell=(x,k)=>{const o=R[x.id]||{};const v=o[k];const base=cbD(x)[k];return admin?`<input class="field sm num" data-rfx="${x.id}.${k}" data-book="${book}" value="${v==null?'':esc(String(v))}" placeholder="${base==null||base===''?'':esc(String(base))}" inputmode="decimal">`:(v!=null&&v!==''?esc(String(v)):`<span class="dim">${base==null?'—':esc(String(base))}</span>`)};
   const rows=list.map(x=>{const L=cbLabor(rfData(x,f.id))||{};const B=cbLabor(cbD(x))||{};const dif=L.st!=null&&B.st!=null?L.st-B.st:null;
-    const p=lPer(x);const perCell=admin?`<select class="field sm" data-rfper="${x.id}">${Object.entries(LPER).map(([k,[l]])=>`<option value="${k}"${p===k?' selected':''}>${l}</option>`).join('')}</select>`:LPER[p][0];
-    const hrsCell=p==='HR'?'<span class="dim">—</span>':admin?`<input class="field sm num" data-rfpph="${x.id}" value="${esc(cbD(x).pph??'')}" placeholder="${LPER[p][2]}" inputmode="decimal" title="Hours per ${LPER[p][0].toLowerCase()}">`:fmtN(lHrs(x),1);
-    return `<tr><td class="num">${esc(x.code||'')}</td><td class="proj"><button class="linkbtn" data-act="cb-open" data-id="${x.id}" title="Open ${esc(x.description)}"><b>${esc(x.description)}</b></button></td><td>${perCell}</td><td class="r">${hrsCell}</td>${RF_FIELDS.map(([k])=>`<td class="r">${cell(x,k)}</td>`).join('')}<td class="r num"><b>${L.st!=null?money2(L.st):'—'}</b>${lPer(x)!=='HR'?`<span class="small dim">/${LPER[lPer(x)][1]}</span><div class="small dim">${money2(L.st/lHrs(x))}/hr</div>`:''}</td><td class="r num">${L.ot!=null?money2(L.ot):'—'}</td><td class="r num small ${dif>0?'bad-t':dif<0?'good-t':'dim'}">${dif==null||Math.abs(dif)<.005?'same':(dif>0?'+':'')+money2(dif)}</td>${admin?`<td><button class="linkbtn small" data-act="rf-rm" data-book="labor" data-id="${x.id}" title="Take ${esc(x.description)} out of this rate file">✕</button></td>`:''}</tr>`}).join('');
+    const p=lPer(x,f.id);const perCell=admin?`<select class="field sm" data-rfper="${x.id}">${Object.entries(LPER).map(([k,[l]])=>`<option value="${k}"${p===k?' selected':''}>${l}</option>`).join('')}</select>`:LPER[p][0];
+    const hrsCell=p==='HR'?'<span class="dim">—</span>':admin?`<input class="field sm num" data-rfpph="${x.id}" value="${esc(rfData(x,f.id).pph??'')}" placeholder="${LPER[p][2]}" inputmode="decimal" title="Hours per ${LPER[p][0].toLowerCase()}">`:fmtN(lHrs(x,f.id),1);
+    return `<tr><td class="num">${esc(x.code||'')}</td><td class="proj"><button class="linkbtn" data-act="cb-open" data-id="${x.id}" title="Open ${esc(x.description)}"><b>${esc(x.description)}</b></button></td><td>${perCell}</td><td class="r">${hrsCell}</td>${RF_FIELDS.map(([k])=>`<td class="r">${cell(x,k)}</td>`).join('')}<td class="r num"><b>${L.st!=null?money2(L.st):'—'}</b>${p!=='HR'?`<span class="small dim">/${LPER[p][1]}</span><div class="small dim">${money2(L.st/lHrs(x,f.id))}/hr</div>`:''}</td><td class="r num">${L.ot!=null?money2(L.ot):'—'}</td><td class="r num small ${dif>0?'bad-t':dif<0?'good-t':'dim'}">${dif==null||Math.abs(dif)<.005?'same':(dif>0?'+':'')+money2(dif)}</td>${admin?`<td><button class="linkbtn small" data-act="rf-rm" data-book="labor" data-id="${x.id}" title="Take ${esc(x.description)} out of this rate file">✕</button></td>`:''}</tr>`}).join('');
   return `<div class="panel scroll"><table class="cb-table rf-grid"><thead><tr><th>Code</th><th>Craft</th><th>Paid by</th><th class="r">Hrs / period</th>${RF_FIELDS.map(([,l])=>`<th class="r">${l.replace(' $/hr','')}</th>`).join('')}<th class="r">Loaded ST</th><th class="r">Loaded OT</th><th class="r">vs codebook</th>${admin?'<th></th>':''}</tr></thead><tbody>${rows||`<tr><td colspan="12"><div class="empty"><b>No crafts in this rate file${list.length<Object.keys(R).length?' match the search':''}.</b>${admin&&others.length?'Add one below.':''}</div></td></tr>`}</tbody></table>
     ${admin&&others.length?`<div class="adders" style="padding:10px 12px"><select class="field sm" data-rfadd="labor"><option value="">+ Add a craft to this rate file…</option>${others.map(x=>`<option value="${x.id}">${esc(x.description)}${x.code?' · '+esc(x.code):''}</option>`).join('')}</select><span class="small dim">${list.length} of ${cbList('labor').length} crafts are in this file. A craft that isn’t uses its codebook rate on estimates.</span></div>`:''}</div>`}
 function rfGridEq(f,list,others,admin){const R=f.rates||{};
@@ -5541,6 +5542,10 @@ async function rfSave(next,quiet){const old=S.settings.labor_rates;S.settings.la
   catch(e){S.settings.labor_rates=old;render();toast(/row-level|policy|permission/i.test(errMsg(e))?'Run supabase/update-52-labor-rate-files.sql first.':'Couldn’t save: '+errMsg(e))}}
 const rfState=()=>clone(S.settings.labor_rates||{files:[],dflt:''});
 document.addEventListener('change',e=>{const t=e.target;
+  if((t.dataset.rfper!=null||t.dataset.rfpph!=null)&&cbEditable()&&rfGet(S.cb&&S.cb[rfCbKey('labor')])){/* saved on the rate file being viewed */const x=cbById(t.dataset.rfper||t.dataset.rfpph);if(!x)return;const fid=S.cb[rfCbKey('labor')];const st=rfState();const f=st.files.find(z=>z.id===fid);if(!f)return;f.rates=f.rates||{};const o=f.rates[x.id]=f.rates[x.id]||{};
+    if(t.dataset.rfper!=null){o.per=t.value;if(t.value!=='HR'&&(o.ot==null||num(o.ot)===1.5))o.ot=1;if(t.value==='HR'&&num(o.ot)===1)o.ot=1.5}
+    else{const v=t.value.trim();if(v==='')delete o.pph;else{const n=num(v);if(!n){toast('Type a number of hours');return}o.pph=n}}
+    rfSave(st,true).then(()=>toast(`${x.description} in ${f.name}: ${t.dataset.rfper!=null?'paid by the '+LPER[t.value][0].toLowerCase():'hours updated'}`));return}
   if((t.dataset.rfper!=null||t.dataset.rfpph!=null)&&cbEditable()){const x=cbById(t.dataset.rfper||t.dataset.rfpph);if(!x)return;const y=clone(x);y.data={...cbD(y)};
     if(t.dataset.rfper!=null){y.data.per=t.value;y.unit=t.value;if(t.value!=='HR'&&(y.data.ot==null||num(y.data.ot)===1.5))y.data.ot=1;if(t.value==='HR'&&num(y.data.ot)===1)y.data.ot=1.5}
     else{const v=t.value.trim();if(v==='')delete y.data.pph;else{const n=num(v);if(!n){toast('Type a number of hours');return}y.data.pph=n}}
@@ -7997,11 +8002,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act^=bal-]
     const on=BAL_ON.find(o=>o[0]===(B.on||'all'))||BAL_ON[0];const T=balTargets(d,R).filter(i=>on[2](R.items[i]));if(!T.length){toast('No unlocked items to balance with these settings');return}
     const P=balPlug(d,R,T);if(P==null){toast('Pick an item to take the leftover');return}
     balSnap(d,'balance');const wf=(BAL_BY.find(o=>o[0]===B.by)||BAL_BY[0])[2];
+    // 0. start from the calculated prices every time (like ProEstimate's Replace w/Calc): only locked items keep their price
+    T.forEach(i=>{d.items[i].override=null});const Rc=estCalc(d);
     // 1. spread the difference over the items (not the plug), by the chosen weight
-    const S1=T.filter(i=>i!==P);const diff=target-R.gross;const w=S1.map(i=>Math.max(0,wf(R.items[i])));let W=w.reduce((x,v)=>x+v,0);const ww=W>0?w:S1.map(()=>1);W=ww.reduce((x,v)=>x+v,0)||1;
+    const S1=T.filter(i=>i!==P);const diff=target-Rc.gross;const w=S1.map(i=>Math.max(0,wf(Rc.items[i])));let W=w.reduce((x,v)=>x+v,0);const ww=W>0?w:S1.map(()=>1);W=ww.reduce((x,v)=>x+v,0)||1;
     // 2. round each unit price to the increment (nearest, so rounding doesn't pile up in one direction)
     // a step too big for an item (rounding $0.32/SF to $1) would wreck its price, so those items drop to a finer step that moves them 2% or less
-    let finer=0;S1.forEach((i,k)=>{const x=R.items[i];const raw=Math.max(0,(x.price+diff*ww[k]/W)/x.q);let v=balRound(raw,B.inc,'nearest');
+    let finer=0;S1.forEach((i,k)=>{const x=Rc.items[i];const raw=Math.max(0,(x.price+diff*ww[k]/W)/x.q);let v=balRound(raw,B.inc,'nearest');
       if(raw>0&&(v<=0||Math.abs(v-raw)/raw>0.02)){v=balRound(raw,'smart','nearest');if(v<=0||Math.abs(v-raw)/raw>0.02)v=Math.round(raw*100)/100;finer++}d.items[i].override=Math.max(0,v)});
     // 3. the plug takes whatever is left, to the cent
     let R2=estCalc(d);const px=R2.items[P];const left=target-R2.gross;const pu=Math.round((px.price+left)/px.q*100)/100;
