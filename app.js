@@ -5325,7 +5325,10 @@ S.cb=(()=>{const d={book:'material',sort:'code',dir:1,cat:'',vendor:'',inactive:
 function cbSaveUi(){const c=S.cb;try{localStorage.setItem(CB_KEY,JSON.stringify({book:c.book,sort:c.sort,dir:c.dir,inactive:c.inactive}))}catch(e){}}
 const cbBook=k=>CB_BOOKS.find(b=>b[0]===k)||CB_BOOKS[0];
 const cbList=book=>S.codebook.filter(x=>x.book===book);
-const cbById=id=>byId(S.codebook,id);
+var CB_IX={a:null,m:null};
+function cbById(id){const A=S.codebook;if(!A||id==null)return undefined;
+  if(CB_IX.a===A&&CB_IX.m){const i=CB_IX.m.get(id);if(i!=null&&A[i]&&A[i].id===id)return A[i];if(i==null&&CB_IX.n===A.length)return undefined}
+  const m=new Map();A.forEach((x,i)=>m.set(x.id,i));CB_IX={a:A,m,n:A.length};const i=m.get(id);return i!=null?A[i]:undefined}
 const cbD=x=>x&&x.data&&typeof x.data==='object'?x.data:{};
 const cbGet=(x,k)=>k.startsWith('data.')?cbD(x)[k.slice(5)]:x[k];
 function cbSet(x,k,v){if(k.startsWith('data.')){x.data={...cbD(x),[k.slice(5)]:v}}else x[k]=v}
@@ -6551,7 +6554,7 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.dataset.ep||t.type=
   const v=t.dataset.ept==='n'?(t.value.trim()===''?null:num(t.value.replace(/[,$\s]/g,''))):t.value;epSet(ec.root,t.dataset.ep,v);
   if(/\.res\.\d+\.price$/.test(t.dataset.ep)){const r=epGet(ec.root,t.dataset.ep.replace(/\.price$/,''));if(r){delete r.src;delete r.np}}
   if(/(^|\.)prod$/.test(t.dataset.ep)){const o=epGet(ec.root,t.dataset.ep.replace(/\.?prod$/,''))||ec.root;if(o){delete o.prodSrc;delete o.chkProd}}
-  ec.redraw()});
+  if(ec.tpl)ec.redraw();else ecRedrawSoon(ec)});
 document.addEventListener('change',e=>{const t=e.target;const ec=EC();if(!ec.root||ec.ro)return;
   if(t.dataset.ep&&t.type==='checkbox'){epSet(ec.root,t.dataset.ep,t.checked);ec.redraw();return}
   // total quantity typed in: work the per-unit / per-hour quantity back out of it (waste included)
@@ -7674,12 +7677,33 @@ async function estNewTpl1(book){const name=book==='section'?'New section templat
 
 /* ---------- events ---------- */
 FOCUS_ATTRS.push('data-restq','data-esttpl','data-estnew','data-estrev','data-estdel');
+/* Picking a row in the Build outline used to rebuild the whole page (header, totals, every row, the side panel).
+   Now it moves the highlight and redraws only the side panel. Anything that changes the layout falls back to a full render. */
+function eoSelFast(){const E=S.est;try{
+  if(!E||!E.data||S.view!=='estimate'||(E.tab||'build')!=='build'||E.bv==='sheet'||E.wide||M)return false;
+  const eb=document.getElementById('eb'),rt=document.getElementById('eb-right');if(!eb||!rt)return false;
+  const d=E.data;const f=estFocus(d);if(eb.classList.contains('act')!==!!(f&&f.j>=0))return false;
+  const row=eb.querySelector(`tr[data-act="eo-sel"][data-id="${CSS.escape(E.sel.id)}"]`);if(!row)return false;
+  const R=estCalc(d);const ro=EC().ro;
+  eb.querySelectorAll('tr.sel,tr.selp').forEach(r=>r.classList.remove('sel','selp'));row.classList.add('sel');
+  if(f&&f.it&&f.it.id!==E.sel.id){const pr=eb.querySelector(`tr[data-act="eo-sel"][data-id="${CSS.escape(f.it.id)}"]`);if(pr)pr.classList.add('selp')}
+  const ks=f?f.it.id:(E.sel.id||'');const same=rt.dataset.ksel===ks;const st=rt.scrollTop;
+  rt.innerHTML=estRight(d,R,ro);rt.dataset.ksel=ks;rt.scrollTop=same?st:0;return true}catch(e){console.warn('eoSelFast',e);return false}}
+/* Typing in the estimate redraws once you pause, not on every key. */
+var EC_PTR=false;
+document.addEventListener('pointerdown',()=>{EC_PTR=true},true);
+document.addEventListener('pointerup',()=>{EC_PTR=false;if(ecRedrawSoon.due)ecRedrawSoon(null,0)},true);
+document.addEventListener('pointercancel',()=>{EC_PTR=false},true);
+function ecRedrawSoon(ec,ms){clearTimeout(ecRedrawSoon.t);if(ec)estTouch();ecRedrawSoon.due=true;
+  ecRedrawSoon.t=setTimeout(()=>{ecRedrawSoon.t=0;if(EC_PTR)return;/* wait for the click to land; pointerup flushes */ecRedrawSoon.due=false;const c=EC();if(c.root&&!c.tpl)c.redraw()},ms==null?180:ms)}
+document.addEventListener('focusout',e=>{if(ecRedrawSoon.due&&e.target&&e.target.dataset&&e.target.dataset.ep!=null)ecRedrawSoon(null,0)});
 document.addEventListener('click',e=>{
   if(S.est&&S.est.ctx&&!e.target.closest('#eo-ctx')&&!e.target.closest('[data-act=eo-menu]')){S.est.ctx=null;if(S.view==='estimate')render()}
   const t=e.target.closest('[data-act]');if(!t||t.tagName==='SELECT')return;const a=t.dataset.act;
   if(!/^(sbx-|eo-|ef-|ests-|estnew-|esttpl-|estrev-|estdel-|est-revs$|est-ver)/.test(a)&&a!=='est-savetpl')return;const E=S.est;
   switch(a){
     case 'eo-sel':case 'eo-pick':if(!E)break;if(E.sel&&E.sel.id===t.dataset.id&&a==='eo-sel')break;E.sel={t:t.dataset.t,id:t.dataset.id};
+      if(a==='eo-sel'&&eoSelFast())break;
       if(a==='eo-pick'){const f=estFind(E.data,t.dataset.t,t.dataset.id);const o=estOpenSet();if(f&&f.o.sec)o.add(f.o.sec);if(f&&f.it){o.add(f.it.sec);o.add(f.it.id)}estOpenSave()}render();break;
     case 'eo-tg':{const o=estOpenSet();const id=t.dataset.id;o.has(id)?o.delete(id):o.add(id);estOpenSave();render();break}
     case 'eo-lv':estLevel(t.dataset.v);break;
@@ -18073,7 +18097,7 @@ function npPaint(){
   let el=document.getElementById('np');
   if(!show){if(el)el.hidden=true;document.body.classList.remove('np-on');npBadge();return}
   if(!el){el=document.createElement('aside');el.id='np';el.className='np';el.setAttribute('aria-label','Notifications');document.body.appendChild(el)}
-  const tw=document.getElementById('topwrap');const side=document.documentElement.classList.contains('nav-left')&&window.innerWidth>800;if(tw)el.style.setProperty('--np-top',side?'0px':Math.round(tw.getBoundingClientRect().bottom)+'px');
+  const tw=document.getElementById('topwrap');const side=document.documentElement.classList.contains('nav-left')&&window.innerWidth>800;if(tw){const v=side?'0px':Math.round(tw.getBoundingClientRect().bottom)+'px';if(el._top!==v){el.style.setProperty('--np-top',v);el._top=v}}
   const open=npOpen();el.hidden=!open;document.body.classList.toggle('np-on',open);
   if(open){const h=npHtml();if(el._h!==h){const st=el.querySelector('.np-list')?.scrollTop||0;el.innerHTML=h;el._h=h;const l=el.querySelector('.np-list');if(l)l.scrollTop=st}}
   npBadge()}
