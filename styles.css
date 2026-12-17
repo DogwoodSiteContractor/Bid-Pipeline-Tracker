@@ -4403,3 +4403,10 @@ html.eb-lock .eh{margin-bottom:6px}html.eb-lock .eh-tabs{margin-bottom:8px}html.
 @media (max-width:900px){.q-colh{display:none}.quote.q3{grid-template-columns:1fr 1fr}.quote.q3 .vn,.quote.q3 .q-nt{grid-column:1/-1}}
 .qg-h .cat-add{background:none;border:1px dashed var(--line);color:var(--ink-3);font-size:12.5px;padding:3px 26px 3px 9px;border-radius:999px;width:auto}
 .qg-h .cat-add:hover{color:var(--ink);border-color:var(--ink-3)}
+
+/* test bids */
+.tb-list{margin:0 0 14px;padding:10px 14px;border:1px dashed color-mix(in srgb,var(--info) 50%,var(--line));background:color-mix(in srgb,var(--info-soft) 50%,var(--surface))}
+.tb-h{margin-bottom:6px}.tb-row{display:flex;gap:10px;align-items:baseline;padding:3px 0}
+.tb-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;border-color:color-mix(in srgb,var(--info) 50%,var(--line));background:var(--info-soft)}
+.tb-bar.off{background:var(--surface-2)}
+.tb-bar .check{white-space:nowrap;margin:0}

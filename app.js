@@ -251,7 +251,11 @@ const fmtShort=s=>{if(!s)return '—';const d=parseD(s);return MONTHS[d.getMonth
 const fmtTime=t=>{if(!t)return '';const[h,m]=t.split(':').map(Number);return (h%12||12)+':'+pad(m)+(h<12?' am':' pm')};
 const fmtSize=b=>!b?'':b>1e6?(b/1e6).toFixed(1)+' MB':Math.max(1,Math.round(b/1e3))+' KB';
 const clone=o=>JSON.parse(JSON.stringify(o));
-const byId=(arr,id)=>arr.find(x=>x.id===id)||(typeof S!=='undefined'&&arr===S.bids&&typeof SBX_IDS!=='undefined'&&SBX_IDS.has(id)?sbxBid(id):undefined);
+const byId=(arr,id)=>arr.find(x=>x.id===id)||(typeof S!=='undefined'&&arr===S.bids?((S.testBids||[]).find(x=>x.id===id)||(typeof SBX_IDS!=='undefined'&&SBX_IDS.has(id)?sbxBid(id):undefined)):undefined);
+/* ----- test bids: "TEST" as a word in the name (or the checkbox on the bid) makes a sandbox bid.
+   It's saved and the team can open it, but it lives outside S.bids, so no dashboard, report, count, follow-up or summary sees it;
+   no SharePoint folder is made, no one is notified, and RFQ emails go only to whoever sends them. ----- */
+function isTestBid(b){if(!b)return false;const r=b.rfq&&typeof b.rfq==='object'?b.rfq:{};if(r.test===true)return true;if(r.test===false)return false;return /(^|[^a-z0-9])test([^a-z0-9]|$)/i.test(String(b.name||''))}
 const estName=id=>byId(S.estimators,id)?.name||'';
 const clientName=id=>byId(S.clients,id)?.company||'Removed client';
 const vendorOf=id=>byId(S.vendors,id);
@@ -396,7 +400,7 @@ async function loadTable1(t){
   if(error){console.error(t,error);if(S.tableErr&&!S.tableErr[t]){S.tableErr[t]=true;schedule()}return}
   if(S.tableErr)delete S.tableErr[t];S.lastLoaded=new Date();
   if(t==='settings'){S.settings=Object.fromEntries((data||[]).map(r=>[r.key,r.value||{}]));tradesApply()}
-  else S[t]=t==='bids'?(data||[]).map(normBid):(data||[]);if(t==='bids'&&TD_FIX.length)setTimeout(tdPersist,1500);
+  else if(t==='bids'){const all=(data||[]).map(normBid);S.testBids=all.filter(isTestBid);S.bids=all.filter(b=>!isTestBid(b))}else S[t]=data||[];if(t==='bids'&&TD_FIX.length)setTimeout(tdPersist,1500);
   if(t==='quotes'&&typeof sbxQMerge==='function')sbxQMerge();
   if(t==='awards'&&typeof awMergePend==='function')awMergePend();
   if(t==='codebook'||t==='settings')rbRefreshAll();
@@ -1359,6 +1363,13 @@ async function wbXlsx(){let X;try{X=await loadXLSX()}catch(e){toast(e.message);r
   add(sA,'Summary',[3,5,7,10,12,14],[0,1],[16,17]);add(bidsA,'01. Bids Submitted',[7],[6,8,9]);add(vA,'02. Verbal Awards',[5],[6,7]);add(cA,'03. Contracts Executed',[5],[6,7]);
   X.writeFile(wb,`Dogwood Site Contractors - Pipeline Tracking ${todayStr()}.xlsx`);toast('Workbook downloaded')}
 
+function testBidsPanel(){const L=(S.testBids||[]).filter(b=>!b.archived_at);if(!L.length)return '';
+  return `<div class="panel tb-list"><div class="tb-h">🧪 <b>Test bids</b> <span class="dim small">sandbox · not in the pipeline, numbers or reports · no SharePoint folders · RFQs only go to you</span></div>
+    ${L.sort((a,c)=>String(c.updated_at||'').localeCompare(String(a.updated_at||''))).map(b=>`<div class="tb-row"><button class="linkbtn" data-act="open-bid" data-id="${b.id}"><b>${esc(b.name||'Untitled')}</b></button><span class="dim small">${esc(clientsLine(b,2)||'')}${b.due_date?' · due '+fmtShort(b.due_date):''}</span></div>`).join('')}</div>`}
+function testBidBar(b,work){const on=isTestBid(b);const named=/(^|[^a-z0-9])test([^a-z0-9]|$)/i.test(String(b.name||''));if(!on&&!named)return '';
+  return `<div class="notice tb-bar${on?'':' off'}"><span>${on?'🧪 <b>Test bid.</b> A sandbox: it isn’t in the pipeline, dashboards or reports, no SharePoint folder is made, nobody is notified, and RFQs go only to you.':'This bid has “test” in the name but is set as a <b>real bid</b>.'}</span>${work?`<label class="check small"><input type="checkbox" data-act="tb-toggle"${on?' checked':''}> Test bid</label>`:''}</div>`}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.act!=='tb-toggle'||!M||M.kind!=='bid')return;const b=M.draft;b.rfq=b.rfq&&typeof b.rfq==='object'?b.rfq:{};b.rfq.test=!!t.checked;
+  if(b._new){renderModal();return}bpSaveUI&&bpSaveUI('Saving…');saveBid().then(()=>{renderModal();toast(t.checked?'Now a test bid: out of the pipeline and numbers':'Now a real bid: in the pipeline and numbers')}).catch(er=>toast(errMsg(er)))});
 function vPipeline(){
   const {pool,base,list,inArch,inQuiet,est,q,more}=pvData();const pv=S.pv;
   S.shownIds=list.map(b=>b.id);
@@ -1383,7 +1394,7 @@ function vPipeline(){
   const moreHtml=showMore?`<div class="pv-more"><div class="pv-more-h"><b>${list.length?'Also matching':'Found'} outside ${esc(([...FILTERS].find(x=>x[0]===S.filter)||FILTERS[0])[1].toLowerCase())}</b><span>${more.length} bid${more.length===1?'':'s'}${more.some(b=>b.archived_at)?` · ${more.filter(b=>b.archived_at).length} archived`:''}</span></div>${pv.mode==='list'?listView(more):`<div class="cards">${more.map(card).join('')}</div>`}</div>`:'';
   const body=!list.length&&showMore?'':!list.length&&pv.mode!=='calendar'&&pv.mode!=='sheet'?`<div class="panel"><div class="empty"><b>No bids match</b>${pool.length?(q||nf||S.filter!=='active'?`Try a different search or filter. <button class="linkbtn" data-act="pv-reset">Clear search and filters</button>`:'Nothing active right now.'):est?'Bids assigned to you will appear here.':'Create your first bid to fill the pipeline.'}</div></div>`
     :pv.mode==='sheet'?wbView():pv.mode==='list'?listView(list):pv.mode==='calendar'?calendarView(list):pv.mode==='map'?bmView(list):`<div class="cards${S.selMode?' selecting':''}">${list.map(card).join('')}</div>`;
-  return `<div class="head"><div><h1>${est?'My bids':'Pipeline'}</h1><p>${pool.filter(live).length} bid${pool.filter(live).length===1?'':'s'}${est?' assigned to you':' on file'}</p></div><div class="tools">${mineSeg()}${est||scopeView()?'':'<button class="btn" data-act="export-xlsx">Export Excel</button><button class="btn ghost" data-act="export">CSV</button>'}${isAdmin()?`<button class="btn" data-act="arch-open" title="Archive old or filler bids in one go: all of them, an Excel import, everything due before a date…">🗄 Archive…</button><button class="btn${S.selMode?' primary':''}" data-act="sel-mode">${S.selMode?'Selecting…':'Select'}</button>`:''}${can('bids','view')&&role()!=='board'?`<button class="btn ai-btn" data-act="ai-rate-open" title="Grade an invite go / no-go against our history and rules">${aiOn()?'✨ ':''}Rate project</button>`:''}${isAdmin()?'<button class="btn" data-act="import">Import from Excel</button>':''}${canAssign()?'<button class="btn primary" data-act="new-bid">+ New bid</button>':''}</div></div>
+  return `<div class="head"><div><h1>${est?'My bids':'Pipeline'}</h1><p>${pool.filter(live).length} bid${pool.filter(live).length===1?'':'s'}${est?' assigned to you':' on file'}</p></div><div class="tools">${mineSeg()}${est||scopeView()?'':'<button class="btn" data-act="export-xlsx">Export Excel</button><button class="btn ghost" data-act="export">CSV</button>'}${isAdmin()?`<button class="btn" data-act="arch-open" title="Archive old or filler bids in one go: all of them, an Excel import, everything due before a date…">🗄 Archive…</button><button class="btn${S.selMode?' primary':''}" data-act="sel-mode">${S.selMode?'Selecting…':'Select'}</button>`:''}${can('bids','view')&&role()!=='board'?`<button class="btn ai-btn" data-act="ai-rate-open" title="Grade an invite go / no-go against our history and rules">${aiOn()?'✨ ':''}Rate project</button>`:''}${isAdmin()?'<button class="btn" data-act="import">Import from Excel</button>':''}${canAssign()?'<button class="btn primary" data-act="new-bid">+ New bid</button>':''}</div></div>${testBidsPanel()}
   <div class="bar">${FILTERS.map(([k,l,fn])=>`<button class="chip ${S.filter===k?'on':''}" data-act="filter" data-v="${k}">${l}<b>${base.filter(b=>live(b)&&fn(b)).length}</b></button>`).join('')}${base.some(b=>b.archived_at)||inArch?`<button class="chip ${inArch?'on':''}" data-act="filter" data-v="archived">🗄 Archived<b>${base.filter(b=>b.archived_at).length}</b></button>`:''}${[NEEDS_FILTER,CLOSED_FILTER].map(([k,l,fn])=>{const n=base.filter(fn).length;return n||S.filter===k?`<button class="chip ${k==='needs'?'chip-needs ':''}${S.filter===k?'on':''}" data-act="filter" data-v="${k}">${k==='needs'?'⚑ ':''}${l}<b>${n}</b></button>`:''}).join('')}${inArch?(()=>{const A=base.filter(b=>b.archived_at);const ys=[...new Set(A.map(yearOf))].sort((a,b)=>b-a);
     return `<span class="ar-f"><select class="field sm" data-arf="arYear"><option value="">All years</option>${ys.map(y=>`<option value="${y}"${String(S.arYear||'')===String(y)?' selected':''}>${y} (${A.filter(b=>yearOf(b)===y).length})</option>`).join('')}</select>
       <select class="field sm" data-arf="arSt"><option value="">Any outcome</option>${[['Awarded','Awarded'],['Not Awarded','Not awarded'],['No Bid','No bid'],['Submitted','No decision']].map(([k,l])=>`<option value="${k}"${S.arSt===k?' selected':''}>${l}</option>`).join('')}</select></span>`})():''}</div>
@@ -1577,7 +1588,8 @@ function vClients(){
    return `<tr class="click" data-act="open-client" data-id="${c.id}"><td class="proj">${esc(c.company)}</td><td>${esc(c.type)}</td><td class="small">${(c.contacts||[]).map(x=>esc(x.name)).filter(Boolean).join(', ')||'<span class="dim">—</span>'}</td>${showStats?`<td class="r num">${bs.length}</td><td class="r num">${moneyK(bs.reduce((s,b)=>s+clientAmount(b,c.id),0))}</td><td class="r num">${w}</td><td class="r num">${w+l?Math.round(w/(w+l)*100)+'%':'—'}</td>`:`<td class="small">${esc(c.phone)}</td>`}</tr>`}).join('')
   ||`<tr><td colspan="7"><div class="empty"><b>${eng?'No engineers or designers yet':'No clients yet'}</b>${isAdmin()?(eng?'Add the engineering and design firms on your projects. Set the type to Engineer or Designer / architect.':'Add the GCs, developers and owners you bid to.'):''}</div></td></tr>`}</tbody></table></div>`;
 }
-function vendorStats(id){const qs=S.quotes.filter(q=>q.vendor_id===id).map(q=>({q,b:byId(S.bids,q.bid_id)})).filter(x=>x.b);
+const tbIds=()=>new Set((S.testBids||[]).map(b=>b.id));
+function vendorStats(id){const T=tbIds();const qs=S.quotes.filter(q=>q.vendor_id===id&&!T.has(q.bid_id)).map(q=>({q,b:byId(S.bids,q.bid_id)})).filter(x=>x.b);
   const asked=qs.filter(x=>qAsked(x.q));const rec=qs.filter(x=>x.q.status==='Received');
   return{qs,asked:asked.length,rec:rec.length,open:qs.filter(x=>x.q.status==='Requested').length,rate:asked.length?Math.round(rec.length/asked.length*100):null}}
 function vVendors(){vxNeed();
@@ -1764,7 +1776,7 @@ function bidModal(){
       <label class="bp-status" title="Set the stage by hand, or put the bid on hold"><select class="field" data-bf="status"${DIS()}>${BID_ST.map(o=>`<option value="${esc(o)}"${o===b.status?' selected':''}>${esc(stLabel(o)==='Submitted'?'Proposal sent':o==='Quotes Received'?'Quotes':stLabel(o))}</option>`).join('')}</select></label>
       ${isNew&&work?'<button class="btn primary" data-act="save">Create bid</button>':''}</div></div>
   <div class="bp-tabs" role="tablist">${tabs}${b.status==='On Hold'?'<span class="bp-hold">'+pill('On hold','warn')+'</span>':''}</div>
-  <div class="mbody bp-body"><div class="bp-one">${archNote}${bpChips(b,work,isNew)}${isNew?'':mbSection(b)}${supBanner(b)}${bidReqBanner(b)}${trkStrip(b)}<div class="bp-main">${body}</div>${bpOldFiles(b,admin,isNew)}</div></div>
+  <div class="mbody bp-body"><div class="bp-one">${testBidBar(b,work)}${archNote}${bpChips(b,work,isNew)}${isNew?'':mbSection(b)}${supBanner(b)}${bidReqBanner(b)}${trkStrip(b)}<div class="bp-main">${body}</div>${bpOldFiles(b,admin,isNew)}</div></div>
   <div class="mfoot bp-foot"><div style="display:flex;gap:8px;flex-wrap:wrap">${b.status==='Awarded'&&!isNew&&!b._sample&&can('awards')?`<button class="btn" data-act="aw-frombid" data-id="${b.id}">🏗️ Open on the Awarded tab</button>`:''}${b._sample?'<span class="pill info">Practice bid · nothing is saved</span>':''}${work&&!isNew&&!b._sample&&bpBackTo(b)?`<button class="btn bp-backst" data-act="bp-back" title="Undo a stage move: changes the bid’s stage back to ${esc(bpBackTo(b).l)}">↩ Move stage back to ${esc(bpBackTo(b).l)}</button>`:''}${work&&!isNew&&!b._sample?(supByOf(b)?'':'<button class="btn" data-act="sup-start" title="Archive this bid as superseded (everything on it is kept) and start a new bid for the project">↻ Supersede</button>'):''}${admin&&!isNew&&!b._sample?`<button class="btn danger ${M.arm?'arm':''}" data-act="del">${M.arm?'Click again to delete':'Delete bid'}</button><button class="btn" data-act="${b.archived_at?'bid-restore':'bid-archive'}">${b.archived_at?'Restore':'Archive'}</button>${b.status==='Awarded'?`<button class="btn" data-act="create-job">${S.jobs.some(j=>j.bid_id===b.id)?'Open job':'Create job'}</button>`:''}`:''}</div>
   <div class="r">${bpAdvanceHtml(b,work,isNew)}</div></div>`;
 }
@@ -9878,7 +9890,11 @@ async function emSend(){const E=emS();const c=E.compose;const m=E.msg;c.err='';r
   catch(e){c.busy=false;c.err=errMsg(e);render()}}
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.emsigon!=null&&S.em&&S.em.compose){rteSync('compose');S.em.compose.noSig=!e.target.checked;render()}});
 // send straight from other screens (RFQ, follow-ups): one call, signature added, lands in Sent Items
-async function msSendNow({to=[],cc=[],bcc=[],subject='',html='',text=''}){await sigLoad();const body=html||emHtml(text);
+async function msSendNow({to=[],cc=[],bcc=[],subject='',html='',text=''}){
+  // anything sent from inside a test bid goes only to whoever is sending it
+  const tb=M&&((M.kind==='bid'&&isTestBid(M.draft))||(M.kind==='fu'&&isTestBid(byId(S.bids,M.bidId))));
+  if(tb){const me=(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email;to=[me];cc=[];bcc=[];if(!/^\[TEST\]/.test(subject))subject='[TEST] '+subject;setTimeout(()=>toast(`Test bid: that email went only to you (${me}).`),700)}
+  await sigLoad();const body=html||emHtml(text);
   const R=x=>(Array.isArray(x)?x:String(x||'').split(/[;,\s]+/)).map(a=>String(a).trim()).filter(a=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)).map(a=>({emailAddress:{address:a}}));
   const T=R(to),C=R(cc),B=R(bcc);if(!T.length&&!C.length&&!B.length)throw new Error('No email addresses to send to.');
   await msJ('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject,body:{contentType:'HTML',content:emWrap(body+sigHtml())},toRecipients:T,ccRecipients:C,bccRecipients:B},saveToSentItems:true})})}
@@ -13639,14 +13655,14 @@ const vxNeed=()=>{if(!S.vx.loaded&&!S.vx.loading){S.vx.loading=true;vxLoad().fin
 // ---- the score ----
 function vxScoreAll(){const key=S.quotes.length+'|'+S.vx.ratings.length+'|'+S.vendors.length+'|'+(S.quotes[0]&&S.quotes[0].updated_at)+(S.vx.ratings[0]&&S.vx.ratings[0].created_at);if(vxScoreAll.k===key)return vxScoreAll.m;
   // price: where two or more vendors quoted the same scope on one bid, how far above the low number each was
-  const groups=new Map();S.quotes.forEach(q=>{if(q.status!=='Received'||!(+q.amount>0)||!q.vendor_id)return;const b=byId(S.bids,q.bid_id);if(!b)return;const k=q.bid_id+'|'+String(q.scope||'').toLowerCase();if(!groups.has(k))groups.set(k,[]);groups.get(k).push(q)});
+  const groups=new Map();const T0=tbIds();S.quotes.forEach(q=>{if(T0.has(q.bid_id)||q.status!=='Received'||!(+q.amount>0)||!q.vendor_id)return;const b=byId(S.bids,q.bid_id);if(!b)return;const k=q.bid_id+'|'+String(q.scope||'').toLowerCase();if(!groups.has(k))groups.set(k,[]);groups.get(k).push(q)});
   const cmp=new Map();groups.forEach(qs=>{const by=new Map();qs.forEach(q=>{const o=by.get(q.vendor_id);if(!o||+q.amount<+o.amount)by.set(q.vendor_id,q)});if(by.size<2)return;const low=Math.min(...[...by.values()].map(q=>+q.amount));by.forEach((q,vid)=>{if(!cmp.has(vid))cmp.set(vid,[]);cmp.get(vid).push({pct:(+q.amount-low)/low,low:+q.amount===low})})});
   const today=todayStr();const m=new Map();
   S.vendors.forEach(v=>{const P={};const n={};
     const rs=S.vx.ratings.filter(r=>r.vendor_id===v.id).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));const yr=Date.now()-365*864e5;const latest=new Map();rs.forEach(r=>{if(new Date(r.created_at)>=yr&&!latest.has(r.user_id))latest.set(r.user_id,r)});
     const avgs=[];latest.forEach(r=>{const xs=VX_STARS.map(([k])=>+r[k]).filter(x=>x>=1);if(xs.length)avgs.push(xs.reduce((a,b)=>a+b,0)/xs.length)});n.ratings=avgs.length;
     if(avgs.length){const a=avgs.reduce((x,y)=>x+y,0)/avgs.length;P.rating={s:(a-1)/4*100,label:`${a.toFixed(1)} ★ from ${avgs.length} ${avgs.length===1?'person':'people'}`,avg:a}}
-    const qs=S.quotes.filter(q=>q.vendor_id===v.id&&qAsked(q));const closed=qs.filter(q=>q.status!=='Requested'||(q.due_date&&q.due_date<today)||(q.requested_date&&daysUntil(q.requested_date)<-14));const rec=closed.filter(q=>q.status==='Received');n.asked=qs.length;
+    const qs=S.quotes.filter(q=>q.vendor_id===v.id&&qAsked(q)&&!tbIds().has(q.bid_id));const closed=qs.filter(q=>q.status!=='Requested'||(q.due_date&&q.due_date<today)||(q.requested_date&&daysUntil(q.requested_date)<-14));const rec=closed.filter(q=>q.status==='Received');n.asked=qs.length;
     if(closed.length){P.resp={s:rec.length/closed.length*100,label:`${rec.length} of ${closed.length} RFQs answered`}}
     const ds=rec.filter(q=>q.requested_date&&q.received_date).map(q=>Math.max(0,(parseD(q.received_date)-parseD(q.requested_date))/864e5)).sort((a,b)=>a-b);
     if(ds.length){const med=ds[Math.floor(ds.length/2)];P.speed={s:Math.max(0,Math.min(100,100-(med-2)*(100/12))),label:`${med<1?'same day':Math.round(med)+' day'+(Math.round(med)===1?'':'s')} typical turnaround`,days:med}}
@@ -13873,7 +13889,7 @@ async function vpPage(tk){const main=$('#main'),top=$('#topwrap');if(top)top.hid
 /* ---------- reset or delete vendors (test data, duplicates, companies no longer used) ----------
    Reset keeps the vendor but clears its ratings, price list, price history and update links (and, if asked, its quotes on bids).
    Delete removes the vendor and all of that; its quotes on bids stay, unlinked, unless asked to delete them too. */
-function vcCounts(id){const X=S.vx||{ratings:[],prices:[],links:[]};return {q:S.quotes.filter(q=>q.vendor_id===id).length,r:X.ratings.filter(r=>r.vendor_id===id).length,p:X.prices.filter(p=>p.vendor_id===id).length}}
+function vcCounts(id){const X=S.vx||{ratings:[],prices:[],links:[]};const T=tbIds();return {q:S.quotes.filter(q=>q.vendor_id===id&&!T.has(q.bid_id)).length,r:X.ratings.filter(r=>r.vendor_id===id).length,p:X.prices.filter(p=>p.vendor_id===id).length}}
 function vcModal(){const C=M;const q=(C.q||'').toLowerCase();const list=S.vendors.filter(v=>!q||[v.company,v.vendor_type,v.trade,v.contact_name].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.company.localeCompare(b.company));
   const sel=S.vendors.filter(v=>C.sel.has(v.id));const tot=sel.reduce((a,v)=>{const c=vcCounts(v.id);a.q+=c.q;a.r+=c.r;a.p+=c.p;return a},{q:0,r:0,p:0});const del=C.mode==='delete';const ok=sel.length&&(!del||C.typed.trim().toUpperCase()==='DELETE');const allOn=list.length&&list.every(v=>C.sel.has(v.id));
   const what=[tot.r?tot.r+' rating'+(tot.r===1?'':'s'):'',tot.p?tot.p+' price'+(tot.p===1?'':'s'):'',C.quotes&&tot.q?`${tot.q} quote${tot.q===1?'':'s'} ${C.qdel?'deleted from':'taken off'} bids`:'',!del&&C.details?'contact details, scopes, regions and notes':''].filter(Boolean);
@@ -14276,6 +14292,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   if(a==='rfq-copy'){const o=M.rfq.out||{};const v=t.dataset.v;let ok;if(v==='bcc')ok=await rfqClip('',o.bcc.join('; '));else ok=await rfqClip(o.html,o.text);M.rfq.copied=ok?(v==='bcc'?'Bcc list':'Formatted message'):'';if(!ok)toast('Couldn’t copy. Select the message and copy it by hand.');renderModal();return}
   if(a==='rfq-mark'){const n=rfqMark();toast(`${n} marked requested.`);renderModal();return}
   if((a==='rfq-sendnow'||a==='rfq-open')&&!await rfqLinksGate())return;
+  if(isTestBid(M.draft)&&(a==='rfq-sendnow'||a==='rfq-open')){const o=M.rfq.out||{};const me=(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email;
+    if(a==='rfq-open'){toast('Test bid: use Send now. It goes only to you, never to the vendors.');return}
+    M.rfq.busy=true;renderModal();try{await msSendNow({to:[me],subject:'[TEST] '+(o.subj||''),html:M.rfq.plain?'':o.html,text:o.text});M.rfq.busy=false;M.rfq.sent='graph';renderModal();toast(`Test bid: RFQ sent only to you (${me}). No vendor got it.`)}catch(er){M.rfq.busy=false;renderModal();toast(errMsg(er))}return}
   if(a==='rfq-sendnow'){const o=M.rfq.out||{};const toL=rfqToList();if(rfqToBad().length){toast('Fix the To line first: '+rfqToBad().join(', '));return}if(!(o.bcc||[]).length&&!toL.length){toast('Pick vendors with an email on file, or type an address in To.');return}M.rfq.busy=true;renderModal();
     try{await msSendNow({to:toL.length?toL:[(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email],cc:o.cc||'',bcc:o.bcc||[],subject:o.subj,html:M.rfq.plain?'':o.html,text:o.text});const n=rfqMark(true);mbLogSent({bids:[M.draft.id],subject:o.subj,to:[...toL,...(o.bcc||[])],toLine:[toL.join('; '),o.bcc.length?`${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)`:''].filter(Boolean).join(' + '),text:o.text,kind:'quotes'});M.rfq.busy=false;M.rfq.sent='graph';renderModal();toast(`RFQ sent to ${[o.bcc.length?`${o.bcc.length} vendor${o.bcc.length===1?'':'s'} (Bcc)`:'',toL.length?toL.length+' more in To':''].filter(Boolean).join(' and ')}${n?` · ${n} marked requested`:''}`)}catch(er){M.rfq.busy=false;renderModal();toast(errMsg(er))}return}
   if(a==='rfq-open'){const o=M.rfq.out||{};if(rfqToBad().length){toast('Fix the To line first: '+rfqToBad().join(', '));return}if(!(o.bcc||[]).length&&!rfqToList().length){toast('Pick vendors with an email on file, or type an address in To.');return}
@@ -16663,7 +16682,7 @@ function chCard(it,x){if(!can('estimates'))return '';if(!S.ch.rows){chLoad();ret
 // ---------- adding estimates to history ----------
 function chItemsFromPE(P){return P.items.map(x=>{const q=num(x.qty)||0;const t={};PEE_TYPES.forEach(([k])=>{if(x.costs[k])t[k]=+x.costs[k].toFixed(4)});
   return {p:String(x.pay),d:x.desc,u:peeUnit(x.unit),q,c:q?+(x.ecost/q).toFixed(4):null,b:x.ubid?+x.ubid.toFixed(4):null,t}})}
-async function chSaveImport(P,b,file,replace){if(!can('estimates','edit'))return;const row={bid_id:b?b.id:null,name:b?b.name:String(file||'').replace(/\.[^.]+$/,''),est_date:(b&&(b.due_date||sentOn(b)))||todayStr(),project_type:b?(normProjectType(b.project_type)||''):'',location:b?(b.location||''):'',budget:b?isBudget(b):false,
+async function chSaveImport(P,b,file,replace){if(!can('estimates','edit')||isTestBid(b))return;const row={bid_id:b?b.id:null,name:b?b.name:String(file||'').replace(/\.[^.]+$/,''),est_date:(b&&(b.due_date||sentOn(b)))||todayStr(),project_type:b?(normProjectType(b.project_type)||''):'',location:b?(b.location||''):'',budget:b?isBudget(b):false,
   source:'proestimate',file:file||'',total_cost:r2(P.cost),total_bid:r2(P.bid),items:chItemsFromPE(P),created_by_name:myName()};
   try{if(b&&replace!==false){const r=await sb.from('cost_history').delete().eq('bid_id',b.id);if(r.error)throw r.error}const r2_=await sb.from('cost_history').insert(row);if(r2_.error)throw r2_.error;await chLoad(true)}
   catch(e){if(/cost_history|relation|schema cache/i.test(errMsg(e))){S.ch.missing=true}else toast('Saved the estimate, but couldn’t add it to cost history: '+errMsg(e))}}
@@ -16717,7 +16736,7 @@ function chItemsFromEst(d){const R=estCalc(d);const K={labor:'labor',equipment:'
   return d.items.map((it,i)=>({it,x:R.items[i]})).filter(o=>!o.it.alt&&num(o.it.qty)>0&&o.x.total>0).map(({it,x})=>{const q=num(it.qty);const t={};Object.entries(K).forEach(([k,n])=>{const v=(x.c[k]||0)/q;if(v)t[n]=+v.toFixed(4)});
     return {p:String(it.code||''),d:it.desc||'',u:peeUnit(it.unit),q,c:+(x.total/q).toFixed(4),b:x.unitPrice?+x.unitPrice.toFixed(4):null,t}})}
 const chSyncT={};
-async function chSyncEst(bidId,d,now){if(!d||!d.pe||!bidId||!can('estimates','edit')||S.ch.missing)return;clearTimeout(chSyncT[bidId]);
+async function chSyncEst(bidId,d,now){if(!d||!d.pe||!bidId||!can('estimates','edit')||S.ch.missing||isTestBid(byId(S.bids,bidId)))return;clearTimeout(chSyncT[bidId]);
   const go=async()=>{const b=byId(S.bids,bidId);const R=estCalc(d);const items=chItemsFromEst(d);
     const row={bid_id:bidId,name:b?b.name:'',est_date:(b&&(b.due_date||sentOn(b)))||String(d.pe.at||'').slice(0,10)||todayStr(),project_type:b?(normProjectType(b.project_type)||''):'',location:b?(b.location||''):'',budget:b?isBudget(b):false,
       source:'estimate',file:d.pe.file||'',total_cost:r2(R.cost),total_bid:r2(R.total),items,created_by_name:myName()};
@@ -18954,7 +18973,7 @@ function fdGcShort(n){return String(n||'').replace(/[.,]/g,' ').replace(/\b(inc|
 function fdClean(s){return String(s||'').replace(/[\\/:*?"<>|#%]+/g,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/,'')}
 function fdName(b){const d=String(intakeOf(b)||b.created_at||todayStr()).slice(0,10);const mmyy=`${d.slice(5,7)}.${d.slice(2,4)}`;const gid=propIds(b).find(id=>byId(S.clients,id));const gc=gid?fdGcShort(clientName(gid)):'';
   let job=fdClean(b.name);const bud=isBudget(b)&&!/\bbudget\b/i.test(job);return fdClean(`${mmyy} ${gc} ${job}${bud?' Budget':''}`)}
-function fdReady(b){return !b._new&&String(b.name||'').trim().length>=3&&propIds(b).some(id=>byId(S.clients,id))&&!String(rfqOf(b).folder||'').trim()}
+function fdReady(b){return !isTestBid(b)&&!b._new&&String(b.name||'').trim().length>=3&&propIds(b).some(id=>byId(S.clients,id))&&!String(rfqOf(b).folder||'').trim()}
 function fdFresh(b){return !b.created_at||Date.now()-new Date(b.created_at).getTime()<2*864e5}
 var FDM={};   // per bid: {busy, err, done}
 function fdMakeHtml(b,work){if(!work||!fdReady(b))return '';const F=fdState(b);const st=FDM[b.id]||{};
