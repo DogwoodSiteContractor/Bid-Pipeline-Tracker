@@ -7580,7 +7580,8 @@ function estCtxMenu(d){const c=S.est&&S.est.ctx;if(!c)return '';const ro=EC().ro
     :c.t==='item'&&c.mv?[`<div class="eo-ctx-h">Move to section</div>`,...d.sections.map(s=>{const cur=(d.items.find(i=>i.id===c.id)||{}).sec===s.id;return `<button data-act="eo-mvsec" data-v="${s.id}"${cur?' disabled':''}>${esc((s.code?s.code+' · ':'')+(s.name||'Untitled section'))}${cur?' <span class="dim small">(here now)</span>':''}</button>`}),`<button data-act="eo-mvback">‹ Back</button>`]
     :c.t==='item'?[it('addact','+ New activity (not from the codebook)'),it('addactcb','+ Activity from the codebook…'),it('dup','Duplicate'),it('up','Move up'),it('down','Move down'),d.sections.length>1?`<button data-act="eo-mvopen">Move to another section ›</button>`:'',it('alt',(()=>{const x=d.items.find(i=>i.id===c.id);return x&&x.alt?'Not an alternate':'Make it an alternate'})()),admin?it('tocb','Save to bid item codebook'):'',del]
     :[it('dup','Duplicate'),it('up','Move up'),it('down','Move down'),admin?it('tocb','Save to activity codebook'):'',del];
-  return `<div class="eo-ctx" id="eo-ctx" style="left:${Math.min(c.x,window.innerWidth-230)}px;top:${Math.min(c.y,window.innerHeight-300)}px">${items.join('')}</div>`}
+  const n=items.filter(Boolean).length,h=n*38+14,top=Math.max(8,c.y+h>window.innerHeight-8?Math.min(c.y-h,window.innerHeight-8-h):c.y);
+  return `<div class="eo-ctx" id="eo-ctx" style="left:${Math.min(c.x,window.innerWidth-230)}px;top:${top}px;max-height:${window.innerHeight-16}px;overflow:auto">${items.join('')}</div>`}
 function estFind(d,t,id){if(t==='sec'){const k=d.sections.findIndex(s=>s.id===id);return k<0?null:{k,o:d.sections[k]}}
   if(t==='item'){const i=d.items.findIndex(x=>x.id===id);return i<0?null:{i,o:d.items[i]}}
   for(let i=0;i<d.items.length;i++){const j=d.items[i].acts.findIndex(a=>a.id===id);if(j>=0)return {i,j,o:d.items[i].acts[j],it:d.items[i]}}return null}
