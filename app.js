@@ -15379,7 +15379,7 @@ const peSheet=()=>{const v=S.settings.pe_sheet;return v&&Array.isArray(v.items)?
 const peCats=()=>{const seen=[];peSheet().forEach(x=>{if(x.g&&!seen.includes(x.g))seen.push(x.g)});return seen};
 const peCanEdit=()=>isAdmin()||canAssign();
 const peQ=b=>{const r=rfqOf(b);if(!r.peq||typeof r.peq!=='object')r.peq={};return r.peq};
-const pePay=v=>{const n=num(v);return n==null?'':n.toFixed(3)};
+const pePay=v=>{const n=num(v);if(n==null)return '';const f=n.toFixed(4);return f.endsWith('0')?n.toFixed(3):f};/* 350.0081 must not collapse to 350.008 */
 // rows an estimator added on this bid only (right-click a row → Add row above / below); not added to the master list
 const peX=b=>{const r=rfqOf(b);if(!Array.isArray(r.peqx))r.peqx=[];return r.peqx};
 // descriptions changed on this bid only (click a description on the quantity sheet)
