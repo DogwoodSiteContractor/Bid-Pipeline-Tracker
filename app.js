@@ -6242,8 +6242,11 @@ function estCalc(d){const ctx=estCtx(d);const items=d.items.map(it=>itemCalc(it,
 // codebook prices that moved since they were copied in
 function estStale(d){const out=[];const acts=[];(d.items||[]).forEach(it=>(it.acts||[]).forEach(a=>acts.push(a)));if(d.act)acts.push(d.act);if(d.item)(d.item.acts||[]).forEach(a=>acts.push(a));
   acts.forEach(a=>{if(a.crew){const x=cbById(a.crew.id);if(x){const s=crewSnap(x);if(Math.abs(s.labor-(+a.crew.labor||0))>.004||Math.abs(s.equip-(+a.crew.equip||0))>.004||s.men!==(+a.crew.men||0)||JSON.stringify(s.fuel||[])!==JSON.stringify(a.crew.fuel||[]))out.push({a,crew:s})}}
-    (a.res||[]).forEach(r=>{if(!r.cb||r.src)return;const x=cbById(r.cb);if(!x)return;const c=cbCost(x);const f=cbFuel(x);if(c!=null&&(Math.abs(c-(+r.price||0))>.004||num(f.fp)!==num(r.fp)||num(f.fg)!==num(r.fg)))out.push({r,price:+c.toFixed(4),fuel:f})})});return out}
-function estApplyStale(list){list.forEach(s=>{if(s.crew){s.a.crew={...s.a.crew,...s.crew};if(!s.crew.fuel)delete s.a.crew.fuel}else{s.r.price=s.price;['ft','fp','fg','g'].forEach(k=>{if(s.fuel&&s.fuel[k]!=null)s.r[k]=s.fuel[k];else delete s.r[k]})}})}
+    (a.res||[]).forEach(r=>{if(!r.cb||r.src)return;const x=cbById(r.cb);if(!x)return;const c=cbCost(x);const f=cbFuel(x);
+      // a labor line also keeps its overtime base: refresh it too (a craft switched from monthly to hourly gains overtime)
+      const op=x.book==='labor'&&r.otp!=null?+cbOtp(x).toFixed(4):null;
+      if(c!=null&&(Math.abs(c-(+r.price||0))>.004||num(f.fp)!==num(r.fp)||num(f.fg)!==num(r.fg)||(op!=null&&Math.abs(op-(num(r.otp)||0))>.004)))out.push({r,price:+c.toFixed(4),fuel:f,otp:op})})});return out}
+function estApplyStale(list){list.forEach(s=>{if(s.crew){s.a.crew={...s.a.crew,...s.crew};if(!s.crew.fuel)delete s.a.crew.fuel}else{s.r.price=s.price;if(s.otp!=null)s.r.otp=s.otp;['ft','fp','fg','g'].forEach(k=>{if(s.fuel&&s.fuel[k]!=null)s.r[k]=s.fuel[k];else delete s.r[k]})}})}
 // a fresh copy of a template, with new ids and today's codebook prices
 function actFromTpl(src){const a=clone(src);a.id=newId();a.qty=null;a.res=(a.res||[]).map(r=>({...r,id:newId()}));if(a.crew&&!num(a.prod)){const x=cbById(a.crew.id);if(x)crewProdTo(a,x)}estApplyStale(estStale({act:a}));return a}
 
