@@ -4414,3 +4414,16 @@ html.eb-lock .eh{margin-bottom:6px}html.eb-lock .eh-tabs{margin-bottom:8px}html.
 .rd-wrap{display:flex;align-items:center;gap:4px;margin-top:3px;white-space:nowrap}
 .rd-wrap .rd-in{width:58px;padding:3px 6px;font-size:12px}
 .rd-wrap.part .rd-in{border-color:var(--warn,#d9a441)}
+/* takeoff import into the bid item quantities sheet */
+.tki .panel{margin-bottom:12px}
+.tki-drop{border:1.5px dashed var(--line,#3a463e);border-radius:10px;padding:14px 16px;text-align:center}
+.tki-drop.over{border-color:var(--acc,#7fd19b);background:rgba(127,209,155,.06)}
+.tki-fl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tki-f{font-size:12px;padding:4px 9px;border-radius:8px;background:var(--chip,rgba(255,255,255,.05))}
+.tki-f.bad{color:var(--warn,#e0b252)}
+.tki-h{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line,#2e3a32);flex-wrap:wrap}
+.tki-h .small{margin-left:auto}
+.tki .scroll{max-height:46vh;overflow:auto}
+.tki-pick{min-width:340px;width:100%}
+.tki-note{padding:10px 14px;border-top:1px solid var(--line,#2e3a32)}
+.tki-miss{border-color:var(--warn,#e0b252)}

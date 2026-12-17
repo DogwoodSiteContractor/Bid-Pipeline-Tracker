@@ -1756,7 +1756,7 @@ function bidModal(){
   if(M.op)return opView();
   if(M.btpl)return btplSaveView();
   if(M.frSet)return frSetView();
-  if(M.peq)return peqView();
+  if(M.peq)return M.peq.imp&&isDev()?tkiView():peqView();
   if(M.trk)return trackModal().replace('data-act="close"','data-act="trk-back"');
   if(M.mbOpen&&!M.draft._new)return mbView();
   const b=M.draft;const admin=isAdmin();const work=canWork(b);const isNew=b._new;
@@ -15420,7 +15420,7 @@ function peqView(){const b=M.draft;const X=M.peq;const work=canWork(b);const q=p
       const dcell=M.peq.ed===x.id?`<input class="field sm" id="peq-ed" data-peqd="${x.id}" value="${esc(x.d)}" style="width:100%" aria-label="Description on this bid">`
         :`<span class="peq-desc${work?' can':''}"${work?` data-act="peq-ed" data-id="${x.id}" title="Click to change the description on this bid" tabindex="0" role="button"`:''}>${esc(x.d)}</span>${x.d0?` <span class="peq-tag" title="List says: ${esc(x.d0)}">changed</span>${work?` <button class="linkbtn small" data-act="peq-dreset" data-id="${x.id}" title="Back to: ${esc(x.d0)}">↺ undo</button>`:''}`:''}`;
       return `<tr class="${num(v)!=null?'has':''}${peqHl().has(x.id)?' hl':''}" data-peqrow="${x.id}"><td class="num dim">${esc(pePay(x.p))}</td><td>${dcell}</td><td class="peq-q"><input class="field sm num" data-peq="${x.id}" inputmode="decimal" data-nomoney value="${v==null?'':esc(String(v))}"${work?'':' disabled'} aria-label="Quantity for ${esc(x.d)}"></td><td class="dim">${esc(x.u)}</td><td class="dim small">${esc(String(x.c))}</td></tr>`}).join('')}</tbody>`}).join('');
-  return `<div class="mhead peq-head"><div><h2>Bid item quantities</h2><p>${esc(b.name||'This bid')} · ${filled.length} item${filled.length===1?'':'s'} with a quantity</p></div><div class="r" style="display:flex;gap:8px;align-items:center">${work&&!b._new?`<button class="btn primary" data-act="peq-apply"${filled.length&&!X.applying?'':' disabled'} title="Bring every bid item with a quantity into this bid's estimate, with codebook activities and prices where the pay item matches">${X.applying?'Applying…':'→ Apply to estimate'}</button>`:''}<button class="btn" data-act="peq-export"${filled.length?'':' disabled'}>⬇ Export</button><button class="btn" data-act="peq-x">Back to the bid</button></div></div>
+  return `<div class="mhead peq-head"><div><h2>Bid item quantities</h2><p>${esc(b.name||'This bid')} · ${filled.length} item${filled.length===1?'':'s'} with a quantity</p></div><div class="r" style="display:flex;gap:8px;align-items:center">${work&&isDev()?`<button class="btn" data-act="tki-open" title="Fill this sheet from AGTEK reports and Bluebeam markup summaries (preview, only developers see this)">⬇ Import takeoff</button>`:''}${work&&!b._new?`<button class="btn primary" data-act="peq-apply"${filled.length&&!X.applying?'':' disabled'} title="Bring every bid item with a quantity into this bid's estimate, with codebook activities and prices where the pay item matches">${X.applying?'Applying…':'→ Apply to estimate'}</button>`:''}<button class="btn" data-act="peq-export"${filled.length?'':' disabled'}>⬇ Export</button><button class="btn" data-act="peq-x">Back to the bid</button></div></div>
    <div class="mbody peq">
      <div class="peq-bar"><input class="field" id="peq-q" data-peqq placeholder="Search bid items, pay item numbers…" value="${esc(X.q)}"><select class="field" data-peqcat><option value="">All categories</option>${cats.map(c=>`<option${X.cat===c?' selected':''}>${esc(c)}${byCat(c)?` (${byCat(c)})`:''}</option>`).join('')}</select>
        <label class="check"><input type="checkbox" data-peqonly${X.only?' checked':''}> Only items with quantities</label><span style="flex:1"></span><button class="linkbtn" data-act="peq-all" data-v="${groups.every(([c])=>X.shut.has(c))?'open':'shut'}">${groups.every(([c])=>X.shut.has(c))?'▾ Expand all':'▸ Collapse all'}</button>${work&&filled.length?'<button class="linkbtn danger-t" data-act="peq-clear">Clear all quantities</button>':''}</div>
@@ -15451,6 +15451,135 @@ document.addEventListener('change',e=>{const t=e.target;if(!M||!M.peq)return;
   if(t.dataset.peq!=null){const p=document.querySelector('.peq-head p');if(p){const n=peFilled(M.draft).length;p.textContent=`${M.draft.name||'This bid'} · ${n} item${n===1?'':'s'} with a quantity`}const n2=peFilled(M.draft).length;document.querySelectorAll('[data-act=peq-export],[data-act=peq-apply]').forEach(x=>{if(!(M.peq&&M.peq.applying))x.disabled=!n2})}});
 // keep the count and the Export button in step while typing (without redrawing the sheet)
 function peqCount(){if(!M||!M.peq)return;const n=peFilled(M.draft).length;document.querySelectorAll('[data-act=peq-export]').forEach(x=>x.disabled=!n);const p=document.querySelector('.peq-head p');if(p)p.textContent=`${M.draft.name||'This bid'} · ${n} item${n===1?'':'s'} with a quantity`}
+/* ----- Import takeoff → Bid item quantities (developer preview) -----
+   AGTEK report exports (.xlsx) and Bluebeam markup summaries (.csv) are read into lines, each line is matched to a row of
+   the bid's quantity sheet (pay item number first, then what the team has matched before, then the name), quantities are
+   rounded up to what gets bought (pipe joints, 18-ton trucks, 10 LF of curb) and Apply writes them into the sheet.
+   Earthwork names change every job, so those lines are always picked by hand (with a guess). Only developers see it. */
+const TKI_BED=1.8; // (bedding + cover) CY × 1.8 = tons of stone
+function tkiRound(x,qty){const d=String(x&&x.d||'');const u=String(x&&x.u||'').toUpperCase();if(!(qty>0))return {q:qty};const up=(q,s)=>Math.ceil(q/s-1e-9)*s;
+  if(u==='LF'){if(/curb|gutter|flume/i.test(d))return {q:up(qty,10),why:'nearest 10 LF'};
+    if(/depth premium|lateral|jack|bore|cradle|casing|demo|sawcut|fence|ditch|berm|baffle|swale|wall/i.test(d))return {q:qty};
+    const j=/\bRCP\b/i.test(d)?8:/SDR\s*-?\s*(35|26)\b/i.test(d)?14:/\b(HP|HDPE|CMP|DIP|C900|SDR\s*-?\s*21|SDR\s*-?\s*13\.?5|SCH\s*40|PVC)\b/i.test(d)?20:0;
+    if(j){const n=Math.ceil(qty/j-1e-9);return {q:n*j,why:`${n} × ${j}' joints`}}return {q:qty}}
+  if(u==='TON'||u==='TN'||u==='TONS'){if(/stone|rip\s*rap|gab|#\s*\d|aggregate|bedding|rock|gravel/i.test(d)){const n=Math.ceil(qty/18-1e-9);return {q:n*18,why:`${n} × 18 TN trucks`}}}
+  return {q:qty}}
+function tkiHead(rows,need){for(let i=0;i<Math.min(rows.length,8);i++){const h=(rows[i]||[]).map(normH);if(need.every(k=>h.includes(k)))return {i,h}}return null}
+// Bluebeam Markups List → one line per pay item (Label) or Subject
+function tkiBluebeam(rows,file){const H=tkiHead(rows,['subject']);if(!H||!(H.h.includes('measurement')||H.h.includes('comments')))return null;const c=k=>H.h.indexOf(k);
+  const acc=new Map();rows.slice(H.i+1).forEach(r=>{const sj=String(r[c('subject')]??'').trim();if(!sj)return;const lab=c('label')<0?'':String(r[c('label')]??'').trim();
+    let q=c('measurement')<0?null:tkoNum(r[c('measurement')]);let mu=c('measurementunit')<0?'':String(r[c('measurementunit')]??'').trim().toLowerCase();
+    if(q==null){const t=String(r[c('comments')]??'');const fi=t.match(/^\s*([\d,]+)'(?:\s*-\s*([\d.]+)")?/);if(fi){q=tkoNum(fi[1])+(tkoNum(fi[2])||0)/12;mu='ft'}else{const m=t.match(/^\s*([\d,.]+)\s*([a-z ]*)/i);if(m){q=tkoNum(m[1]);mu=(m[2]||'').trim().toLowerCase()}}}
+    if(q==null||!q)return;const unit=/count/.test(mu)||mu===''?'EA':/sf|sq\s*ft/.test(mu)?'SF':/sy|sq\s*yd/.test(mu)?'SY':/ac/.test(mu)?'AC':/cy|cu\s*yd/.test(mu)?'CY':/ft|'/.test(mu)?'LF':mu.toUpperCase();
+    const k=normH(lab||sj)+'|'+unit;const e=acc.get(k);if(e){e.qty+=q;e.n++}else acc.set(k,{src:'Bluebeam',file,name:sj,code:lab,unit,qty:q,ag:'meas',n:1})});
+  return [...acc.values()]}
+// AGTEK earthwork: one line per Group / Name / Type, with its area and volumes; the job row gives cut, fill and the net
+function tkiEarth(rows,file){const H=tkiHead(rows,['name','group','cutvolume']);if(!H)return [];const c=k=>H.h.indexOf(k);const v=(r,k)=>c(k)<0?0:(tkoNum(r[c(k)])||0);const tx=(r,k)=>c(k)<0?'':String(r[c(k)]??'').trim();
+  const acc=new Map();const out=[];rows.slice(H.i+1).forEach(r=>{const nm=tx(r,'name');if(!nm)return;const g=tx(r,'group'),ty=tx(r,'type');
+    if(normH(ty)==='earthwork'||normH(g)==='job'){const ei=v(r,'exportimport');out.push({ew:'cut',name:`${g} / ${nm}: cut`,unit:'CY',qty:v(r,'cutvolume'),area:v(r,'totalarea')},{ew:'fill',name:`${g} / ${nm}: fill`,unit:'CY',qty:v(r,'fillvolume')});
+      if(ei)out.push({ew:ei>0?'export':'import',name:`${g} / ${nm}: ${ei>0?'export (cut > fill)':'import (fill > cut)'}`,unit:'CY',qty:Math.abs(ei),net:true});return}
+    const k=normH(g)+'|'+normH(nm)+'|'+normH(ty);const e=acc.get(k)||{g,nm,ty,area:0,cut:0,fill:0,n:0};e.area+=v(r,'cutarea')||v(r,'totalarea');e.cut+=v(r,'cutvolume');e.fill+=v(r,'fillvolume');e.n++;acc.set(k,e)});
+  acc.forEach(e=>{const base=`${e.g} / ${e.nm}`+(e.ty&&normH(e.ty)!=='stripping'?` (${e.ty})`:'');if(e.cut)out.push({ew:'vol',grp:e.g,name:base+': volume',unit:'CY',qty:e.cut,n:e.n});if(e.area)out.push({ew:'area',grp:e.g,name:base+': area',unit:'SF',qty:e.area,n:e.n});if(e.fill)out.push({ew:'fillv',grp:e.g,name:base+': fill',unit:'CY',qty:e.fill,n:e.n})});
+  return out.filter(l=>l.qty).map(l=>({...l,src:'AGTEK',file,cls:'Earthwork'}))}
+// AGTEK trench volumes: bedding stone by class = (bedding + cover) × 1.8 TN; trench digging in a strata other than design (rock)
+function tkiTrench(rows,file){const H=tkiHead(rows,['structure','bedding','cover']);if(!H)return [];const c=k=>H.h.indexOf(k);const v=(r,k)=>c(k)<0?0:(tkoNum(r[c(k)])||0);const tx=(r,k)=>c(k)<0?'':String(r[c(k)]??'').trim();
+  const by=new Map();const rock=new Map();rows.slice(H.i+1).forEach(r=>{const cls=tx(r,'class');if(!tx(r,'structure'))return;const sa=tx(r,'surfacestrata');
+    if(sa&&normH(sa)!=='design'){const k=cls+'|'+sa;rock.set(k,(rock.get(k)||0)+v(r,'excavate'));return}
+    const e=by.get(cls)||{bed:0,cov:0};e.bed+=v(r,'bedding');e.cov+=v(r,'cover');by.set(cls,e)});
+  const out=[];by.forEach((e,cls)=>{if(!/storm|sewer/i.test(cls)||!(e.bed+e.cov))return;out.push({src:'AGTEK',file,cls,name:`Bedding stone (${cls})`,unit:'TON',qty:(e.bed+e.cov)*TKI_BED,bed:true,calc:`(${qtyFmt(+e.bed.toFixed(1))} bedding + ${qtyFmt(+e.cov.toFixed(1))} cover) CY × ${TKI_BED}`})});
+  rock.forEach((q,k)=>{const [cls,sa]=k.split('|');if(q)out.push({src:'AGTEK',file,cls,name:`Trench excavation in ${sa} (${cls})`,unit:'CY',qty:q})});return out}
+async function tkiRead(file){const X=await loadXLSX();const wb=X.read(await file.arrayBuffer(),{type:'array'});const got=[];let kinds=[];
+  wb.SheetNames.forEach(n=>{const rows=X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});if(!rows.length)return;
+    const bb=tkiBluebeam(rows,file.name);if(bb){got.push(...bb);kinds.push('Bluebeam markups');return}
+    const k=agtekKind(rows);
+    if(k==='earth'){got.push(...tkiEarth(rows,file.name));kinds.push('AGTEK earthwork')}
+    else if(k==='trench'||tkiHead(rows,['structure','bedding','cover'])){got.push(...tkiTrench(rows,file.name));kinds.push('AGTEK trench volumes')}
+    else if(k==='meas'||k==='depth'){const R=agtekRead(k,rows,AGTEK_SLOT[k]);got.push(...R.lines.map(l=>({...l,src:'AGTEK',file:file.name})));kinds.push(k==='meas'?'AGTEK structure measures':'AGTEK depth brackets')}
+    else if(k==='mat')kinds.push('AGTEK materials (for checking only, not imported)')});
+  return {file:file.name,lines:got,kinds:[...new Set(kinds)]}}
+// the sheet row a line belongs to
+function tkiSheetMaps(b){const L=peList(b);const pay=new Map();const cb=new Map();const nm=new Map();L.forEach(x=>{const p=x.p!==''&&x.p!=null?pePay(x.p):'';if(p&&!pay.has(p))pay.set(p,x);const t=peCbMatch(x);if(t&&!cb.has(t.id))cb.set(t.id,x);const k=normH(x.d);(nm.get(k)||nm.set(k,[]).get(k)).push(x)});return {L,pay,cb,nm}}
+const TKI_SEC=/\s+-\s+(storm|sewer|water)$/i;
+const TKI_CAT={storm:/storm/i,sewer:/sewer|sanitary/i,water:/water/i};
+function tkiMatch(l,Mp){if(l.ew)return tkiEwGuess(l,Mp);
+  if(l.bed){const re=TKI_CAT[normH(l.cls)];const x=Mp.L.find(x=>/bedding stone/i.test(x.d)&&(!re||re.test(x.g)));return x?{x,how:'bedding rule'}:null}
+  if(l.code){const p=num(l.code)!=null?pePay(l.code):'';if(p&&Mp.pay.has(p))return {x:Mp.pay.get(p),how:'pay item'}}
+  const t=tkoTargets({...l,to:undefined})||[];if(t.length){const x=Mp.cb.get(t[0].cb);if(x)return {x,how:t[0].auto?'name':'remembered'}}
+  const cls=normH(l.cls||'');const sec=(l.name.match(TKI_SEC)||[])[1];const c=Mp.nm.get(normH(l.name.replace(TKI_SEC,'')))||[];
+  const pick=c.find(x=>sec?normH(x.g).includes(normH(sec)):cls&&normH(x.g).includes(cls))||c[0];return pick?{x:pick,how:'name'}:null}
+function tkiEwGuess(l,Mp){const f=re=>Mp.L.find(x=>re.test(x.d));const g=normH(l.grp||'');let x=null;
+  if(l.ew==='cut')x=f(/^cut\s*-?\s*fill/i);
+  else if(l.ew==='vol'&&/strip/.test(g))x=f(/topsoil strip/i);
+  else if(l.ew==='vol'&&/respread/.test(g))x=f(/topsoil respread|rehandle topsoil/i);
+  else if(l.ew==='area'&&/demo/.test(g)){const n=normH(l.name);x=/asphalt/.test(n)?f(/^asphalt demolition/i):/building|structure/.test(n)?f(/^structure demolition/i):/concrete|sidewalk/.test(n)?f(/^concrete demolition/i):null}
+  else if(l.ew==='area'&&/subgrade/.test(g)){const n=normH(l.name);x=/asphalt|paving/.test(n)?f(/fine grading of paving/i):/building/.test(n)?f(/fine grading of building/i):null}
+  return x?{x,how:'guess'}:null}
+async function tkiAdd(files){const I=M.peq.imp;I.busy=true;renderModal();if(S.tkoMap===null)await loadTkoMap().catch(()=>{});const Mp=tkiSheetMaps(M.draft);
+  for(const f of files){try{const r=await tkiRead(f);I.files=I.files.filter(z=>z.file!==r.file);I.lines=I.lines.filter(z=>z.file!==r.file);
+      // depth brackets that aren't a premium (shallower than 10', or AGTEK's Seq column) are dropped
+      const keep=r.lines.filter(l=>{l.id=newId();l.on=true;const m=tkiMatch(l,Mp);if(m){l.to=m.x.id;l.how=m.how}else l.to='';return !(!l.to&&(l.dp!=null||/^depth premium/i.test(l.name)))});r.lines=keep;I.lines.push(...keep);I.files.push({file:r.file,n:r.lines.length,kinds:r.kinds})}
+    catch(e){I.files.push({file:f.name,n:0,kinds:[],err:errMsg(e)})}}
+  I.busy=false;renderModal()}
+// a takeoff measured in one unit going into a bid item kept in another (Bluebeam areas are SF; sod is bid in SY)
+const TKI_U=u=>({EACH:'EA',EA:'EA',LF:'LF',FT:'LF',SF:'SF',SQFT:'SF',SY:'SY',SQYD:'SY',AC:'AC',ACRE:'AC',CY:'CY',TON:'TON',TN:'TON',TONS:'TON'})[String(u||'').toUpperCase().replace(/[^A-Z]/g,'')]||String(u||'').toUpperCase();
+function tkiConv(q,from,to){const f=TKI_U(from),t=TKI_U(to);if(!f||!t||f===t)return {q};const k={SF:1,SY:9,AC:43560};if(k[f]&&k[t])return {q:q*k[f]/k[t],why:`${f} → ${t}`};return {q,bad:`${f} into ${t}`}}
+function tkiTotals(b){const I=M.peq.imp;const L=peList(b);const by=new Map();I.lines.forEach(l=>{if(!l.on||!l.to||l.to==='skip')return;const e=by.get(l.to)||{x:L.find(x=>x.id===l.to),raw:0,lines:[],conv:'',bad:''};if(!e.x)return;const c=tkiConv(l.qty,l.unit,e.x.u);e.raw+=c.q;if(c.why)e.conv=c.why;if(c.bad)e.bad=c.bad;e.lines.push(l);by.set(l.to,e)});
+  by.forEach(e=>{const r=I.noRound&&I.noRound.has(e.x.id)?{q:e.raw}:tkiRound(e.x,e.raw);e.q=+(+r.q).toFixed(2);e.why=r.why||''});return by}
+function tkiWater(b,by){const L=peList(b);const wt=L.find(x=>/water testing/i.test(x.d));if(!wt)return null;let lf=0;by.forEach(e=>{if(/water/i.test(e.x.g)&&String(e.x.u).toUpperCase()==='LF'&&/\b(DIP|C900|PVC|SDR|copper|poly|pex|HDPE)\b/i.test(e.x.d))lf+=e.q});return lf?{x:wt,lf}:null}
+function tkiView(){const b=M.draft;const I=M.peq.imp;const L=peList(b);const by=tkiTotals(b);const lineOf=id=>L.find(x=>x.id===id);
+  const opt=`<datalist id="tki-dl">${L.map(x=>`<option value="${esc((pePay(x.p)?pePay(x.p)+' · ':'')+x.d)}">`).join('')}</datalist>`;
+  const pickIn=l=>{const x=l.to&&l.to!=='skip'?lineOf(l.to):null;return `<input class="field sm tki-pick" list="tki-dl" data-tkito="${l.id}" value="${l.to==='skip'?'— skip —':x?esc((pePay(x.p)?pePay(x.p)+' · ':'')+x.d):''}" placeholder="${l.ew?'Pick what this feeds, or leave empty to skip':'Pick a bid item, or type — skip —'}" aria-label="Bid item for ${esc(l.name)}">`};
+  const qf=(q,u)=>`${qtyFmt(+(+q).toFixed(2))} <span class="dim small">${esc(u||'')}</span>`;
+  const ew=I.lines.filter(l=>l.ew),rest=I.lines.filter(l=>!l.ew);const hit=rest.filter(l=>l.to&&l.to!=='skip'),miss=rest.filter(l=>!l.to),skip=rest.filter(l=>l.to==='skip');
+  const wt=tkiWater(b,by);const q=peQ(b);
+  const typed=L.filter(x=>num(q[x.id])!=null&&!by.has(x.id));
+  const grid=[...by.values()].sort((a,c)=>(num(a.x.s)??0)-(num(c.x.s)??0));
+  return `<div class="mhead peq-head"><div><h2>Import takeoff <span class="peq-tag" title="Only developers see this for now">preview · only you</span></h2><p>${esc(b.name||'This bid')} · AGTEK reports (.xlsx) and Bluebeam markup summaries (.csv) → this bid's quantity sheet</p></div><div class="r" style="display:flex;gap:8px;align-items:center"><button class="btn primary" data-act="tki-apply"${grid.length?'':' disabled'}>Apply ${grid.length} quantit${grid.length===1?'y':'ies'} to the sheet</button><button class="btn" data-act="tki-x">Back to the sheet</button></div></div>
+  <div class="mbody peq tki">${opt}
+    <div class="panel pad tki-files"><div class="tki-drop" data-tkidrop><b>Drop AGTEK or Bluebeam files here</b> <span class="dim small">or</span> <label class="btn sm">Choose files<input type="file" multiple accept=".xlsx,.xls,.csv" data-tkifile hidden></label>
+      <div class="small dim">Use Structure Measures, Depth Brackets, Trench Volume and the Volume Report from AGTEK, and the Markups List summary (CSV with Label and Measurement columns) from Bluebeam. Materials and Structure Details are only for checking.</div></div>
+      ${I.busy?'<div class="small dim" style="margin-top:8px">Reading…</div>':''}
+      ${I.files.length?`<div class="tki-fl">${I.files.map(f=>`<span class="tki-f${f.err||!f.n?' bad':''}"><b>${esc(f.file)}</b> ${f.err?esc(f.err):f.n?`${f.n} line${f.n===1?'':'s'} · ${esc(f.kinds.join(', '))}`:esc(f.kinds.join(', ')||'nothing this import reads')} <button class="linkbtn" data-act="tki-rm" data-v="${esc(f.file)}" title="Take this file out">×</button></span>`).join('')}</div>`:''}</div>
+    ${I.lines.length?`
+    <div class="panel"><div class="tki-h"><b>Goes into the sheet</b> <span class="pill good">${grid.length} bid items</span><span class="small dim">Rounded up to what gets bought · untick a row to leave it as typed</span></div>
+      <div class="scroll"><table class="team-t"><thead><tr><th style="width:30px"></th><th>Bid item</th><th>From</th><th class="r">Takeoff</th><th class="r">Goes in</th><th class="r">On the sheet now</th></tr></thead><tbody>
+      ${grid.map(e=>`<tr><td><input type="checkbox" data-tkiround="${e.x.id}"${I.noRound&&I.noRound.has(e.x.id)?'':' checked'} title="Round up"></td><td><span class="dim num">${esc(pePay(e.x.p))}</span> ${esc(e.x.d)}</td><td class="small dim">${e.lines.map(l=>esc(l.name)+(l.calc?` <span class="dim">= ${esc(l.calc)}</span>`:'')).join('<br>')}</td><td class="r num">${qf(e.raw,e.x.u)}</td><td class="r num"><b>${qf(e.q,e.x.u)}</b>${e.why||e.conv?`<div class="small dim">${esc([e.conv,e.why].filter(Boolean).join(' · '))}</div>`:''}${e.bad?`<div class="small warn-t" title="The takeoff unit doesn't convert to the bid item's unit. Check this one.">check units: ${esc(e.bad)}</div>`:''}</td><td class="r num dim">${num(q[e.x.id])!=null?qtyFmt(num(q[e.x.id])):'—'}</td></tr>`).join('')}</tbody></table></div>
+      ${wt?`<div class="tki-note"><label class="check"><input type="checkbox" data-tkiwt${I.noWt?'':' checked'}> <b>${esc(wt.x.d)}</b>: chlorination and pressure testing get the total water pipe, <b>${qtyFmt(wt.lf)} LF</b>, when you apply to the estimate</label></div>`:''}</div>
+    ${ew.length?`<div class="panel"><div class="tki-h"><b>Earthwork</b> <span class="pill warn">pick each one</span><span class="small dim">Names change every job, so nothing here is remembered. Guesses are filled in; empty means skipped.</span></div>
+      <div class="scroll"><table class="team-t"><thead><tr><th>AGTEK line</th><th class="r">Quantity</th><th>Feeds</th></tr></thead><tbody>${ew.map(l=>`<tr><td>${esc(l.name)}${l.n>1?` <span class="dim small">· ${l.n} regions</span>`:''}${l.net?' <span class="pill warn">export or import: you pick</span>':''}</td><td class="r num">${qf(l.qty,l.unit)}</td><td>${pickIn(l)}${l.how==='guess'?' <span class="small dim">guess</span>':''}</td></tr>`).join('')}</tbody></table></div></div>`:''}
+    ${miss.length?`<div class="panel tki-miss"><div class="tki-h"><b>Didn’t match a bid item</b> <span class="pill bad">${miss.length}</span><span class="small dim">Pick one (it’s remembered for the whole team), or type — skip —</span></div>
+      <div class="scroll"><table class="team-t"><tbody>${miss.map(l=>`<tr><td>${esc(l.name)} <span class="dim small">${esc(l.src)}${l.cls?' · '+esc(l.cls):''}</span></td><td class="r num">${qf(l.qty,l.unit)}</td><td>${pickIn(l)}</td><td class="nowrap"><button class="btn sm" data-act="tki-addrow" data-v="${l.id}" title="Not on the bid item list: add it as a row on this bid only">+ Add as a row</button></td></tr>`).join('')}</tbody></table></div></div>`:''}
+    <details class="panel pad"><summary><b>All matched lines</b> <span class="small dim">${hit.length} matched${skip.length?` · ${skip.length} skipped`:''} · change any of them</span></summary><div class="scroll" style="margin-top:8px"><table class="team-t"><tbody>${[...hit,...skip].map(l=>`<tr><td>${esc(l.name)} <span class="dim small">${esc(l.src)}${l.how?' · by '+esc(l.how):''}</span></td><td class="r num">${qf(l.qty,l.unit)}</td><td>${pickIn(l)}</td></tr>`).join('')}</tbody></table></div></details>
+    ${typed.length?`<div class="notice small"><b>${typed.length} bid item${typed.length===1?'':'s'} on the sheet already ${typed.length===1?'has':'have'} a quantity the takeoff didn’t touch</b>, kept as typed: ${typed.slice(0,12).map(x=>esc(x.d)).join(', ')}${typed.length>12?'…':''}</div>`:''}`
+    :`<div class="empty"><b>No files yet.</b>Drop in this job’s AGTEK reports and Bluebeam markup summaries.</div>`}
+  </div>`}
+async function tkiApply(){const b=M.draft;const I=M.peq.imp;const by=tkiTotals(b);if(!by.size)return;const q=peQ(b);let n=0;by.forEach(e=>{q[e.x.id]=e.q;n++});
+  const wt=tkiWater(b,by);const r=rfqOf(b);if(wt&&!I.noWt){if(!r.peqa||typeof r.peqa!=='object')r.peqa={};r.peqa[wt.x.id]=wt.lf;if(num(q[wt.x.id])==null)q[wt.x.id]=1}
+  // remember the picks (not earthwork) for the whole team, against the codebook bid item of the sheet row
+  const L=peList(b);const rem=I.lines.filter(l=>!l.ew&&l.picked&&l.to).map(l=>{if(l.to==='skip')return {...l,skip:true,to:undefined};const x=L.find(z=>z.id===l.to);const t=x&&peCbMatch(x);return t?{...l,to:[{cb:t.id,f:1}]}:null}).filter(Boolean);
+  try{if(rem.length)await tkoRemember(rem)}catch(e){}
+  M.peq.imp=null;M.peq.only=true;renderModal();peqCount();toast(`${n} quantit${n===1?'y':'ies'} filled in from the takeoff${wt&&!I.noWt?` · Water Testing set to ${qtyFmt(wt.lf)} LF`:''}`)}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||!M||M.kind!=='bid'||!M.peq||!isDev())return;const a=t.dataset.act;
+  if(a==='tki-open'){M.peq.imp={files:[],lines:[],busy:false,noRound:new Set()};loadXLSX().catch(()=>{});renderModal();return}
+  if(a==='tki-x'){M.peq.imp=null;renderModal();return}
+  if(a==='tki-rm'){const I=M.peq.imp;I.files=I.files.filter(f=>f.file!==t.dataset.v);I.lines=I.lines.filter(l=>l.file!==t.dataset.v);renderModal();return}
+  if(a==='tki-apply'){tkiApply();return}
+  if(a==='tki-addrow'){const I=M.peq.imp;const l=I.lines.find(z=>z.id===t.dataset.v);if(!l)return;const b=M.draft;
+    const cat=peCats().find(g=>(TKI_CAT[normH(l.cls)]||{test:()=>false}).test(g))||peCats().find(g=>normH(g).includes(normH(l.cls)))||peCats()[peCats().length-1]||'Other';
+    const inCat=peList(b).filter(x=>x.g===cat);const s=(Math.max(0,...inCat.map(x=>num(x.s)||0))||0)+1;const nm=l.name.replace(TKI_SEC,'');
+    const row={id:newId(),s,p:l.code&&num(l.code)!=null?num(l.code):'',c:'',d:nm,u:l.unit,g:cat};peX(b).push(row);
+    I.lines.forEach(z=>{if(!z.to&&normH(z.name)===normH(l.name)){z.to=row.id;z.how='new row';z.picked=false}});renderModal();toast(`Added “${nm}” to ${cat} on this bid`);return}});
+document.addEventListener('change',e=>{const t=e.target;if(!M||!M.peq||!M.peq.imp)return;const I=M.peq.imp;
+  if(t.dataset.tkifile!=null){const f=[...t.files];t.value='';if(f.length)tkiAdd(f);return}
+  if(t.dataset.tkiround!=null){if(t.checked)I.noRound.delete(t.dataset.tkiround);else I.noRound.add(t.dataset.tkiround);renderModal();return}
+  if(t.dataset.tkiwt!=null){I.noWt=!t.checked;return}
+  if(t.dataset.tkito!=null){const l=I.lines.find(z=>z.id===t.dataset.tkito);if(!l)return;const v=t.value.trim();
+    if(!v){l.to=l.ew?'':'';l.how='';l.picked=!l.ew}else if(/^[—-]+\s*skip/i.test(v)){l.to='skip';l.picked=true}
+    else{const L=peList(M.draft);const x=L.find(x=>((pePay(x.p)?pePay(x.p)+' · ':'')+x.d)===v)||L.find(x=>normH(x.d)===normH(v.replace(/^[\d.]+\s*·\s*/,'')));if(!x){toast('Pick a bid item from the list.');return}l.to=x.id;l.how='picked';l.picked=true}
+    renderModal()}});
+document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('[data-tkidrop]')){e.preventDefault();e.target.closest('[data-tkidrop]').classList.add('over')}});
+document.addEventListener('dragleave',e=>{const z=e.target.closest&&e.target.closest('[data-tkidrop]');if(z)z.classList.remove('over')});
+document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('[data-tkidrop]');if(!z||!M||!M.peq||!M.peq.imp)return;e.preventDefault();z.classList.remove('over');const f=[...(e.dataTransfer&&e.dataTransfer.files||[])];if(f.length)tkiAdd(f)});
 document.addEventListener('keydown',e=>{const t=e.target;if(!t.dataset||t.dataset.peq==null)return;
   if(e.key==='Enter'||e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const all=[...document.querySelectorAll('[data-peq]')];const i=all.indexOf(t);const n=all[i+(e.key==='ArrowUp'?-1:1)];if(n){n.focus();n.select()}}});
 document.addEventListener('paste',e=>{const t=e.target;if(!t.dataset||t.dataset.peq==null||!M||!M.peq)return;const txt=(e.clipboardData||window.clipboardData).getData('text');const lines=txt.replace(/\r/g,'').split('\n');if(lines.length<2)return;
@@ -15558,10 +15687,12 @@ function peqFill(d,b){const items=peFilled(b);const q=peQ(b);const have=Object.f
     if(!s){if(d.sections.length===1&&!d.items.length&&/^(general|new section)?$/i.test(String(d.sections[0].name||'').trim())){s=d.sections[0];s.name=nm}else s=estAddSection(d,{name:nm},[])}open.add&&open.add(s.id);return s};
   const r={added:0,linked:0,plain:[],changed:[],gone:[],ren:[]};
   items.forEach(x=>{const qty=num(q[x.id]);const it0=have[x.id];
-    if(it0){if(Math.abs((num(it0.qty)||0)-qty)>0.005){r.changed.push(`${it0.desc}: ${qtyFmt(num(it0.qty)||0)} → ${qtyFmt(qty)}`);it0.qty=qty}return}
+    if(it0){if(Math.abs((num(it0.qty)||0)-qty)>0.005){r.changed.push(`${it0.desc}: ${qtyFmt(num(it0.qty)||0)} → ${qtyFmt(qty)}`);it0.qty=qty}
+      const aq=num((rfqOf(b).peqa||{})[x.id]);if(aq&&(it0.acts||[]).some(a=>num(a.qty)!==aq)){it0.acts.forEach(a=>{a.qty=aq});r.changed.push(`${it0.desc}: activities set to ${qtyFmt(aq)}`)}return}
     const tp=peCbMatch(x);const src=tp?(cbD(tp).item||{acts:[]}):{acts:[]};const sec=secFor(x.g);
     const it=estAddItem(d,sec.id,{...(tp?{tpl:tp.id}:{}),desc:x.d,unit:x.u||(tp?cbD(tp).unit||src.unit:'')||'',notes:src.notes||'',qty});it.peq=x.id;const pc=x.p!==''&&x.p!=null?pePay(x.p):'';if(pc)it.code=pc;
     if(tp){it.acts=(src.acts||[]).map((a0,j)=>{const a=actFromTpl(a0);a.code=`${it.code}.${(j+1)*10}`;return a});r.linked++}else r.plain.push(x.d);r.added++;
+    const aq=num((rfqOf(b).peqa||{})[x.id]);if(aq&&it.acts.length)it.acts.forEach(a=>{a.qty=aq});
     const old=tp&&peqRenFrom(x,tp);if(old){delete it.tpl;it.from=old;const e=renEntry(it,old);if(e)r.ren.push(e)}});
   const ids=new Set(items.map(x=>x.id));Object.entries(have).forEach(([id,it])=>{if(!ids.has(id))r.gone.push(it.desc)});PEQ_REN=r.ren;return r}
 function peqEstSummary(b){const items=peFilled(b);const m=items.filter(x=>peCbMatch(x));return {n:items.length,linked:m.length,plain:items.filter(x=>!peCbMatch(x))}}
