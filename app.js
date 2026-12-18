@@ -1894,7 +1894,7 @@ function bpWork(b,work,admin){const Q=b.quotes||[];const asked=Q.filter(qAsked);
   const chk=`<div class="wk-chk">
     ${item('wk-'+tk,'Takeoff',`<select class="field sm wk-sel" data-wk="takeoff"${dis}>${Object.entries(WK_TO).map(([k,l])=>`<option value="${k}"${(M.tkSign?'done':tk)===k?' selected':''}>${l}</option>`).join('')}</select>${M.tkSign?(()=>{const n=sc.filter(x=>x.status!=='Complete'&&x.status!=='N/A').length;return `<div class="tk-sign"><span class="small">Sign off the <b>${n}</b> open scope${n===1?'':'s'} as</span><input class="field sm" id="tk-sign-init" maxlength="4" value="${esc(myInitials())}" aria-label="Your initials"><button class="btn sm primary" data-act="tk-sign-confirm">Sign off</button><button class="btn sm ghost" data-act="tk-sign-cancel">Cancel</button></div>`})():''}`,sc.length?`${signed} of ${sc.length} scopes signed off`:'no scopes yet','wk-to')}
     ${item(asked.length?(back===asked.length?'wk-done':'wk-wip'):'wk-none','Quotes',asked.length?`<b>${back} of ${asked.length}</b> back`:'<b>None requested</b>',asked.length?(back===asked.length?'all quotes are in':`${asked.length-back} still out · updates from Scopes & RFQs`):'request them on Scopes & RFQs','wk-q')}
-    ${item(ph==='ns'?'wk-none':['rr','ir','ok','sent'].includes(ph)?'wk-done':'wk-wip','Estimate',`<b>${ph==='ns'?'Not started':ph==='ip'?'In progress':'Done'}</b>`,estOn()&&!b._sample&&typeof estOf==='function'&&estOf(b.id)?'built in the app':'','wk-ep')}
+    ${item(ph==='ns'?'wk-none':['rr','ir','ok','sent'].includes(ph)?'wk-done':'wk-wip','Estimate',`<b>${ph==='ns'?'Not started':ph==='ip'?'In progress':'Done'}</b>`,estOn()&&!b._sample&&typeof estsOf==='function'&&estsOf(b.id).length?'built in the app':'','wk-ep')}
     ${item(['rr','ir','ok'].includes(ph)||sent?'wk-done':'wk-none','Ready for review',`<b>${ph==='ir'?'In review':ph==='ok'?'Approved to send':['rr'].includes(ph)?'Yes, waiting on review':sent?'Reviewed':'Not yet'}</b>`,ph==='rr'||ph==='ir'?'the precon manager sees it in his review list':'','wk-ep')}
     ${item(sent?'wk-done':bidValue(b)?'wk-wip':'wk-none','Proposal',bidValue(b)?`<b>${moneyK(bidValue(b))}</b>`:'<b>No number yet</b>',sent?`sent ${sentOn(b)?fmtShort(sentOn(b)):''}`:'not sent','wk-ep')}
   </div>`;
@@ -1993,7 +1993,7 @@ function epSendGo(){const b=M.draft;const X=M.epSend;{const G=frGate(b);if(G.sto
   [...X.sel].forEach(id=>{cp[id]={...propOf(b,id),status:'Sent',sent_date:propOf(b,id).sent_date||d}});b.client_proposals=cp;
   b.proposal_status='Sent';b.status='Submitted';if(!b.submitted_date)b.submitted_date=d;M.epSend=null;M.tab='outcome';renderModal();toast(`Proposal sent${X.sel.size?` to ${[...X.sel].map(clientName).join(', ')}`:''}. GC follow-up starts from ${fmtShort(d)}.`)}
 // one base number for every GC (without site improvements); a "with site improvements" number only when the bid has one
-function baseNumbersHtml(b,work){const hasW=num(b.amount_with)!=null||M.showWith;const both=num(b.amount_with)!=null&&num(b.amount_without)!=null;
+function baseNumbersHtml(b,work){if(bParts(b).length)return partsNumbersHtml(b,work);const hasW=num(b.amount_with)!=null||M.showWith;const both=num(b.amount_with)!=null&&num(b.amount_without)!=null;
   return `<fieldset><legend>Our number</legend><div class="fg bn-fg">
     <label class="f">${hasW?'Base bid, without site improvements':'Base bid'}<input type="number" step="0.01" min="0" class="field bn-main" ${bf('amount_without','n')} data-commit placeholder="$0.00"></label>
     ${hasW?`<label class="f">With site improvements<span class="bn-with"><input type="number" step="0.01" min="0" class="field" ${bf('amount_with','n')} data-commit placeholder="$0.00">${work?'<button class="rm" data-act="with-rm" title="Remove the with-site-improvements number" aria-label="Remove">×</button>':''}</span></label>`
@@ -2225,12 +2225,12 @@ function awardClient(id){
   propIds(d).forEach(c=>{const p=d.client_proposals[c]=Object.assign({},d.client_proposals[c]);
     if(c===id){p.status='Awarded';if(!p.sent_date)p.sent_date=d.submitted_date||todayStr()}else if(p.status!=='Lost')p.status='Lost'});
   d.status='Awarded';d.awarded_client_id=id;if(!d.awarded_date)d.awarded_date=todayStr();
-  d.awarded_amount=clientAmount(d,id)||null;d.proposal_status='Sent';
+  bParts(d).forEach(p=>delete p.lost);d.awarded_amount=clientAmount(d,id)||null;d.proposal_status='Sent';
   renderModal();toast(`Marked awarded by ${clientName(id)}.`);
 }
 function unaward(){
   const d=M.draft;propIds(d).forEach(c=>{const p=d.client_proposals[c];if(p&&(p.status==='Awarded'||p.status==='Lost'))p.status='Sent'});
-  d.status='Submitted';d.proposal_status='Sent';d.awarded_client_id='';d.awarded_amount=null;d.awarded_date='';renderModal();
+  bParts(d).forEach(p=>delete p.lost);d.status='Submitted';d.proposal_status='Sent';d.awarded_client_id='';d.awarded_amount=null;d.awarded_date='';renderModal();
 }
 function scopeSection(b,work){
   const L=lib();const items=b.scope_items;const have=new Set(items.map(x=>x.name.toLowerCase()));
@@ -6270,13 +6270,13 @@ function actFromTpl(src){const a=clone(src);a.id=newId();a.qty=null;a.res=(a.res
 /* ---------- loading / saving ---------- */
 const estCanEdit=()=>{if(S.est&&S.est.ver)return false;if(S.est&&S.est.sbx)return true;if(S.est&&S.est.tpl)return cbEditable();const b=byId(S.bids,S.est?.bidId);return !!b&&canWork(b)&&can('estimates','edit')};
 async function loadEstIndex(){if(!sb||!['admin','estimator','board'].includes(role()))return;
-  const {data,error}=await sb.from('estimates').select('id,bid_id,version,total_cost,total_price,updated_at,updated_by_name,created_at');
+  const {data,error}=await sb.from('estimates').select('id,bid_id,part,version,total_cost,total_price,updated_at,updated_by_name,created_at');
   if(error){S.estMissing=/estimates|does not exist|schema cache/i.test(error.message||'');return}S.estMissing=false;S.estIndex=data||[];loadEstVers();loadPropTpls();schedule()}
 
 /* ---------- revisions: kept copies of an estimate ---------- */
-async function loadEstVers(){if(!sb)return;const {data,error}=await sb.from('estimate_versions').select('id,bid_id,label,note,rev,total_cost,total_price,created_at,created_by_name');
+async function loadEstVers(){if(!sb)return;const {data,error}=await sb.from('estimate_versions').select('id,bid_id,part,label,note,rev,total_cost,total_price,created_at,created_by_name');
   if(error){S.estVersMissing=true;S.estVers=[];return}S.estVersMissing=false;S.estVers=data||[];schedule()}
-const estVersOf=bidId=>(S.estVers||[]).filter(v=>v.bid_id===bidId).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+const estVersOf=(bidId,part)=>{part=part??(S.est&&S.est.bidId===bidId?S.est.part||'':'');return (S.estVers||[]).filter(v=>v.bid_id===bidId&&(v.part||'')===part).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))};
 const estRevNo=d=>(d&&d.rev&&+d.rev.n)||0;
 const estRevName=d=>estRevNo(d)?`Revision ${estRevNo(d)}${d.rev.label?' — '+d.rev.label:''}`:'Original';
 const VERS_SQL='Revisions need a one-time database update (update-22-estimate-revisions.sql).';
@@ -6295,39 +6295,40 @@ function estRevModal(){const x=M;const b=byId(S.bids,x.bidId)||{};const E=S.est;
         <div class="rev-btns"><button class="btn sm" data-act="estrev-view" data-id="${v.id}">Open</button>${isAdmin()?`<button class="btn sm danger${x.arm2===v.id?' arm':''}" data-act="estrev-del" data-id="${v.id}">${x.arm2===v.id?'Click again':'Delete'}</button>`:''}</div></div>`).join('')||(d?'':'<p class="small dim">No saved copies yet.</p>')}
       ${vs.length?'<p class="hint">Saved copies are read-only. Open one to look at it, export it, or bring it back as the working estimate.</p>':''}</fieldset></div>
   <div class="mfoot"><div></div><div class="r"><button class="btn" data-act="close">Close</button></div></div>`}
-async function estSnapshot(bidId,d,label,note){const R=estCalc(d);await run(sb.from('estimate_versions').insert({id:newId(),bid_id:bidId,label:String(label||'').trim()||estRevName(d),note:String(note||'').trim(),rev:estRevNo(d),data:d,total_cost:r2(R.cost),total_price:r2(R.total),created_by_name:myName()}))}
+async function estSnapshot(bidId,d,label,note,part){part=part??(S.est&&S.est.bidId===bidId?S.est.part||'':'');const R=estCalc(d);await run(sb.from('estimate_versions').insert({id:newId(),bid_id:bidId,part,label:String(label||'').trim()||estRevName(d),note:String(note||'').trim(),rev:estRevNo(d),data:d,total_cost:r2(R.cost),total_price:r2(R.total),created_by_name:myName()}))}
 async function estRevStart(){const x=M,E=S.est;if(!E||E.bidId!==x.bidId||!E.data||E.ver||!estCanEdit()||x.busy)return;x.busy=true;renderModal();
   try{if(E.dirty)await estSave();if(E.conflict)throw new Error('Someone else changed this estimate. Reload it first.');
     await estSnapshot(E.bidId,E.data,x.keep,x.note);const n=estRevNo(E.data)+1;E.data.rev={n,label:String(x.next||'').trim(),started:todayStr()};estTouch();await estSave();await loadEstVers();closeModal();render();toast(`Copy kept. You’re now working on Revision ${n}.`)}
   catch(e){x.busy=false;renderModal();toast(/estimate_versions|does not exist|schema cache/i.test(errMsg(e))?VERS_SQL:errMsg(e))}}
 async function estRevView(id){const meta=(S.estVers||[]).find(v=>v.id===id);if(!meta)return;const bidId=meta.bid_id;
   try{if(S.est&&S.est.bidId===bidId&&S.est.dirty)await estSave();const rows=await run(sb.from('estimate_versions').select('*').eq('id',id));const v=rows&&rows[0];if(!v)throw new Error('That copy is gone.');
-    closeModal();S.view='estimate';S.estBid=bidId;S.est={bidId,row:{id:null,version:0,updated_at:v.created_at,updated_by_name:v.created_by_name},data:estNorm(v.data),sel:null,tab:'build',dirty:false,ver:{id:v.id,label:v.label||'Saved copy',at:v.created_at,by:v.created_by_name}};render();window.scrollTo(0,0)}
+    closeModal();S.view='estimate';S.estBid=bidId;S.est={bidId,part:v.part||'',row:{id:null,version:0,updated_at:v.created_at,updated_by_name:v.created_by_name},data:estNorm(v.data),sel:null,tab:'build',dirty:false,ver:{id:v.id,label:v.label||'Saved copy',at:v.created_at,by:v.created_by_name}};render();window.scrollTo(0,0)}
   catch(e){toast(errMsg(e))}}
 async function estRevRestore(){const E=S.est;if(!E||!E.ver)return;const b=byId(S.bids,E.bidId);if(!(b&&canWork(b)&&can('estimates','edit')))return;
-  try{const rows=await run(sb.from('estimates').select('*').eq('bid_id',E.bidId));const live=rows&&rows[0];const d=clone(E.data);
+  try{const part=E.part||'';const rows=await run(sb.from('estimates').select('*').eq('bid_id',E.bidId).eq('part',part));const live=rows&&rows[0];const d=clone(E.data);
     if(live){const ld=estNorm(live.data);await estSnapshot(E.bidId,ld,estRevName(ld)+' (before bringing back “'+E.ver.label+'”)','');d.rev={n:estRevNo(ld)+1,label:'From '+E.ver.label,started:todayStr()};if(!d.pkgs||!Object.keys(d.pkgs).length)d.pkgs=ld.pkgs;
       const R=estCalc(d);await run(sb.from('estimates').update({data:d,version:live.version+1,total_cost:r2(R.cost),total_price:r2(R.total),updated_by_name:myName()}).eq('id',live.id))}
-    else{const R=estCalc(d);await run(sb.from('estimates').insert({id:newId(),bid_id:E.bidId,data:d,total_cost:r2(R.cost),total_price:r2(R.total),updated_by_name:myName()}))}
-    await loadEstIndex();await estOpen(E.bidId);toast('That copy is now the working estimate. The one it replaced was kept as a copy.')}
+    else{const R=estCalc(d);await run(sb.from('estimates').insert({id:newId(),bid_id:E.bidId,part,data:d,total_cost:r2(R.cost),total_price:r2(R.total),updated_by_name:myName()}))}
+    await loadEstIndex();await estOpen(E.bidId,null,part);toast('That copy is now the working estimate. The one it replaced was kept as a copy.')}
   catch(e){toast(errMsg(e))}}
-function estDelModal(){const x=M;const b=byId(S.bids,x.bidId)||{};const n=estVersOf(x.bidId).length;const e=estOf(x.bidId)||{};
-  return mhead('Delete estimate',b.name||'')+`<div class="mbody"><p>This deletes the estimate for <b>${esc(b.name||'this bid')}</b> (${money(e.total_price)})${n?` and its <b>${n} saved cop${n===1?'y':'ies'}</b>`:''}. It can’t be undone.</p>
+function estDelModal(){const x=M;const b=byId(S.bids,x.bidId)||{};const pt=x.part||'';const n=estVersOf(x.bidId,pt).length;const e=estOf(x.bidId,pt)||{};
+  return mhead('Delete estimate',bidTitle(b,pt)||'')+`<div class="mbody"><p>This deletes the estimate for <b>${esc(bidTitle(b,pt)||'this bid')}</b> (${money(e.total_price)})${n?` and its <b>${n} saved cop${n===1?'y':'ies'}</b>`:''}. It can’t be undone.</p>
     <p class="small dim">The bid itself, its files and its vendor quotes stay. If you only want to rework the numbers and keep this version on record, use <b>Revise</b> instead.</p>
     <label class="f"><span class="f-lab">Type <b>DELETE</b> to confirm</span><input class="field" id="estdel-ok" data-estdel value="${esc(x.ok||'')}" autocomplete="off"></label></div>
   <div class="mfoot"><div></div><div class="r"><button class="btn" data-act="close">Cancel</button><button class="btn danger" data-act="estdel-go"${String(x.ok||'').trim().toUpperCase()==='DELETE'&&!x.busy?'':' disabled'}>Delete estimate</button></div></div>`}
 async function estDelGo(){const x=M;if(String(x.ok||'').trim().toUpperCase()!=='DELETE'||x.busy)return;x.busy=true;
-  try{if(!S.estVersMissing)await run(sb.from('estimate_versions').delete().eq('bid_id',x.bidId));await run(sb.from('estimates').delete().eq('bid_id',x.bidId));const left=await run(sb.from('estimates').select('id').eq('bid_id',x.bidId));
-    if(left&&left.length)throw new Error('Only an admin can delete an estimate.');if(S.est&&S.est.bidId===x.bidId)S.est=null;await loadEstIndex();closeModal();render();toast('Estimate deleted')}
+  const pt=x.part||'';try{if(!S.estVersMissing)await run(sb.from('estimate_versions').delete().eq('bid_id',x.bidId).eq('part',pt));await run(sb.from('estimates').delete().eq('bid_id',x.bidId).eq('part',pt));const left=await run(sb.from('estimates').select('id').eq('bid_id',x.bidId).eq('part',pt));
+    if(left&&left.length)throw new Error('Only an admin can delete an estimate.');if(S.est&&S.est.bidId===x.bidId&&(S.est.part||'')===pt)S.est=null;await loadEstIndex();closeModal();render();toast('Estimate deleted')}
   catch(e){x.busy=false;renderModal();toast(errMsg(e))}}
-const estOf=bidId=>S.estIndex.find(e=>e.bid_id===bidId);
+const estOf=(bidId,part)=>S.estIndex.find(e=>e.bid_id===bidId&&(e.part||'')===(part||''));
+const estsOf=bidId=>S.estIndex.filter(e=>e.bid_id===bidId);
 function estTouch(){const E=S.est;if(!E||!E.row)return;E.dirty=true;E.saveErr=null;clearTimeout(E._t);E._t=setTimeout(estSave,1200)}
 function estStatusText(){const E=S.est;if(!E||!E.row)return '';if(E.conflict)return '<b class="bad-t">Not saved — someone else changed this estimate</b>';if(E.saveErr)return `<b class="bad-t">Not saved: ${esc(E.saveErr)}</b> <button class="linkbtn" data-act="est-retry">Try again</button>`;
   if(E.saving)return 'Saving…';if(E.dirty)return 'Unsaved changes…';const t=E.row.updated_at?new Date(E.row.updated_at):null;return `Saved${t?' '+t.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}${E.row.updated_by_name?' by '+esc(E.row.updated_by_name):''}`}
 function estStatus(){const el=$('#est-status');if(el)el.innerHTML=estStatusText()}
 function estRemote(p){clearTimeout(estRemote._t);estRemote._t=setTimeout(loadEstIndex,400);const E=S.est;const n=p.new||{};
   if(E&&E.saving){setTimeout(()=>estRemote(p),600);return}
-  if(!E||!E.row||n.bid_id!==E.bidId||!(n.version>E.row.version))return;if(E.dirty||E.saving){E.conflict=true;if(S.view==='estimate')render()}else estOpen(E.bidId)}
+  if(!E||!E.row||n.bid_id!==E.bidId||(n.part||'')!==(E.part||'')||!(n.version>E.row.version))return;if(E.dirty||E.saving){E.conflict=true;if(S.view==='estimate')render()}else estOpen(E.bidId)}
 window.addEventListener('beforeunload',e=>{if(S.est&&(S.est.dirty||S.est.saving)){estSave();e.preventDefault();e.returnValue=''}});
 
 /* ---------- editing context (the estimate, or a template in the codebook) ---------- */
@@ -6442,7 +6443,12 @@ function estCbRow(k,src,it,ctx){if(k==='activity'){const a=clone(src);a.id=newId
 async function epToCodebook(p,k){const ec=EC();const src=epGet(ec.root,p);if(!src)return;const ctx=ec.ctx;
   try{const it=k==='activity'?epGet(ec.root,p.split('.acts.')[0]):null;const row=estCbRow(k,src,it,ctx);
     await run(sb.from('codebook').insert(row));await loadTable('codebook');toast(`Saved to the ${k==='activity'?'Activities':'Bid items'} codebook`)}catch(e){toast(cbErr(e))}}
-async function estPush(field){const E=S.est;const R=estCalc(E.data);try{await run(sb.from('bids').update({[field]:r2(R.total)}).eq('id',E.bidId));await loadTable('bids');toast(`Bid total ${money(R.total)} sent to the bid`)}catch(e){toast(errMsg(e))}}
+// write part numbers to the bid; base parts add up to the bid's amounts
+async function partPush(b,p,patch,multi,key){const r=clone(rfqOf(b));const P=r.parts||[];if(p){const x=P.find(y=>y.id===p.id);if(x)Object.assign(x,patch)}
+  if(multi)Object.entries(multi).forEach(([id,v])=>{const x=P.find(y=>y.id===id);if(x)x[key]=v});const tmp={...b,rfq:r};partsSync(tmp);
+  await run(sb.from('bids').update({rfq:r,amount_with:tmp.amount_with,amount_without:tmp.amount_without}).eq('id',b.id));b.rfq=r;b.amount_with=tmp.amount_with;b.amount_without=tmp.amount_without;await loadTable('bids')}
+async function partsTotals(b){const out={};bParts(b).forEach(p=>{const e=estOf(b.id,p.id);if(e)out[p.id]=r2(+e.total_price||0)});if(S.est&&S.est.bidId===b.id&&S.est.data)out[S.est.part||'']=r2(estCalc(S.est.data).total);return out}
+async function estPush(field){const E=S.est;const R=estCalc(E.data);{const b=byId(S.bids,E.bidId);const p=b&&partOf(b,E.part);if(p){await partPush(b,p,{[field==='amount_with'?'aw':'ao']:r2(R.total)});toast(`${p.name} total ${money(R.total)} sent to the bid${p.alt?' (alternate, not in the total)':''}`);return}}try{await run(sb.from('bids').update({[field]:r2(R.total)}).eq('id',E.bidId));await loadTable('bids');toast(`Bid total ${money(R.total)} sent to the bid`)}catch(e){toast(errMsg(e))}}
 /* ---- Reports & exports: bid item cost breakdown, Foundation accounting CSV ---- */
 function estxModal(){const x=M;const E=S.est;const R=estCalc(E.data);const calc=E.data.items.reduce((s,it,i)=>s+(it.alt?0:(R.items[i].q?R.items[i].calcUnit*R.items[i].q:R.items[i].price)),0);const bal=E.data.items.reduce((s,it,i)=>s+(it.alt?0:R.items[i].price),0);
   const rb=(v,l,amt)=>`<label class="estx-r"><input type="radio" name="estx-price" data-estx="price" value="${v}"${x.price===v?' checked':''}> ${l} <b>${money2(amt)}</b></label>`;
@@ -6554,7 +6560,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   if(!a.startsWith('est-')&&!a.startsWith('ep-'))return;const ec=EC();const p=t.dataset.p;
   if(S.epArm&&!(a==='ep-del'&&p===S.epArm)){S.epArm=null}
   switch(a){
-    case 'est-open':S.estFrom='pipeline';estOpen(t.dataset.id||(M&&M.draft&&M.draft.id),'pipeline');break;
+    case 'est-open':S.estFrom='pipeline';estOpen(t.dataset.id||(M&&M.draft&&M.draft.id),'pipeline',t.dataset.part||'');break;
     case 'est-back':{const id=S.estBid;const E0=S.est;estSave();if(E0&&E0.tpl){S.view='estimates';S.estsTab='tpl';render();break}if(S.estFrom==='estimates'){S.view='estimates';render();break}S.view='pipeline';render();if(id&&byId(S.bids,id))openBid(id);break}
     case 'est-create':if(t.dataset.v==='pe'){estCreate('blank').then(()=>{if(S.est&&S.est.row)peeOpen()});break}if(t.dataset.v==='copy')estCreate('copy',$('#est-copysrc')?.value);else if(t.dataset.v==='tpl')estCreate('tpl',$('#est-tplsrc')?.value);else estCreate(t.dataset.v);break;
     case 'est-tab':{const was=S.est.tab;S.est.tab=t.dataset.v;render();if(was==='setup'&&t.dataset.v!=='setup'&&!EC().ro&&(qaNeeded()||simFind(S.est.data).length))setupReview();break}
@@ -6949,24 +6955,40 @@ function propRows(d,R,P){const base=d.items.map((it,i)=>({it,x:R.items[i]})).fil
   const groups=(d.sections||[]).map(s=>{const items=base.filter(o=>o.it.sec===s.id);return {name:s.name||'General',items,total:items.reduce((a,o)=>a+o.x.price,0)}}).filter(g=>g.items.length);
   if(R.gc){const nm=d.markup.gcName||'General conditions';groups.unshift({name:nm,items:[{it:{code:'',desc:nm,qty:1,unit:'LS'},x:{price:R.gc,unitPrice:R.gc,q:1}}],total:R.gc})}
   return {total:R.gross,groups}}
+// the other parts' estimates, for a combined proposal (loaded once per opening)
+function propPeers(b){const E=S.est;if(!E||E.peers||E.peersLoading)return E&&E.peers;E.peersLoading=true;
+  run(sb.from('estimates').select('part,data').eq('bid_id',b.id)).then(rows=>{const o={};(rows||[]).forEach(r=>{if((r.part||'')!==(E.part||''))o[r.part||'']=estNorm(r.data)});E.peers=o;E.peersLoading=false;if(S.est===E&&S.view==='estimate')render()}).catch(e=>{E.peersLoading=false;E.peers={};toast(errMsg(e))});return null}
 function propPaper(d,R,b,P){const L=propLib();const co=S.settings.general?.companyName||CFG.companyName||'';const logo=BRAND.loginLogo||'';
-  const to=P.to.map(id=>byId(S.clients,id)).filter(Boolean);const PR=propRows(d,R,P);const GT=P.showDur||P.showGantt?ganttCalc(d,R):{total:0};const alts=d.items.map((it,i)=>({it,x:R.items[i]})).filter(o=>o.it.alt);propNums(P,PR,alts);
+  const to=P.to.map(id=>byId(S.clients,id)).filter(Boolean);const GT=P.showDur||P.showGantt?ganttCalc(d,R):{total:0};
   const list=(arr,extra)=>{const all=[...arr,...propLines(extra)];return all.length?`<ul>${all.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''};
   const UP=P.showQty&&!P.hideUnit;const NQ=(P.showQty?2:0)+(UP?1:0);
+  const priced=(d,R,totLabel)=>{const PR=propRows(d,R,P);const alts=d.items.map((it,i)=>({it,x:R.items[i]})).filter(o=>o.it.alt);propNums(P,PR,alts);
   const table=P.format==='total'?`<table class="pp-t"><tbody><tr class="pp-grand"><td>Lump sum — ${esc((d.sections||[]).filter(s=>d.items.some(i=>!i.alt&&i.sec===s.id)).map(s=>s.name).join(', ')||'site work as described')}</td><td class="r">${money2(PR.total)}</td></tr></tbody></table>`
     :P.format==='scope'?`<table class="pp-t"><thead><tr><th>Scope</th><th class="r">Amount</th></tr></thead><tbody>${PR.groups.map(g=>`<tr><td>${esc(g.name)}</td><td class="r">${money2(g.total)}</td></tr>`).join('')}</tbody><tfoot><tr class="pp-grand"><td>Total base bid</td><td class="r">${money2(PR.total)}</td></tr></tfoot></table>`
     :`<table class="pp-t"><thead><tr><th>Item</th><th>Description</th>${P.showQty?'<th class="r">Qty</th><th>Unit</th>':''}${UP?'<th class="r">Unit price</th>':''}<th class="r">${P.hideExt?'':'Amount'}</th></tr></thead><tbody>
       ${PR.groups.map(g=>`${PR.groups.length>1||g.name!=='General'?`<tr class="pp-g"><td colspan="${3+NQ}">${esc(g.name)}</td></tr>`:''}${g.items.map(o=>`<tr><td>${esc(o.no??o.it.code)}</td><td>${esc(o.it.desc)}</td>${P.showQty?`<td class="r">${qtyFmt(o.it.qty)}</td><td>${esc(o.it.unit||'')}</td>`:''}${UP?`<td class="r">${o.x.q?money2(o.x.unitPrice):''}</td>`:''}<td class="r">${P.hideExt?'':money2(o.x.price)}</td></tr>`).join('')}
         ${P.subtotals&&PR.groups.length>1?`<tr class="pp-sub"><td></td><td>${esc(g.name)} subtotal</td>${'<td></td>'.repeat(NQ)}<td class="r">${money2(g.total)}</td></tr>`:''}`).join('')}</tbody>
-      <tfoot><tr class="pp-grand"><td></td><td>Total base bid</td>${'<td></td>'.repeat(NQ)}<td class="r">${money2(PR.total)}</td></tr></tfoot></table>`;
+      <tfoot><tr class="pp-grand"><td></td><td>${esc(totLabel||'Total base bid')}</td>${'<td></td>'.repeat(NQ)}<td class="r">${money2(PR.total)}</td></tr></tfoot></table>`;
+    return {table:totLabel&&P.format==='scope'?table.replace('>Total base bid<',`>${esc(totLabel)}<`):table,PR,alts}};
+  // parts (East / West…): its own proposal per part, or one proposal with every part when the bid says so
+  const BP=bParts(b);const curP=(S.est&&S.est.part)||'';const one=BP.length&&rfqOf(b).partsOne;const peers=one?propPeers(b):null;
+  let table,alts,PR;const partAlts=[];
+  if(one){const base=[],secs=[];BP.forEach(p=>{const pd=p.id===curP?d:peers&&peers[p.id];if(!pd){secs.push(`<h3 class="pp-part">${esc(p.name||'Part')}</h3><p class="pp-dim">${peers?'No estimate for this part yet.':'Loading…'}</p>`);return}
+      const pR=p.id===curP?R:estCalc(pd);if(p.alt){partAlts.push({p,total:pR.total});return}const o=priced(pd,pR,`${p.name||'Part'} total`);base.push({p,total:o.PR.total});
+      secs.push(`<h3 class="pp-part">${esc(p.name||'Part')}</h3>${o.table}${o.alts.length?`<table class="pp-t"><tbody>${o.alts.map(a=>`<tr><td>${esc(a.no??a.it.code)}</td><td>${esc(a.it.desc)} <span class="pp-dim">(alternate)</span></td><td class="r">${a.x.price<0?'Deduct ':'Add '}${money2(Math.abs(a.x.price))}</td></tr>`).join('')}</tbody></table>`:''}`)});
+    const sum=base.reduce((a,o)=>a+o.total,0);
+    table=`${secs.join('')}<h3 class="pp-part">Summary</h3><table class="pp-t"><tbody>${base.map(o=>`<tr><td>${esc(o.p.name||'Part')}</td><td class="r">${money2(o.total)}</td></tr>`).join('')}</tbody><tfoot><tr class="pp-grand"><td>Total base bid</td><td class="r">${money2(sum)}</td></tr></tfoot></table>`;alts=[];PR={total:sum}}
+  else{const o=priced(d,R);table=o.table;alts=o.alts;PR=o.PR}
+  const projName=BP.length&&!one?bidTitle(b,curP):b.name;
   return `<div class="pp" id="prop-paper"><div class="pp-head">${logo?`<img src="${esc(logo)}" alt="" class="pp-logo">`:`<div class="pp-co">${esc(co)}</div>`}<div class="pp-lh">${propLines(L.letterhead).map(esc).join('<br>')}</div></div>
     <h1 class="pp-title">Proposal</h1>
-    <div class="pp-meta"><div><span>Project</span><b>${esc(b.name)}</b>${b.location?`<div>${esc(b.location)}</div>`:''}</div><div><span>Date</span><b>${fmtDate(P.date)}</b></div>
+    <div class="pp-meta"><div><span>Project</span><b>${esc(projName)}</b>${b.location?`<div>${esc(b.location)}</div>`:''}</div><div><span>Date</span><b>${fmtDate(P.date)}</b></div>
       <div><span>To</span>${to.length?to.map(c=>`<b>${esc(c.company)}</b>${(b.client_contacts||{})[c.id]?`<div>Attn: ${esc(b.client_contacts[c.id])}</div>`:''}`).join(''):'<b>—</b>'}</div><div><span>Bid date</span><b>${fmtDate(b.due_date)}</b></div></div>
     ${P.intro?`<p>${esc(P.intro)}</p>`:''}${P.basis?`<p class="pp-basis"><b>Basis:</b> ${esc(P.basis)}</p>`:''}
     ${P.showDur&&GT.total?`<p class="pp-basis"><b>Schedule:</b> approximately ${ganttWeeksText(GT)}${GT.hasStart?`, ${fmtDate(GT.startDate)} to ${fmtDate(GT.finishDate)}`:' from notice to proceed'}, weather permitting.</p>`:''}
     <h2>Pricing</h2>${table}
     ${R.credits&&R.credits.length?propCredits(R):''}
+    ${partAlts.length?`<h2>Alternates</h2><table class="pp-t"><tbody>${partAlts.map(o=>`<tr><td>${esc(o.p.name||'Alternate')}</td><td class="r">${o.total<0?'Deduct ':'Add '}${money2(Math.abs(o.total))}</td></tr>`).join('')}</tbody></table>`:''}
     ${alts.length?`<h2>Alternates</h2><table class="pp-t"><tbody>${alts.map(o=>`<tr><td>${esc(o.no??o.it.code)}</td><td>${esc(o.it.desc)}${o.x.q&&P.format==='unit'?` <span class="pp-dim">(${qtyFmt(o.it.qty)} ${esc(o.it.unit||'')} @ ${money2(o.x.unitPrice)})</span>`:''}</td><td class="r">${o.x.price<0?'Deduct ':'Add '}${money2(Math.abs(o.x.price))}</td></tr>`).join('')}</tbody></table>`:''}
     ${P.showGantt&&GT.total?`<h2>Schedule</h2>${ganttPaper(d,R)}<p class="pp-dim" style="font-size:11px;margin:4px 0 0">${ganttWeeksText(GT)}. Working days only; durations are estimates.</p>`:''}
     ${P.incl.length||propLines(P.inclX).length?`<h2>Inclusions</h2>${list(P.incl,P.inclX)}`:''}
@@ -7064,6 +7086,9 @@ function propLibModal(){const x=M.draft;const ta=(k,l,h,rows=8)=>`<label class="
     <p class="hint">Changes apply to new proposals and add new choices to existing ones; lines already checked on a proposal stay as they are.</p></div>
   <div class="mfoot"><div><button class="btn" data-act="pr-libdefault">Reset to starter lists</button></div><div class="r"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="pr-libsave">Save library</button></div></div>`}
 async function propMarkSent(){const E=S.est;const b=byId(S.bids,E.bidId);const P=propData();const R=estCalc(E.data);if(!b||!P.to.length)return;
+  {const pt=partOf(b,E.part);if(pt){const key=b.use_for==='without'?'ao':'aw';const ids=bParts(b).map(x=>x.id);const tot=rfqOf(b).partsOne?await partsTotals(b):{[pt.id]:r2(R.total)};const up={};ids.forEach(id=>{if(tot[id]!=null)up[id]=tot[id]});
+    try{await partPush(b,null,null,up,key);const b2=byId(S.bids,b.id);const amt=b2.use_for==='without'?num(b2.amount_without):num(b2.amount_with);const cp={...(b2.client_proposals||{})};P.to.forEach(id=>{cp[id]={...(cp[id]||{}),status:'Sent',sent_date:P.date||todayStr()}});
+      await run(sb.from('bids').update({client_proposals:cp,proposal_status:'Sent',submitted_date:b2.submitted_date||P.date||todayStr()}).eq('id',b.id));await loadTable('bids');toast(`Marked sent to ${P.to.length} GC${P.to.length===1?'':'s'}. Bid total (base parts) ${money(amt||0)}`)}catch(e){toast(errMsg(e))}return}}
   const key=b.use_for==='without'?'amount_without':'amount_with';const cp={...(b.client_proposals||{})};
   P.to.forEach(id=>{cp[id]={...(cp[id]||{}),[key]:r2(R.total),status:'Sent',sent_date:P.date||todayStr()}});
   try{await run(sb.from('bids').update({client_proposals:cp,proposal_status:'Sent',[key]:r2(R.total),submitted_date:b.submitted_date||P.date||todayStr()}).eq('id',b.id));await loadTable('bids');toast(`Marked sent to ${P.to.length} GC${P.to.length===1?'':'s'} at ${money(R.total)}`)}catch(e){toast(errMsg(e))}}
@@ -7121,13 +7146,18 @@ function estAddSection(d,src,items,after){const s={id:newId(),code:estNextSecCod
 function estAddItem(d,secId,o={}){const it=estNewItem(d,{code:estNextItemCode(d,secId),sec:secId,qty:null,unit:'',...o});let at=-1;d.items.forEach((x,i)=>{if(x.sec===secId)at=i});d.items.splice(at<0?d.items.length:at+1,0,it);return it}
 
 /* ---------- open / create / save ---------- */
-async function estOpen(bidId,from){closeModal();S.view='estimate';S.estBid=bidId;const tab=S.est&&S.est.bidId===bidId?S.est.tab:'build';S.estFrom=from||S.estFrom||'pipeline';S.est={bidId,loading:true};S.ppUndo=[];render();window.scrollTo(0,0);
+// part switcher in the estimate header (East | West | Alt 1…); each part is its own estimate
+function estPartTabs(b,E){const P=bParts(b);if(!P.length||E.sbx)return '';const on=E.part||'';
+  return `<div class="pt-tabs est-pt">${P.map(p=>{const x=estOf(b.id,p.id);return `<button class="pt-tab${p.id===on?' on':''}${p.alt?' alt':''}" data-act="est-part" data-v="${esc(p.id)}" title="${x?'Bid total '+money(x.total_price):'No estimate yet'}">${esc(p.name||'Part')}${p.alt?' <small>alt</small>':''}${x?` <span class="pt-n">${money(x.total_price)}</span>`:' <span class="pt-n">—</span>'}</button>`}).join('')}</div>`}
+document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-act=est-part]');if(!t||!S.est)return;const E=S.est;const v=t.dataset.v||'';if(v===(E.part||''))return;
+  if(E.dirty)await estSave();if(E.ver){E.ver=null}await estOpen(E.bidId,S.estFrom,v)});
+async function estOpen(bidId,from,part){part=part??(S.est&&S.est.bidId===bidId?S.est.part||'':'');closeModal();S.view='estimate';S.estBid=bidId;const tab=S.est&&S.est.bidId===bidId&&(S.est.part||'')===part?S.est.tab:'build';S.estFrom=from||S.estFrom||'pipeline';S.est={bidId,part,loading:true};S.ppUndo=[];render();window.scrollTo(0,0);
   if(SBX_IDS.has(bidId)){const r=sbxAll()[bidId];if(!r){S.est={bidId,err:'That test estimate isn’t on this computer any more.'};render();return}
     S.est={bidId,sbx:true,row:r.data?{id:bidId,version:1,updated_at:r.updated,updated_by_name:myName()}:null,data:r.data?estNorm(r.data):null,sel:null,tab:tab||'build',dirty:false};if(S.est.data&&S.est.data.sections[0])S.est.sel={t:'sec',id:S.est.data.sections[0].id};sbxQMerge();render();return}
-  try{const {data,error}=await sb.from('estimates').select('*').eq('bid_id',bidId).maybeSingle();if(error)throw error;
-    S.est={bidId,row:data?{id:data.id,version:data.version,updated_at:data.updated_at,updated_by_name:data.updated_by_name}:null,data:data?estNorm(data.data):null,sel:null,tab:tab||'build',dirty:false};
+  try{const {data,error}=await sb.from('estimates').select('*').eq('bid_id',bidId).eq('part',part).maybeSingle();if(error)throw error;
+    S.est={bidId,part,row:data?{id:data.id,version:data.version,updated_at:data.updated_at,updated_by_name:data.updated_by_name}:null,data:data?estNorm(data.data):null,sel:null,tab:tab||'build',dirty:false};
     if(S.est.data&&S.est.data.sections[0])S.est.sel={t:'sec',id:S.est.data.sections[0].id}}
-  catch(e){S.est={bidId,err:/estimates|does not exist|schema cache/i.test(errMsg(e))?'missing':errMsg(e)}}render()}
+  catch(e){S.est={bidId,part,err:/estimates|does not exist|schema cache/i.test(errMsg(e))?'missing':errMsg(e)}}render()}
 function tplSecData(D,name){const sid=newId();return {sections:[{...(D.sec||{name}),id:sid,code:(D.sec&&D.sec.code)||'100'}],items:(D.items||[]).map(it=>({...it,sec:sid})),markup:D.markup,settings:D.settings}}
 function estFromTpl(tpl){const D=cbD(tpl);const d=estNorm(clone(tpl.book==='section'?tplSecData(D,tpl.description):(D.est||{})));
   const idm={};d.items.forEach(it=>{const nid=newId();idm[it.id]=nid;it.id=nid;it.acts.forEach(a=>{a.id=newId();a.res.forEach(r=>{r.id=newId();delete r.src})})});
@@ -7139,9 +7169,9 @@ async function estCreate(mode,src){const b=byId(S.bids,S.est.bidId);if(!b)return
     if(mode==='tpl'){const t=cbById(src);if(!t)throw new Error('Pick a master template.');d=estFromTpl(t)}
     if(mode==='peq'){if(!peFilled(b).length)throw new Error('No bid item quantities on this bid yet.');peqFill(d,b)}
     if(!d.sections.length)d.sections.push({id:newId(),code:'100',name:'General',notes:''});
-    const R=estCalc(d);const row={id:newId(),bid_id:b.id,data:d,version:1,total_cost:r2(R.cost),total_price:r2(R.total),updated_by_name:myName()};
+    const R=estCalc(d);const part=S.est.part||'';const row={id:newId(),bid_id:b.id,part,data:d,version:1,total_cost:r2(R.cost),total_price:r2(R.total),updated_by_name:myName()};
     const isSbx=!!S.est.sbx;if(isSbx){row.id=b.id;sbxPut(b.id,{data:d,total:r2(R.total)})}else await run(sb.from('estimates').insert(row));
-    S.est={sbx:isSbx,bidId:b.id,row:{id:row.id,version:1,updated_at:new Date().toISOString(),updated_by_name:myName()},data:d,sel:{t:'sec',id:d.sections[0].id},tab:'build',dirty:false};
+    S.est={sbx:isSbx,bidId:b.id,part,row:{id:row.id,version:1,updated_at:new Date().toISOString(),updated_by_name:myName()},data:d,sel:{t:'sec',id:d.sections[0].id},tab:'build',dirty:false};
     if(mode==='tpl'){S.est.qtyMode=true;S.est.open=new Set(d.sections.map(s=>s.id));estOpenSave()}
     loadEstIndex();render();if(S.twPending&&S.twPending.bidId===b.id)twPendingApply();if(mode==='peq')peqRenOpen()}catch(e){toast(errMsg(e))}}
 // a master or section template opened in the builder (saved back to the codebook)
@@ -7155,7 +7185,7 @@ async function estSave(){const E=S.est;if(!E||!E.row||!E.dirty||E.saving||E.conf
       await run(sb.from('codebook').update({data,cost:r2(R.cost),description:String(E.tplName||'').trim()||'Template'}).eq('id',E.tpl));E.row.updated_at=new Date().toISOString();E.row.updated_by_name=myName();clearTimeout(estSave._cb);estSave._cb=setTimeout(()=>loadTable('codebook'),800)}
     else{const rows=await run(sb.from('estimates').update({data:E.data,version:v+1,total_cost:r2(R.cost),total_price:r2(R.total),updated_by_name:myName()}).eq('id',E.row.id).eq('version',v).select('id,version,updated_at'));
       if(!rows||!rows.length){E.conflict=true;E.dirty=true}else{E.row.version=v+1;E.row.updated_at=rows[0].updated_at||new Date().toISOString();E.row.updated_by_name=myName();
-        const ix=estOf(E.bidId);if(ix)Object.assign(ix,{version:v+1,total_cost:r2(R.cost),total_price:r2(R.total),updated_at:E.row.updated_at,updated_by_name:myName()});if(E.data.pe&&typeof chSyncEst==='function')chSyncEst(E.bidId,E.data)}}}
+        const ix=estOf(E.bidId,E.part);if(ix)Object.assign(ix,{version:v+1,total_cost:r2(R.cost),total_price:r2(R.total),updated_at:E.row.updated_at,updated_by_name:myName()});if(E.data.pe&&typeof chSyncEst==='function')chSyncEst(E.bidId,E.data)}}}
   catch(e){E.dirty=true;E.saveErr=errMsg(e)}
   E.saving=false;if(E.conflict&&S.view==='estimate')render();else estStatus();if(E.dirty&&!E.conflict&&!E.saveErr)E._t=setTimeout(estSave,1200)}
 
@@ -7172,7 +7202,7 @@ function vEstimate(){const E=S.est;const tpl=!!(E&&E.tpl);const b=tpl?null:byId(
   if(!tabs.some(t=>t[0]===E.tab))E.tab='build';
   const kpi=(l,v,s,c)=>`<div class="est-kpi${c?' '+c:''}"><span>${l}</span><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
   const body=E.tab==='setup'?estSetupView(d,R,ro):E.tab==='info'?estInfoView(d,b||{},ro):E.tab==='ind'?estIndView(d,R,ro):E.tab==='prop'?estPropView(d,R,b,ro):E.tab==='res'?estResView(d,R):E.tab==='quotes'?estQuotesView(d,R,ro):E.tab==='gantt'?estGanttView(d,R,ro):E.tab==='sum'?estSumView(d,R,b||{},ro):E.tab==='bal'?estBalView(d,R,ro):E.tab==='cr'?estCrView(d,R,ro):estBuildView(d,R,ro);
-  const title=tpl?`<input class="field est-tplname" id="est-tplname" data-tplname value="${esc(E.tplName||'')}" placeholder="Template name"${ro?' disabled':''}>`:`<h1>${esc(b.name)}</h1>`;
+  const title=tpl?`<input class="field est-tplname" id="est-tplname" data-tplname value="${esc(E.tplName||'')}" placeholder="Template name"${ro?' disabled':''}>`:`<h1>${esc(b.name)}</h1>${estPartTabs(b,E)}`;
   const G=tpl?[['Build',['build','setup','res']],['Schedule',['ind']],['Pricing',['sum']]]:[['Project',['info']],['Build',['build','setup','res']],['Quotes',['quotes']],['Schedule',['ind','gantt']],['Pricing',['sum','bal','cr']],['Proposal',['prop']]];
   const tl=k=>({build:'Estimate',setup:'Bid item setup',res:'Resources',ind:'Schedule & indirects',gantt:'Gantt schedule',sum:tpl?'Default markup':'Markup & totals',bal:'Balance bid',cr:'Credits & deducts'})[k]||(tabs.find(t=>t[0]===k)||[])[1];
   const gOn=G.find(g=>g[1].includes(E.tab))||G[0];E.tabMem=E.tabMem||{};E.tabMem[gOn[0]]=E.tab;
@@ -7190,9 +7220,9 @@ function vEstimate(){const E=S.est;const tpl=!!(E&&E.tpl);const b=tpl?null:byId(
   ${ro&&!E.conflict?`<div class="notice">View only — ${tpl?'only admins change templates':'you’re not on this bid’s estimating team'}.</div>`:''}
   ${tpl?'<div class="notice est-tplnote">This is a template. It’s priced at today’s codebook rates; quantities here are “typical”. Estimates started from it get their own copy.</div>':''}
   ${body}${EST_PICK.html}<datalist id="cb-units">${CB_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>${estCtxMenu(d)}`}
-function estStartView(b,back){const work=canWork(b);const others=S.estIndex.filter(x=>x.bid_id!==b.id).map(x=>({x,b:byId(S.bids,x.bid_id)})).filter(o=>o.b).sort((p,q)=>String(q.x.updated_at).localeCompare(String(p.x.updated_at)));
+function estStartView(b,back){const work=canWork(b);const mp=(S.est&&S.est.part)||'';const others=S.estIndex.filter(x=>!(x.bid_id===b.id&&(x.part||'')===mp)).map(x=>({x,b:byId(S.bids,x.bid_id)})).filter(o=>o.b).sort((p,q)=>String(q.x.updated_at).localeCompare(String(p.x.updated_at)));
   const tpls=cbList('estimate').filter(t=>t.active!==false).sort((a,c)=>String(a.description).localeCompare(c.description));const sc=scopeItems(b);const BT=(b.rfq&&b.rfq.tpl)||(typeof rfqLS==='function'&&(rfqLS(b.id)||{}).tpl)||null;const sug=BT&&BT.est&&tpls.some(t=>t.id===BT.est)?BT.est:'';
-  return `<div class="head"><div>${back}<h1>Start the estimate</h1><p>${esc(b.name)}${b.location?' · '+esc(b.location):''}</p></div></div>
+  return `<div class="head"><div>${back}<h1>Start the estimate${mp?` – ${esc(partName(b,mp))}`:''}</h1><p>${esc(b.name)}${b.location?' · '+esc(b.location):''}</p>${estPartTabs(b,S.est||{})}</div></div>
     ${work?`<div class="est-start">
       <div class="est-opt"><b>From a master template</b><span>Sections, bid items, activities and production rates ready to go — then punch in your quantities.</span>
         <div class="est-copy"><select class="field" id="est-tplsrc"><option value="">${tpls.length?'Pick a template…':'No master templates yet'}</option>${tpls.map(t=>`<option value="${t.id}"${sug===t.id?' selected':''}>${esc(t.description)}</option>`).join('')}</select><button class="btn primary" data-act="est-create" data-v="tpl"${tpls.length?'':' disabled'}>Start</button></div>${sug?`<span class="small dim">Suggested by the “${esc(BT.name||'')}” bid template.</span>`:''}</div>
@@ -7201,7 +7231,7 @@ function estStartView(b,back){const work=canWork(b);const others=S.estIndex.filt
       <button class="est-opt" data-act="est-create" data-v="pe"><b>From a ProEstimate export</b><span>Bring in the pay items, activities and costs from a ProEstimate estimate export (.xls).</span></button>
       <button class="est-opt" data-act="est-create" data-v="blank"><b>Blank estimate</b><span>Start with one empty section.</span></button>
       <div class="est-opt"><b>Copy another estimate</b><span>Similar job? Start from its sections, items, activities and prices.</span>
-        <div class="est-copy"><select class="field" id="est-copysrc"><option value="">${others.length?'Pick a bid…':'No other estimates yet'}</option>${others.map(o=>`<option value="${o.x.id}">${esc(o.b.name)} — ${money(o.x.total_price)}</option>`).join('')}</select><button class="btn primary" data-act="est-create" data-v="copy"${others.length?'':' disabled'}>Copy</button></div></div></div>`
+        <div class="est-copy"><select class="field" id="est-copysrc"><option value="">${others.length?'Pick a bid…':'No other estimates yet'}</option>${others.map(o=>`<option value="${o.x.id}">${esc(bidTitle(o.b,o.x.part||''))} — ${money(o.x.total_price)}</option>`).join('')}</select><button class="btn primary" data-act="est-create" data-v="copy"${others.length?'':' disabled'}>Copy</button></div></div></div>`
     :'<div class="empty"><b>No estimate yet</b>The estimators on this bid start it.</div>'}`}
 
 /* ---------- build: outline (left) + sheet (right) ---------- */
@@ -7670,8 +7700,8 @@ function estsList(canNew){const q=(S.q.ests||'').trim().toLowerCase();let f=S.es
   const cols=[['#',''],['name','Project'],['loc','Location'],['gc','GC / client'],['due','Bid date'],['type','Bid type'],['est','Estimator'],['cost','Cost','r'],['amt','Bid amount','r'],['mgn','Margin','r'],['created','Created'],['upd','Updated'],['st','Status']];
   const th=cols.map(([k,l,c])=>k==='#'?'<th class="pe-rn"></th>':`<th class="${c||''}${so.k===k?' so':''}" data-estsort="${k}">${l}${so.k===k?(so.dir>0?' ▲':' ▼'):''}</th>`).join('');
   const d10=v=>v?fmtShort(String(v).slice(0,10)):'';let n=0;const mlabel=k=>{if(!/^\d{4}-\d{2}$/.test(k))return k;const [y,m]=k.split('-');return ['January','February','March','April','May','June','July','August','September','October','November','December'][+m-1]+' '+y};
-  const row=({x,b})=>{n++;const [sl,sc]=PE_ST(b);const vc=estVersOf(b.id).length;return `<tr class="pe-r st-${sc}" data-act="ests-open" data-id="${b.id}" data-estsctx="${b.id}"><td class="pe-rn">${n}</td>
-    <td class="pe-name">${esc(b.name)}${vc?` <span class="pe-vc" title="Saved copies of earlier versions">${vc}</span>`:''}</td><td class="pe-loc">${esc(b.location||'')}</td><td class="pe-gc">${esc((b.client_ids||[]).map(clientName).filter(Boolean).join(', '))}</td>
+  const row=({x,b})=>{n++;const [sl,sc]=PE_ST(b);const pt=x.part||'';const vc=estVersOf(b.id,pt).length;return `<tr class="pe-r st-${sc}" data-act="ests-open" data-id="${b.id}" data-part="${esc(pt)}" data-estsctx="${b.id}"><td class="pe-rn">${n}</td>
+    <td class="pe-name">${esc(b.name)}${pt?` <span class="pt-chip${(partOf(b,pt)||{}).alt?' alt':''}">${esc(partName(b,pt)||'Part')}</span>`:''}${vc?` <span class="pe-vc" title="Saved copies of earlier versions">${vc}</span>`:''}</td><td class="pe-loc">${esc(b.location||'')}</td><td class="pe-gc">${esc((b.client_ids||[]).map(clientName).filter(Boolean).join(', '))}</td>
     <td>${b.due_date?esc(fmtDate(b.due_date)):''}</td><td class="small">${esc(b.bid_type||'')}</td><td>${esc(estName(b.lead_estimator_id))}</td>
     <td class="r num">${money2(x.total_cost||0)}</td><td class="r num"><b>${money2(x.total_price||0)}</b></td><td class="r num">${num(x.total_price)?fmtN((x.total_price-x.total_cost)/x.total_price*100,1)+'%':''}</td>
     <td>${d10(x.created_at)}</td><td title="${esc(x.updated_by_name||'')}">${d10(x.updated_at)}</td><td class="pe-st ${sc}" title="${PE_ST(b)[2]?`Set by hand on this list only. The bid’s real status is ${esc(b.status||'')}.`:''}">${esc(sl)}${PE_ST(b)[2]?' <span class="pe-man">✎</span>':''}</td></tr>`};
@@ -7689,13 +7719,13 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
   if(t.dataset.act==='ests-f'){S.estsF=t.dataset.v;render();return}
   if(t.dataset.act==='ests-grp'){const c=S.estsColl||(S.estsColl=new Set());const v=t.dataset.v;c.has(v)?c.delete(v):c.add(v);try{localStorage.setItem('bp.estsColl',JSON.stringify([...c]))}catch(_){}render()}});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.estsgrp!=null){S.estsGroup=e.target.value==='none'?'':e.target.value;if(e.target.value==='none')S.estsGroup='none';render()}});
-document.addEventListener('contextmenu',e=>{const tr=e.target.closest&&e.target.closest('[data-estsctx]');if(!tr||e.shiftKey)return;const b=byId(S.bids,tr.dataset.estsctx);if(!b)return;e.preventDefault();e.stopImmediatePropagation();
+document.addEventListener('contextmenu',e=>{const tr=e.target.closest&&e.target.closest('[data-estsctx]');if(!tr||e.shiftKey)return;const b=byId(S.bids,tr.dataset.estsctx);if(!b)return;const pt=tr.dataset.part||'';e.preventDefault();e.stopImmediatePropagation();
   const X=e.clientX,Y=e.clientY;const cur=b.rfq&&b.rfq.estLabel;
   const setL=async k=>{const r={...rfqOf(b)};if(k)r.estLabel=k;else delete r.estLabel;const old=b.rfq;b.rfq=r;render();try{await run(sb.from('bids').update({rfq:r}).eq('id',b.id))}catch(err){b.rfq=old;render();toast(errMsg(err))}};
-  actmOpen(X,Y,[['📂','Open estimate',()=>estOpen(b.id,'estimates')],['📋','Open the bid',()=>openBid(b.id)],
+  actmOpen(X,Y,[['📂','Open estimate',()=>estOpen(b.id,'estimates',pt)],['📋','Open the bid',()=>openBid(b.id)],
     ...(canWork(b)?[['🏷','Status on this list ▸',()=>setTimeout(()=>actmOpen(X+30,Y+30,[...PE_LABELS.map(([k,l])=>[cur===k?'✓':'•',l,()=>setL(k)]),null,[cur?'↺':'✓',`Automatic (${PE_AUTO(b)[0]})`,()=>setL(null)]]),0)]]:[]),
-    ...(canWork(b)&&can('estimates','edit')?[['⧉','Revise (keep a copy, start a revision)',()=>estOpen(b.id,'estimates').then(()=>{if(S.est&&S.est.bidId===b.id&&S.est.data)estRevOpen(b.id)})]]:[]),
-    ...(isAdmin()?[null,['🗑','Delete estimate…',()=>{M={kind:'estdel',bidId:b.id,ok:''};showModal();setTimeout(()=>$('#estdel-ok')?.focus(),0)},'danger']]:[])])});
+    ...(canWork(b)&&can('estimates','edit')?[['⧉','Revise (keep a copy, start a revision)',()=>estOpen(b.id,'estimates',pt).then(()=>{if(S.est&&S.est.bidId===b.id&&S.est.data)estRevOpen(b.id)})]]:[]),
+    ...(isAdmin()?[null,['🗑','Delete estimate…',()=>{M={kind:'estdel',bidId:b.id,part:pt,ok:''};showModal();setTimeout(()=>$('#estdel-ok')?.focus(),0)},'danger']]:[])])});
 function tplSettingsText(e){const m=e.markup||{};const s=e.settings||{};const bits=[];if(s.sched)bits.push(s.sched.name);
   bits.push(m.mode==='type'?'markup by cost type':`${fmtN(num(m.oh)||0,1)}% OH / ${fmtN(num(m.profit)||0,1)}% MU`);if(num(m.bond))bits.push(`${fmtN(m.bond,2)}% bond`);
   if((e.ind||[]).length)bits.push(`${e.ind.length} indirect${e.ind.length===1?'':'s'}`);if(m.spreadInd==='lump')bits.push('GC line');else if(m.spreadInd==='sub')bits.push('indirects on sub items');else if(m.spreadInd==='split')bits.push('indirects split self/sub');else if(m.spreadInd==='select'||m.spreadMu==='select')bits.push('picked items carry');else if(m.spreadMu==='manual')bits.push('unbalanced');return esc(bits.join(' · '))}
@@ -7786,7 +7816,7 @@ document.addEventListener('click',e=>{
     case 'esttpl-save':estTplSave();break;
     case 'est-revs':estRevOpen(S.est.bidId);break;
     case 'ests-revise':{const id=t.dataset.id;estOpen(id,'estimates').then(()=>{if(S.est&&S.est.bidId===id&&S.est.data)estRevOpen(id)});break}
-    case 'ests-del':M={kind:'estdel',bidId:t.dataset.id,ok:''};showModal();setTimeout(()=>$('#estdel-ok')?.focus(),0);break;
+    case 'ests-del':M={kind:'estdel',bidId:t.dataset.id,part:t.dataset.part||'',ok:''};showModal();setTimeout(()=>$('#estdel-ok')?.focus(),0);break;
     case 'estdel-go':estDelGo();break;
     case 'estrev-start':estRevStart();break;
     case 'estrev-view':estRevView(t.dataset.id);break;
@@ -7794,7 +7824,7 @@ document.addEventListener('click',e=>{
     case 'est-verback':estOpen(S.est.bidId);break;
     case 'est-verrestore':{if(!S.est.ver)break;if(!S.est.armR){S.est.armR=true;render();break}estRevRestore();break}
     case 'ests-tab':{const v=t.dataset.v;if(v==='set')S.view='settings';else if(v==='tw'){S.view='tw';if(S.twr&&S.twr.pop&&!S.twr.pop.closed)S.twr.pop.close();S.tw=null;S.twr=null;S.twBid=null}else if(v==='cb'||v==='scopes')S.view=v;else{S.estsTab=v;S.view='estimates'}render();window.scrollTo(0,0);break}
-    case 'ests-open':estOpen(t.dataset.id,'estimates');break;
+    case 'ests-open':estOpen(t.dataset.id,'estimates',t.dataset.part||'');break;
     case 'ests-opentpl':S.estFrom='estimates';estOpenTpl(t.dataset.id);break;
     case 'ests-newtpl':estNewTpl(t.dataset.v);break;
     case 'ests-new':M={kind:'estnew',mode:S.bids.some(b=>!b.archived_at&&!DECIDED.includes(b.status)&&canWork(b)&&!estOf(b.id))?'existing':'new',bidId:'',name:'',location:'',client:'',due:'',type:'Hard bid',start:cbList('estimate').length?'tpl':'blank',src:cbList('estimate')[0]?.id||''};showModal();break;
@@ -7923,7 +7953,7 @@ function estSumView(d,R,b,ro){const m=d.markup;const p='markup';const dis=ro?' d
     <div class="fg" style="margin-top:12px"><label class="f s4">How markup gets into the unit prices<select class="field" data-ep="${p}.spreadMu"${dis}>${[['cost','Each item carries its own share (by cost)'],['select','Carried only by the items I pick'],['manual','Adjust items by hand (unbalanced bid)']].map(([k,l])=>`<option value="${k}"${sm===k?' selected':''}>${l}</option>`).join('')}</select></label></div>
     ${sm==='select'?estCarryList(d,R,ro):''}${manual}
     <p class="hint">Sales tax is part of material cost. Bond is on everything above it. Retainage doesn’t change the price — it’s what the GC holds until closeout. Indirects and how they spread are on the Schedule & indirects tab.</p></div>
-    ${ro||tpl?'':`<div class="panel pad" style="margin-top:14px"><b>Send to the bid</b><p class="small dim" style="margin:4px 0 10px">Puts the base bid total into the bid’s proposal amount.</p><div class="adders" style="margin:0"><button class="btn primary sm" data-act="est-push" data-v="amount_with">Base — with site improvements</button><button class="btn sm" data-act="est-push" data-v="amount_without">Base — without</button></div>
+    ${ro||tpl?'':`<div class="panel pad" style="margin-top:14px"><b>Send to the bid</b><p class="small dim" style="margin:4px 0 10px">${(()=>{const b0=byId(S.bids,S.est.bidId);const p=b0&&partOf(b0,S.est.part);return p?`Puts this estimate’s total on the <b>${esc(p.name)}</b> line of the bid.${p.alt?' It’s an alternate, so it’s listed but not added to the base bid total.':' The bid’s number is the total of its base parts.'}`:'Puts the base bid total into the bid’s proposal amount.'})()}</p><div class="adders" style="margin:0"><button class="btn primary sm" data-act="est-push" data-v="amount_with">Base — with site improvements</button><button class="btn sm" data-act="est-push" data-v="amount_without">Base — without</button></div>
       <p class="hint">Now on the bid: with ${money(num(b.amount_with))} · without ${money(num(b.amount_without))}</p></div>`}${estFuelPanel(d,R,ro)}</div>
   <div class="sec"><div class="sec-h"><h2>Totals</h2><span>Base bid</span></div><div class="panel pad est-sum"><div class="list">
     ${COST_KEYS.filter(k=>R.c[k]).map(k=>line(COST_LABEL[k],money2(R.c[k]),'',k==='labor'&&R.ot?`incl. ${money(R.ot)} overtime`:'')).join('')}${R.c.tax?line('Sales tax',money2(R.c.tax),'',`${fmtN(m.tax,2)}% on taxable materials`):''}
@@ -8359,6 +8389,10 @@ document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='simchec
 
 function estBidBlock(b,work){if(b._new||!['admin','estimator','board'].includes(role()))return '';const x=estOf(b.id);
   if(S.estMissing)return `<fieldset><legend>Estimate</legend><p class="hint" style="margin:0">Estimates need a one-time database update (update-14-estimates.sql).</p></fieldset>`;
+  const P=bParts(b);if(P.length)return `<fieldset><legend>Estimates by part</legend><table class="team-t pt-est"><thead><tr><th>Part</th><th class="r">Cost</th><th class="r">Bid total</th><th class="r">Margin</th><th></th></tr></thead><tbody>
+    ${P.map(p=>{const e=estOf(b.id,p.id);return `<tr><td><b>${esc(p.name||'Part')}</b>${p.alt?' <span class="pt-chip alt">alternate</span>':''}</td><td class="r num">${e?money(e.total_cost):''}</td><td class="r num">${e?`<b>${money(e.total_price)}</b>`:''}</td><td class="r num">${e&&num(e.total_price)?fmtN((e.total_price-e.total_cost)/e.total_price*100,1)+'%':''}</td>
+      <td class="r">${e?`<button class="btn sm primary" data-act="est-open" data-id="${b.id}" data-part="${esc(p.id)}">Open</button>`:work?`<button class="btn sm" data-act="est-open" data-id="${b.id}" data-part="${esc(p.id)}">Start</button>`:'<span class="dim small">Not started</span>'}</td></tr>`}).join('')}</tbody></table>
+    <p class="hint">Each part has its own estimate. Quotes are shared by the whole bid. Opening an estimate closes this window — save your changes here first.</p></fieldset>`;
   return `<fieldset><legend>Estimate</legend>${can('estimates')?`<div class="adders" style="margin:0 0 8px"><button class="btn sm" data-act="tw-open" data-id="${b.id}">⛰ Takeoff</button></div>`:''}${x?`<div class="est-bidblock"><div class="est-isum"><div><span>Cost</span><b>${money(x.total_cost)}</b></div><div><span>Bid total</span><b>${money(x.total_price)}</b></div><div><span>Margin</span><b>${num(x.total_price)?fmtN((x.total_price-x.total_cost)/x.total_price*100,1)+'%':'—'}</b></div></div>
     <div><button class="btn primary" data-act="est-open" data-id="${b.id}">Open estimate</button><div class="dim small" style="margin-top:4px">Updated ${x.updated_at?new Date(x.updated_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}${x.updated_by_name?' by '+esc(x.updated_by_name):''}</div></div></div>`
     :`<div class="est-bidblock"><p class="dim small" style="margin:0">No estimate yet. Build it from bid items, activities, crews and your codebook prices.</p>${work?`<button class="btn primary" data-act="est-open" data-id="${b.id}">Start estimate</button>`:''}</div>`}
@@ -8636,7 +8670,7 @@ function fmtModal(){const type=M.type;const F=M.fmt;const fields=ACCT_FIELDS[typ
   <div class="mfoot"><div></div><div class="r"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="fmt-save">Save format</button></div></div>`}
 
 /* ---------- won bid → job budget straight from the estimate ---------- */
-async function estBudgetLines(bidId){const {data,error}=await sb.from('estimates').select('data').eq('bid_id',bidId).maybeSingle();if(error)throw error;if(!data)return null;
+async function estBudgetLines(bidId){const {data,error}=await sb.from('estimates').select('data').eq('bid_id',bidId).eq('part','').maybeSingle();if(error)throw error;if(!data)return null;
   const d=estNorm(data.data);const R=estCalc(d);const out=[];let sort=0;
   d.items.forEach((it,i)=>{if(it.alt)return;const x=R.items[i];const c=x.c;
     const v={labor:r2a(c.labor),equipment:r2a(c.equipment),materials:r2a(c.material+c.tax),subcontract:r2a(c.sub),other:r2a(c.trucking+c.other+x.ind)};
@@ -15378,12 +15412,70 @@ const PEQ_COLS=['Sort Code','Pay Item','Cost Code','Pay Item Description','Quant
 const peSheet=()=>{const v=S.settings.pe_sheet;return v&&Array.isArray(v.items)?v.items:[]};
 const peCats=()=>{const seen=[];peSheet().forEach(x=>{if(x.g&&!seen.includes(x.g))seen.push(x.g)});return seen};
 const peCanEdit=()=>isAdmin()||canAssign();
-const peQ=b=>{const r=rfqOf(b);if(!r.peq||typeof r.peq!=='object')r.peq={};return r.peq};
+/* ---- bid parts: one bid (same GC, due date, quotes) with its own quantity sheet + estimate per part, e.g. East / West.
+   rfq.parts=[{id,name,alt,aw,ao,lost}]. Part id '' is the bid's own sheet (rfq.peq…) and estimate (estimates.part ''),
+   so bids without parts work exactly as before. Other parts keep their sheet in rfq.pq[id].
+   Base parts add up to the bid's numbers (pipeline, dashboard); alternates only list their price. */
+const bParts=b=>{const r=b&&b.rfq&&typeof b.rfq==='object'?b.rfq:null;return r&&Array.isArray(r.parts)?r.parts:[]};
+const partOf=(b,id)=>bParts(b).find(p=>p.id===(id||''));
+const partName=(b,id)=>{const p=partOf(b,id);return p?(p.name||'Part'):''};
+const partAmt=(b,p)=>pick(b,num(p.aw),num(p.ao));
+let PART_AT=null;function inPart(p,fn){const o=PART_AT;PART_AT=p||'';try{return fn()}finally{PART_AT=o}}
+function curPart(b){if(PART_AT!=null)return PART_AT;if(!b)return '';if(M&&M.peq&&M.draft&&M.draft.id===b.id)return M.peq.part||'';if(S.est&&S.est.bidId===b.id)return S.est.part||'';return ''}
+function peR(b,p){const r=rfqOf(b);p=p??curPart(b);if(!p)return r;if(!r.pq||typeof r.pq!=='object')r.pq={};if(!r.pq[p]||typeof r.pq[p]!=='object')r.pq[p]={};return r.pq[p]}
+// base parts add up to the bid's numbers; alternates never count
+function partsSync(b){const P=bParts(b);if(!P.length)return;const base=P.filter(p=>!p.alt);
+  const sum=k=>{const v=base.map(p=>num(p[k])).filter(v=>v!=null);return v.length?r2(v.reduce((a,c)=>a+c,0)):null};b.amount_without=sum('ao');b.amount_with=sum('aw')}
+// won $ when the GC only takes some of the parts
+const partsWon=b=>{const base=bParts(b).filter(p=>!p.alt&&!p.lost);return r2(base.reduce((a,p)=>a+(partAmt(b,p)||0),0))};
+const bidTitle=(b,part)=>part?`${b.name} – ${partName(b,part)}`:b.name;
+// split a bid into parts: the sheet/estimate it has now becomes the first part (id '')
+function ptAdd(b,name,alt,first){const r=rfqOf(b);if(!Array.isArray(r.parts)||!r.parts.length)r.parts=[{id:'',name:String(first||'').trim()||'Part 1',alt:false,ao:num(b.amount_without),aw:num(b.amount_with)}];
+  const p={id:'p'+newId().replace(/-/g,'').slice(0,10),name:String(name||'').trim()||`Part ${r.parts.length+1}`,alt:!!alt,ao:null,aw:null};r.parts.push(p);partsSync(b);return p}
+function ptRemove(b,id){const r=rfqOf(b);if(!id)return 'The first part holds the bid’s original sheet and estimate. Rename it instead.';
+  if(estOf(b.id,id))return `“${partName(b,id)}” has an estimate. Delete that estimate first (Estimates → right-click it → Delete estimate).`;
+  r.parts=bParts(b).filter(p=>p.id!==id);if(r.pq)delete r.pq[id];if(r.parts.length<2&&!estsOf(b.id).some(e=>e.part)){const only=r.parts[0];delete r.parts;delete r.partsOne;if(only){b.amount_without=num(only.ao);b.amount_with=num(only.aw)}}else partsSync(b);return ''}
+// "Our number" when the bid has parts: a number per part; base parts add up, alternates are listed only
+function partsNumbersHtml(b,work){const P=bParts(b);const d=work?'':' disabled';const hasW=P.some(p=>num(p.aw)!=null)||M.showWith;const won=b.status==='Awarded';const r=rfqOf(b);
+  const tot=k=>{const v=P.filter(p=>!p.alt).map(p=>num(p[k])).filter(v=>v!=null);return v.length?v.reduce((a,c)=>a+c,0):null};
+  const box=(p,k)=>`<input type="number" step="0.01" min="0" class="field" data-pn="${esc(p.id)}.${k}" data-commit value="${esc(p[k]??'')}" placeholder="$0.00"${d}>`;
+  const rows=P.map(p=>`<tr class="${p.alt?'pt-alt':''}${won&&!p.alt&&p.lost?' pt-lost':''}"><td><input class="field" data-pn="${esc(p.id)}.name" value="${esc(p.name||'')}" placeholder="Part name"${d}></td>
+    <td><select class="field" data-pn="${esc(p.id)}.alt"${d}><option value="">Base bid</option><option value="1"${p.alt?' selected':''}>Alternate</option></select></td>
+    <td>${box(p,'ao')}</td>${hasW?`<td>${box(p,'aw')}</td>`:''}${won?`<td>${p.alt?'<span class="dim small">—</span>':`<label class="check"><input type="checkbox" data-pn="${esc(p.id)}.won"${p.lost?'':' checked'}${d}> Awarded</label>`}</td>`:''}
+    <td>${work&&p.id?`<button class="rm" data-act="pt-rm" data-v="${esc(p.id)}" title="Remove this part" aria-label="Remove">×</button>`:''}</td></tr>`).join('');
+  const alts=P.filter(p=>p.alt);const both=tot('aw')!=null&&tot('ao')!=null;
+  return `<fieldset><legend>Our number — by part</legend><table class="team-t pt-num"><thead><tr><th>Part</th><th>Counts as</th><th>${hasW?'Without site impr.':'Number'}</th>${hasW?'<th>With site impr.</th>':''}${won?'<th>Award</th>':''}<th></th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="2"><b>Base bid total</b> <span class="dim small">(${P.filter(p=>!p.alt).length} part${P.filter(p=>!p.alt).length===1?'':'s'}, what the pipeline and dashboard show)</span></td><td class="num"><b>${tot('ao')!=null?money2(tot('ao')):'—'}</b></td>${hasW?`<td class="num"><b>${tot('aw')!=null?money2(tot('aw')):'—'}</b></td>`:''}${won?`<td class="num">${P.some(p=>!p.alt&&p.lost)?`Won <b>${money2(partsWon(b))}</b>`:''}</td>`:''}<td></td></tr></tfoot></table>
+    <div class="adders" style="margin-top:8px">${work?`<button class="btn sm ghost" data-act="pt-addrow">+ Add part</button>${hasW?'':'<button class="btn sm ghost" data-act="with-add">+ Add a number with site improvements</button>'}`:''}
+      <label class="check"><input type="checkbox" data-pn="_.one"${r.partsOne?' checked':''}${d}> Combine the parts into one proposal</label></div>
+    ${both?`<div class="radio" style="margin-top:8px"><span class="small dim">Use for dashboard totals:</span> <label><input type="radio" name="usefor" data-bf="use_for" value="without"${b.use_for!=='with'?' checked':''}${DIS()}> Without site improvements</label> <label><input type="radio" name="usefor" data-bf="use_for" value="with"${b.use_for==='with'?' checked':''}${DIS()}> With</label></div>`:''}
+    <p class="hint">Press Enter (or click away) to save a number. ${alts.length?`Alternates (${alts.map(p=>esc(p.name||'Part')).join(', ')}) are listed with their price and never count toward the total. `:''}${r.partsOne?'One proposal lists every part and the base bid total.':'Each part gets its own proposal. Tick the box to send one proposal with every part.'}${won?' Untick a part the GC didn’t award and the won amount drops to the parts you got.':''}</p></fieldset>`}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.pn==null||!M||M.kind!=='bid'||!canWork(M.draft))return;const b=M.draft;const [id,k]=t.dataset.pn.split('.');
+  if(id==='_'&&k==='one'){rfqOf(b).partsOne=t.checked;renderModal();return}
+  const p=partOf(b,id);if(!p)return;
+  if(k==='name')p.name=t.value.trim()||p.name;else if(k==='alt')p.alt=!!t.value;else if(k==='won'){p.lost=!t.checked;b.awarded_amount=partsWon(b)}else p[k]=num(t.value);
+  partsSync(b);if(k==='alt'&&b.status==='Awarded')b.awarded_amount=partsWon(b);setTimeout(()=>{if(M&&M.kind==='bid')renderModal()},0)});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-act^="pt-"]');if(!t||!M||M.kind!=='bid'||!canWork(M.draft))return;const b=M.draft;const a=t.dataset.act;
+  if(a==='pt-addrow'){const p=ptAdd(b,'');renderModal();setTimeout(()=>{const el=document.querySelector(`[data-pn="${p.id}.name"]`);if(el){el.focus();el.select()}},20);return}
+  if(a==='pt-rm'){const p=partOf(b,t.dataset.v);if(!p)return;if(t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Remove?';t.classList.add('armed');t.title=`Click again to remove ${p.name}`;return}const msg=ptRemove(b,p.id);if(msg){toast(msg);return}if(M.peq&&M.peq.part===p.id)M.peq.part='';renderModal();toast(`Removed ${p.name}.`);return}
+  if(a==='pt-pick'){if(!M.peq)return;if(M.peq.ed)peqEdDone(true);M.peq.part=t.dataset.v||'';M.peq.padd=null;M.peq.arm=false;renderModal();peqCount();return}
+  if(a==='pt-add'){if(!M.peq||!isDev())return;M.peq.padd={first:'',name:'',alt:false};renderModal();setTimeout(()=>document.querySelector(bParts(b).length?'[data-ptadd=name]':'[data-ptadd=first]')?.focus(),20);return}
+  if(a==='pt-addx'){if(M.peq){M.peq.padd=null;renderModal()}return}
+  if(a==='pt-addgo'){const X=M.peq&&M.peq.padd;if(!X)return;if(!String(X.name).trim()){toast('Give the new part a name.');return}const p=ptAdd(b,X.name,X.alt,X.first);M.peq.padd=null;M.peq.part=p.id;renderModal();peqCount();toast(`Added ${p.name}. Its quantities and estimate are separate from the other parts.`);return}});
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||t.dataset.ptadd==null||!M||!M.peq||!M.peq.padd)return;const k=t.dataset.ptadd;M.peq.padd[k]=t.type==='checkbox'?t.checked:t.value});
+document.addEventListener('keydown',e=>{const t=e.target;if(!t.dataset||t.dataset.ptadd==null||e.key!=='Enter')return;e.preventDefault();document.querySelector('[data-act=pt-addgo]')?.click()});
+// part tabs on the bid item quantities sheet
+function peqTabs(b,work){const P=bParts(b);const dev=isDev()&&work&&!b._new;if(!P.length&&!dev)return '';const on=M.peq.part||'';const X=M.peq.padd;
+  const cnt=id=>inPart(id,()=>peFilled(b).length);
+  const add=X?`<span class="pt-addbox">${P.length?'':`<input class="field sm" data-ptadd="first" placeholder="Name for this sheet, e.g. East" value="${esc(X.first)}">`}<input class="field sm" data-ptadd="name" placeholder="New part, e.g. West" value="${esc(X.name)}"><label class="check small"><input type="checkbox" data-ptadd="alt"${X.alt?' checked':''}> Alternate</label><button class="btn sm primary" data-act="pt-addgo">Add</button><button class="btn sm ghost" data-act="pt-addx">Cancel</button></span>`
+    :dev?`<button class="pt-tab add" data-act="pt-add" title="Split this bid into parts (East / West, phases, alternates). Each part gets its own quantities and estimate. Preview: only developers see this.">+ Add part</button>`:'';
+  return `<div class="pt-tabs">${P.map(p=>`<button class="pt-tab${p.id===on?' on':''}${p.alt?' alt':''}" data-act="pt-pick" data-v="${esc(p.id)}">${esc(p.name||'Part')}${p.alt?' <small>alt</small>':''} <span class="pt-n">${cnt(p.id)||''}</span></button>`).join('')}${add}</div>`}
+const peQ=b=>{const r=peR(b);if(!r.peq||typeof r.peq!=='object')r.peq={};return r.peq};
 const pePay=v=>{const n=num(v);if(n==null)return '';const f=n.toFixed(4);return f.endsWith('0')?n.toFixed(3):f};/* 350.0081 must not collapse to 350.008 */
 // rows an estimator added on this bid only (right-click a row → Add row above / below); not added to the master list
-const peX=b=>{const r=rfqOf(b);if(!Array.isArray(r.peqx))r.peqx=[];return r.peqx};
+const peX=b=>{const r=peR(b);if(!Array.isArray(r.peqx))r.peqx=[];return r.peqx};
 // descriptions changed on this bid only (click a description on the quantity sheet)
-const peD=b=>{const r=rfqOf(b);if(!r.peqd||typeof r.peqd!=='object')r.peqd={};return r.peqd};
+const peD=b=>{const r=peR(b);if(!r.peqd||typeof r.peqd!=='object')r.peqd={};return r.peqd};
 function peList(b){const D=peD(b);const base=peSheet().map(x=>D[x.id]!=null&&D[x.id]!==x.d?{...x,d:D[x.id],d0:x.d}:x);const xs=peX(b).map(x=>({...x,x:true}));if(!xs.length)return base;return [...base,...xs].sort((a,c)=>(num(a.s)??0)-(num(c.s)??0))}
 function peFilled(b){const q=peQ(b);return peList(b).filter(x=>num(q[x.id])!=null&&num(q[x.id])!==0&&String(x.d||'').trim())}
 /* read a ProEst template (or any sheet with these columns) */
@@ -15398,15 +15490,15 @@ async function peRead(file){const X=await loadXLSX();const wb=X.read(await file.
   return {items,dup,sheet:name}}
 /* ---------- on the bid ---------- */
 function peqPanel(b,work){const L=peSheet();if(!L.length)return peCanEdit()?`<div class="notice peq-panel"><b>Bid item quantities</b><div class="small">Load your bid item list in <button class="linkbtn" data-act="adm-open" data-v="pesheet">Settings → Bid item sheet</button> and estimators can fill in quantities here and export them.</div></div>`:'';
-  const n=peFilled(b).length;
-  return `<div class="panel pad peq-panel"><div class="peq-ph"><div><b>Bid item quantities</b><div class="small dim">${n?`${n} of ${L.length} bid items have a quantity`:`${L.length} bid items to choose from`}</div></div>
-    <div class="adders" style="margin:0"><button class="btn primary" data-act="peq-open">${n?'Open the sheet':'Fill in quantities'}</button>${n?`<button class="btn" data-act="peq-export">⬇ Export</button>`:''}</div></div></div>`}
+  const P=bParts(b);const n=P.length?P.reduce((a,p)=>a+inPart(p.id,()=>peFilled(b).length),0):peFilled(b).length;
+  return `<div class="panel pad peq-panel"><div class="peq-ph"><div><b>Bid item quantities</b><div class="small dim">${P.length?P.map(p=>`${esc(p.name||'Part')}${p.alt?' (alt)':''}: ${inPart(p.id,()=>peFilled(b).length)} items`).join(' · '):n?`${n} of ${L.length} bid items have a quantity`:`${L.length} bid items to choose from`}</div></div>
+    <div class="adders" style="margin:0"><button class="btn primary" data-act="peq-open">${n?'Open the sheet':'Fill in quantities'}</button>${n&&!P.length?`<button class="btn" data-act="peq-export">⬇ Export</button>`:''}</div></div></div>`}
 async function peqApply(){const m=M;const b=m&&m.draft;if(!b||!m.peq||m.peq.applying)return;if(!peFilled(b).length){toast('Type a quantity on at least one bid item first.');return}
   m.peq.applying=true;renderModal();
   try{for(let i=0;i<50&&BPA.saving;i++)await new Promise(r=>setTimeout(r,100));
     if(bpCanAuto()&&bpSig(b)!==m.bpSig){await saveBid({auto:true},m);m.bpSig=bpSig(b)}}
   catch(e){m.peq.applying=false;renderModal();toast('Couldn’t save the bid first: '+errMsg(e));return}
-  const live=byId(S.bids,b.id);if(live&&live!==b)live.rfq=clone(rfqOf(b));const bid=b;await estOpen(b.id,'pipeline');
+  const live=byId(S.bids,b.id);if(live&&live!==b)live.rfq=clone(rfqOf(b));const bid=b;await estOpen(b.id,'pipeline',m.peq.part||'');
   if(!S.est||S.est.bidId!==b.id||S.est.err){toast(S.est&&S.est.err==='missing'?'The estimates table isn’t set up yet.':'Couldn’t open the estimate.');return}
   if(!S.est.data){await estCreate('peq');if(S.est&&S.est.data){S.est.tab='build';render();toast(`Estimate started with ${peFilled(bid).length} bid item${peFilled(bid).length===1?'':'s'} from the quantities sheet`)}return}
   peqToEst(bid)}
@@ -15420,8 +15512,8 @@ function peqView(){const b=M.draft;const X=M.peq;const work=canWork(b);const q=p
       const dcell=M.peq.ed===x.id?`<input class="field sm" id="peq-ed" data-peqd="${x.id}" value="${esc(x.d)}" style="width:100%" aria-label="Description on this bid">`
         :`<span class="peq-desc${work?' can':''}"${work?` data-act="peq-ed" data-id="${x.id}" title="Click to change the description on this bid" tabindex="0" role="button"`:''}>${esc(x.d)}</span>${x.d0?` <span class="peq-tag" title="List says: ${esc(x.d0)}">changed</span>${work?` <button class="linkbtn small" data-act="peq-dreset" data-id="${x.id}" title="Back to: ${esc(x.d0)}">↺ undo</button>`:''}`:''}`;
       return `<tr class="${num(v)!=null?'has':''}${peqHl().has(x.id)?' hl':''}" data-peqrow="${x.id}"><td class="num dim">${esc(pePay(x.p))}</td><td>${dcell}</td><td class="peq-q"><input class="field sm num" data-peq="${x.id}" inputmode="decimal" data-nomoney value="${v==null?'':esc(String(v))}"${work?'':' disabled'} aria-label="Quantity for ${esc(x.d)}"></td><td class="dim">${esc(x.u)}</td><td class="dim small">${esc(String(x.c))}</td></tr>`}).join('')}</tbody>`}).join('');
-  return `<div class="mhead peq-head"><div><h2>Bid item quantities</h2><p>${esc(b.name||'This bid')} · ${filled.length} item${filled.length===1?'':'s'} with a quantity</p></div><div class="r" style="display:flex;gap:8px;align-items:center">${work&&isDev()?`<button class="btn" data-act="tki-open" title="Fill this sheet from AGTEK reports and Bluebeam markup summaries (preview, only developers see this)">⬇ Import takeoff</button>`:''}${work&&!b._new?`<button class="btn primary" data-act="peq-apply"${filled.length&&!X.applying?'':' disabled'} title="Bring every bid item with a quantity into this bid's estimate, with codebook activities and prices where the pay item matches">${X.applying?'Applying…':'→ Apply to estimate'}</button>`:''}<button class="btn" data-act="peq-export"${filled.length?'':' disabled'}>⬇ Export</button><button class="btn" data-act="peq-x">Back to the bid</button></div></div>
-   <div class="mbody peq">
+  return `<div class="mhead peq-head"><div><h2>Bid item quantities${X.part||bParts(b).length?` – ${esc(partName(b,X.part||'')||'')}`:''}</h2><p>${esc(b.name||'This bid')} · ${filled.length} item${filled.length===1?'':'s'} with a quantity</p></div><div class="r" style="display:flex;gap:8px;align-items:center">${work&&isDev()?`<button class="btn" data-act="tki-open" title="Fill this sheet from AGTEK reports and Bluebeam markup summaries (preview, only developers see this)">⬇ Import takeoff</button>`:''}${work&&!b._new?`<button class="btn primary" data-act="peq-apply"${filled.length&&!X.applying?'':' disabled'} title="Bring every bid item with a quantity into this bid's estimate, with codebook activities and prices where the pay item matches">${X.applying?'Applying…':'→ Apply to estimate'}</button>`:''}<button class="btn" data-act="peq-export"${filled.length?'':' disabled'}>⬇ Export</button><button class="btn" data-act="peq-x">Back to the bid</button></div></div>
+   <div class="mbody peq">${peqTabs(b,work)}
      <div class="peq-bar"><input class="field" id="peq-q" data-peqq placeholder="Search bid items, pay item numbers…" value="${esc(X.q)}"><select class="field" data-peqcat><option value="">All categories</option>${cats.map(c=>`<option${X.cat===c?' selected':''}>${esc(c)}${byCat(c)?` (${byCat(c)})`:''}</option>`).join('')}</select>
        <label class="check"><input type="checkbox" data-peqonly${X.only?' checked':''}> Only items with quantities</label><span style="flex:1"></span><button class="linkbtn" data-act="peq-all" data-v="${groups.every(([c])=>X.shut.has(c))?'open':'shut'}">${groups.every(([c])=>X.shut.has(c))?'▾ Expand all':'▸ Collapse all'}</button>${work&&filled.length?'<button class="linkbtn danger-t" data-act="peq-clear">Clear all quantities</button>':''}</div>
      ${X.arm?`<div class="notice">Clear all ${filled.length} quantities on this bid? <button class="btn sm warn" data-act="peq-clear" data-ok="1">Clear them</button> <button class="btn sm ghost" data-act="peq-unarm">Cancel</button></div>`:''}
@@ -15432,7 +15524,7 @@ async function peqExport(b){const items=peFilled(b);if(!items.length){toast('No 
   const aoa=[PEQ_COLS,...items.slice().sort((a,c)=>(num(a.s)??0)-(num(c.s)??0)).map(x=>[n(x.s),n(x.p),n(x.c),x.d,num(q[x.id]),x.u,x.g])];
   const ws=X.utils.aoa_to_sheet(aoa);for(let r=1;r<aoa.length;r++){['B','C'].forEach(cl=>{const c=ws[cl+(r+1)];if(c&&c.t==='n')c.z='0.000'});const e=ws['E'+(r+1)];if(e)e.z='#,##0.00'}
   ws['!cols']=[{wch:11},{wch:11},{wch:11},{wch:60},{wch:12},{wch:8},{wch:20}];
-  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Bid Import');X.writeFile(wb,`${(b.name||'Bid')} - Bid Import.xlsx`.replace(/[\\/:*?"<>|]/g,'-'));toast(`Exported ${items.length} bid item${items.length===1?'':'s'}.`)}
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Bid Import');X.writeFile(wb,`${(bidTitle(b,curPart(b))||'Bid')} - Bid Import.xlsx`.replace(/[\\/:*?"<>|]/g,'-'));toast(`Exported ${items.length} bid item${items.length===1?'':'s'}.`)}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||!M||M.kind!=='bid'||t.tagName==='SELECT')return;const a=t.dataset.act;if(!a.startsWith('peq-'))return;const b=M.draft;
   if(a==='peq-open'){M.peq={q:'',cat:'',only:false,shut:new Set(),arm:false};const f=peFilled(b);if(f.length){peCats().forEach(c=>{if(!f.some(x=>x.g===c))M.peq.shut.add(c)})}renderModal();setTimeout(()=>{const i=document.querySelector('[data-peq]');if(i&&canWork(b))i.focus()},50);return}
   if(a==='peq-apply'){peqApply();return}
@@ -15440,7 +15532,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   if(a==='peq-export'){peqExport(b);return}
   if(a==='peq-tog'){const s=M.peq.shut;const c=t.dataset.v;s.has(c)?s.delete(c):s.add(c);renderModal();return}
   if(a==='peq-all'){const s=M.peq.shut;if(t.dataset.v==='shut')peCats().forEach(c=>s.add(c));else s.clear();renderModal();return}
-  if(a==='peq-clear'){if(!canWork(b))return;if(!t.dataset.ok){M.peq.arm=true;renderModal();return}rfqOf(b).peq={};M.peq.arm=false;renderModal();toast('Quantities cleared.');return}
+  if(a==='peq-clear'){if(!canWork(b))return;if(!t.dataset.ok){M.peq.arm=true;renderModal();return}peR(b).peq={};M.peq.arm=false;renderModal();toast('Quantities cleared.');return}
   if(a==='peq-unarm'){M.peq.arm=false;renderModal();return}});
 document.addEventListener('input',e=>{const t=e.target;if(!M||!M.peq)return;
   if(t.dataset.peq!=null){const v=t.value.trim();const q=peQ(M.draft);if(v===''){delete q[t.dataset.peq]}else{const n=num(v);if(n!=null)q[t.dataset.peq]=n}t.closest('tr')?.classList.toggle('has',v!=='');peqCount();return}
@@ -15450,7 +15542,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!M||!M.peq)return;
   if(t.dataset.peqonly!=null){M.peq.only=t.checked;renderModal();return}
   if(t.dataset.peq!=null){const p=document.querySelector('.peq-head p');if(p){const n=peFilled(M.draft).length;p.textContent=`${M.draft.name||'This bid'} · ${n} item${n===1?'':'s'} with a quantity`}const n2=peFilled(M.draft).length;document.querySelectorAll('[data-act=peq-export],[data-act=peq-apply]').forEach(x=>{if(!(M.peq&&M.peq.applying))x.disabled=!n2})}});
 // keep the count and the Export button in step while typing (without redrawing the sheet)
-function peqCount(){if(!M||!M.peq)return;const n=peFilled(M.draft).length;document.querySelectorAll('[data-act=peq-export]').forEach(x=>x.disabled=!n);const p=document.querySelector('.peq-head p');if(p)p.textContent=`${M.draft.name||'This bid'} · ${n} item${n===1?'':'s'} with a quantity`}
+function peqCount(){if(!M||!M.peq)return;const n=peFilled(M.draft).length;const tn=document.querySelector('.pt-tab.on .pt-n');if(tn)tn.textContent=n||'';document.querySelectorAll('[data-act=peq-export]').forEach(x=>x.disabled=!n);const p=document.querySelector('.peq-head p');if(p)p.textContent=`${M.draft.name||'This bid'} · ${n} item${n===1?'':'s'} with a quantity`}
 /* ----- Import takeoff → Bid item quantities (developer preview) -----
    AGTEK report exports (.xlsx) and Bluebeam markup summaries (.csv) are read into lines, each line is matched to a row of
    the bid's quantity sheet (pay item number first, then what the team has matched before, then the name), quantities are
@@ -15554,7 +15646,7 @@ function tkiView(){const b=M.draft;const I=M.peq.imp;const L=peList(b);const by=
     :`<div class="empty"><b>No files yet.</b>Drop in this job’s AGTEK reports and Bluebeam markup summaries.</div>`}
   </div>`}
 async function tkiApply(){const b=M.draft;const I=M.peq.imp;const by=tkiTotals(b);if(!by.size)return;const q=peQ(b);let n=0;by.forEach(e=>{q[e.x.id]=e.q;n++});
-  const wt=tkiWater(b,by);const r=rfqOf(b);if(wt&&!I.noWt){if(!r.peqa||typeof r.peqa!=='object')r.peqa={};r.peqa[wt.x.id]=wt.lf;if(num(q[wt.x.id])==null)q[wt.x.id]=1}
+  const wt=tkiWater(b,by);const r=peR(b);if(wt&&!I.noWt){if(!r.peqa||typeof r.peqa!=='object')r.peqa={};r.peqa[wt.x.id]=wt.lf;if(num(q[wt.x.id])==null)q[wt.x.id]=1}
   // remember the picks (not earthwork) for the whole team, against the codebook bid item of the sheet row
   const L=peList(b);const rem=I.lines.filter(l=>!l.ew&&l.picked&&l.to).map(l=>{if(l.to==='skip')return {...l,skip:true,to:undefined};const x=L.find(z=>z.id===l.to);const t=x&&peCbMatch(x);return t?{...l,to:[{cb:t.id,f:1}]}:null}).filter(Boolean);
   try{if(rem.length)await tkoRemember(rem)}catch(e){}
@@ -15634,7 +15726,7 @@ document.addEventListener('contextmenu',e=>{const tr=e.target.closest&&e.target.
   document.body.appendChild(m);const r=m.getBoundingClientRect();m.style.left=Math.min(e.clientX,innerWidth-r.width-8)/ZF()+'px';m.style.top=Math.min(e.clientY,innerHeight-r.height-8)/ZF()+'px';m.querySelector('button').focus()});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act^="peqm-"]');if(!t){if(!e.target.closest('#peq-menu'))peqMenuClose();return}
   const b=M&&M.draft;peqMenuClose();if(!b||!M.peq||!canWork(b))return;const L=peList(b);const i=L.findIndex(x=>x.id===t.dataset.id);if(i<0)return;const it=L[i];
-  if(t.dataset.act==='peqm-del'){rfqOf(b).peqx=peX(b).filter(x=>x.id!==it.id);delete peQ(b)[it.id];renderModal();toast('Row deleted.');return}
+  if(t.dataset.act==='peqm-del'){peR(b).peqx=peX(b).filter(x=>x.id!==it.id);delete peQ(b)[it.id];renderModal();toast('Row deleted.');return}
   const above=t.dataset.w==='above';const nb=above?L[i-1]:L[i+1];const a=num(it.s)??0;let sc;
   if(nb&&nb.g===it.g){const m2=(a+(num(nb.s)??a))/2;sc=Math.round(m2)!==a&&Math.round(m2)!==num(nb.s)?Math.round(m2):m2}else sc=above?a-1:a+1;
   const copy=!!t.dataset.copy;const row={id:newId(),s:sc,p:copy?it.p:'',c:it.c,d:copy?it.d:'',u:it.u||'EACH',g:it.g,...(copy?{from:it.d0||it.from||it.d}:{})};peX(b).push(row);
@@ -15688,11 +15780,11 @@ function peqFill(d,b){const items=peFilled(b);const q=peQ(b);const have=Object.f
   const r={added:0,linked:0,plain:[],changed:[],gone:[],ren:[]};
   items.forEach(x=>{const qty=num(q[x.id]);const it0=have[x.id];
     if(it0){if(Math.abs((num(it0.qty)||0)-qty)>0.005){r.changed.push(`${it0.desc}: ${qtyFmt(num(it0.qty)||0)} → ${qtyFmt(qty)}`);it0.qty=qty}
-      const aq=num((rfqOf(b).peqa||{})[x.id]);if(aq&&(it0.acts||[]).some(a=>num(a.qty)!==aq)){it0.acts.forEach(a=>{a.qty=aq});r.changed.push(`${it0.desc}: activities set to ${qtyFmt(aq)}`)}return}
+      const aq=num((peR(b).peqa||{})[x.id]);if(aq&&(it0.acts||[]).some(a=>num(a.qty)!==aq)){it0.acts.forEach(a=>{a.qty=aq});r.changed.push(`${it0.desc}: activities set to ${qtyFmt(aq)}`)}return}
     const tp=peCbMatch(x);const src=tp?(cbD(tp).item||{acts:[]}):{acts:[]};const sec=secFor(x.g);
     const it=estAddItem(d,sec.id,{...(tp?{tpl:tp.id}:{}),desc:x.d,unit:x.u||(tp?cbD(tp).unit||src.unit:'')||'',notes:src.notes||'',qty});it.peq=x.id;const pc=x.p!==''&&x.p!=null?pePay(x.p):'';if(pc)it.code=pc;
     if(tp){it.acts=(src.acts||[]).map((a0,j)=>{const a=actFromTpl(a0);a.code=`${it.code}.${(j+1)*10}`;return a});r.linked++}else r.plain.push(x.d);r.added++;
-    const aq=num((rfqOf(b).peqa||{})[x.id]);if(aq&&it.acts.length)it.acts.forEach(a=>{a.qty=aq});
+    const aq=num((peR(b).peqa||{})[x.id]);if(aq&&it.acts.length)it.acts.forEach(a=>{a.qty=aq});
     const old=tp&&peqRenFrom(x,tp);if(old){delete it.tpl;it.from=old;const e=renEntry(it,old);if(e)r.ren.push(e)}});
   const ids=new Set(items.map(x=>x.id));Object.entries(have).forEach(([id,it])=>{if(!ids.has(id))r.gone.push(it.desc)});PEQ_REN=r.ren;return r}
 function peqEstSummary(b){const items=peFilled(b);const m=items.filter(x=>peCbMatch(x));return {n:items.length,linked:m.length,plain:items.filter(x=>!peCbMatch(x))}}
