@@ -15459,16 +15459,16 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
   if(a==='pt-addrow'){const p=ptAdd(b,'');renderModal();setTimeout(()=>{const el=document.querySelector(`[data-pn="${p.id}.name"]`);if(el){el.focus();el.select()}},20);return}
   if(a==='pt-rm'){const p=partOf(b,t.dataset.v);if(!p)return;if(t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Remove?';t.classList.add('armed');t.title=`Click again to remove ${p.name}`;return}const msg=ptRemove(b,p.id);if(msg){toast(msg);return}if(M.peq&&M.peq.part===p.id)M.peq.part='';renderModal();toast(`Removed ${p.name}.`);return}
   if(a==='pt-pick'){if(!M.peq)return;if(M.peq.ed)peqEdDone(true);M.peq.part=t.dataset.v||'';M.peq.padd=null;M.peq.arm=false;renderModal();peqCount();return}
-  if(a==='pt-add'){if(!M.peq||!isDev())return;M.peq.padd={first:'',name:'',alt:false};renderModal();setTimeout(()=>document.querySelector(bParts(b).length?'[data-ptadd=name]':'[data-ptadd=first]')?.focus(),20);return}
+  if(a==='pt-add'){if(!M.peq)return;M.peq.padd={first:'',name:'',alt:false};renderModal();setTimeout(()=>document.querySelector(bParts(b).length?'[data-ptadd=name]':'[data-ptadd=first]')?.focus(),20);return}
   if(a==='pt-addx'){if(M.peq){M.peq.padd=null;renderModal()}return}
   if(a==='pt-addgo'){const X=M.peq&&M.peq.padd;if(!X)return;if(!String(X.name).trim()){toast('Give the new part a name.');return}const p=ptAdd(b,X.name,X.alt,X.first);M.peq.padd=null;M.peq.part=p.id;renderModal();peqCount();toast(`Added ${p.name}. Its quantities and estimate are separate from the other parts.`);return}});
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||t.dataset.ptadd==null||!M||!M.peq||!M.peq.padd)return;const k=t.dataset.ptadd;M.peq.padd[k]=t.type==='checkbox'?t.checked:t.value});
 document.addEventListener('keydown',e=>{const t=e.target;if(!t.dataset||t.dataset.ptadd==null||e.key!=='Enter')return;e.preventDefault();document.querySelector('[data-act=pt-addgo]')?.click()});
 // part tabs on the bid item quantities sheet
-function peqTabs(b,work){const P=bParts(b);const dev=isDev()&&work&&!b._new;if(!P.length&&!dev)return '';const on=M.peq.part||'';const X=M.peq.padd;
+function peqTabs(b,work){const P=bParts(b);const dev=work&&!b._new;if(!P.length&&!dev)return '';const on=M.peq.part||'';const X=M.peq.padd;
   const cnt=id=>inPart(id,()=>peFilled(b).length);
   const add=X?`<span class="pt-addbox">${P.length?'':`<input class="field sm" data-ptadd="first" placeholder="Name for this sheet, e.g. East" value="${esc(X.first)}">`}<input class="field sm" data-ptadd="name" placeholder="New part, e.g. West" value="${esc(X.name)}"><label class="check small"><input type="checkbox" data-ptadd="alt"${X.alt?' checked':''}> Alternate</label><button class="btn sm primary" data-act="pt-addgo">Add</button><button class="btn sm ghost" data-act="pt-addx">Cancel</button></span>`
-    :dev?`<button class="pt-tab add" data-act="pt-add" title="Split this bid into parts (East / West, phases, alternates). Each part gets its own quantities and estimate. Preview: only developers see this.">+ Add part</button>`:'';
+    :dev?`<button class="pt-tab add" data-act="pt-add" title="Split this bid into parts (East / West, phases, alternates). Each part gets its own quantities and estimate.">+ Add part</button>`:'';
   return `<div class="pt-tabs">${P.map(p=>`<button class="pt-tab${p.id===on?' on':''}${p.alt?' alt':''}" data-act="pt-pick" data-v="${esc(p.id)}">${esc(p.name||'Part')}${p.alt?' <small>alt</small>':''} <span class="pt-n">${cnt(p.id)||''}</span></button>`).join('')}${add}</div>`}
 const peQ=b=>{const r=peR(b);if(!r.peq||typeof r.peq!=='object')r.peq={};return r.peq};
 const pePay=v=>{const n=num(v);if(n==null)return '';const f=n.toFixed(4);return f.endsWith('0')?n.toFixed(3):f};/* 350.0081 must not collapse to 350.008 */
