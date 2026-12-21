@@ -447,7 +447,8 @@ let rq=0;
 function schedule(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
 function render(){
   if(render._busy){schedule();return}render._busy=true;try{renderNow();npPaint()}finally{render._busy=false}try{svCheck()}catch(e){}}
-function renderNow(){if(typeof S!=='undefined'&&S.quotes&&!sbxOn()&&S.quotes.some(q=>SBX_IDS.has(q.bid_id)))sbxQMerge();
+function renderNow(){if(typeof S!=='undefined'&&S.session&&S.profile&&S.profile.role==='board'&&S.view!=='dashboard'){S.view='dashboard';S.dash='board'}
+  if(typeof S!=='undefined'&&S.quotes&&!sbxOn()&&S.quotes.some(q=>SBX_IDS.has(q.bid_id)))sbxQMerge();
   const main=$('#main');const top=$('#topwrap');
   if(!CONFIGURED){top.hidden=true;main.innerHTML=setupScreen();return}
   if(S.loading){top.hidden=true;main.innerHTML=`<div class="auth">${dozerLoader('Loading')}</div>`;return}
@@ -483,7 +484,7 @@ function renderTop(){setTimeout(()=>{presPaint();presTrack(false)},0);
   $('#top').innerHTML=`<button class="brand" ${isAdmin()?'data-act="company" title="Edit company name"':'tabindex="-1" style="cursor:default"'}>${BRAND.logo?`<img class="brand-logo" src="${esc(BRAND.logo)}" alt="">`:'<span class="stake"></span>'}<span><b>${esc(company)}</b><small>${esc(APP_NAME)}</small></span></button>
   <nav class="nav">${navGroups().map(([k,l,mem])=>`<button class="${mem.includes(S.view)?'on':''}" data-act="nav" data-v="${k}">${l}</button>`).join('')}</nav>
   <div class="nav-more" hidden><button class="nav-morebtn" data-act="nav-more" aria-haspopup="true" aria-expanded="false">More ▾</button><div class="nav-menu" role="menu" hidden></div></div>
-  <div class="pres" id="pres"></div><button class="topsearch" data-act="pal-open" aria-label="Search (Ctrl+K)"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>${npBtn()}
+  <div class="pres" id="pres"></div>${role()==='board'?'':`<button class="topsearch" data-act="pal-open" aria-label="Search (Ctrl+K)"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>`}${npBtn()}
   <div class="userbox"><button class="me-av" data-act="fun-me" title="My profile">${funAv(crewOf(myId()),30)}</button><span>${esc(myName())}<br><span class="rolepill${isDev()?' dev':''}">${isDev()?'Developer':ROLE_LABEL[role()]}</span></span>
   ${can('bids','edit')&&bidsAll()?'<button class="btn primary" data-act="new-bid">+ New bid</button>':''}<button class="btn sm" data-act="signout">Sign out</button></div>`;
   navFit();
@@ -1541,7 +1542,7 @@ function renderPalette(){
   const inp=$('#pal-q');inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);
   el.querySelector('.pal-it.on')?.scrollIntoView({block:'nearest'});
 }
-function palOpen(){if(!S.session||role()==='pending')return;S.pal={open:true,q:'',i:0};renderPalette()}
+function palOpen(){if(!S.session||role()==='pending'||role()==='board')return;S.pal={open:true,q:'',i:0};renderPalette()}
 function palClose(){S.pal.open=false;renderPalette()}
 function palRun(i){const it=(S.pal.items||[])[i];if(!it)return;palClose();closeModal();it.run()}
 
@@ -1657,7 +1658,7 @@ function newBid(){return{id:newId(),name:'',location:'',project_type:'Other Comm
   scope_items:[],
   proposal_status:'Not Started',amount_with:null,amount_without:null,use_for:'without',margin:null,follow_ups:[],notes:'',
   submitted_date:'',awarded_date:'',awarded_amount:null,awarded_to:'',lost_reason:'',quotes:[],_new:true}}
-function openBid(id){
+function openBid(id){if(role()==='board')return;
   const b=byId(S.bids,id);if(!b)return;
   const d=Object.assign(newBid(),clone(b));d._new=false;
   d.scope_items=clone(scopeItems(b));d.project_type=normProjectType(d.project_type)||'Other Commercial';d.asset_class=d.asset_class||assetOf(d.project_type);d.client_proposals=d.client_proposals||{};d.client_contacts=d.client_contacts||{};d.awarded_client_id=d.awarded_client_id||'';d.addenda=Array.isArray(d.addenda)?d.addenda:[];d.revisions=revClean(d.revisions);d.due_time=d.due_time?String(d.due_time).slice(0,5):'';
@@ -9032,6 +9033,7 @@ const pAv=p=>`<span class="av" style="background:${avColor(p.id)}" title="${esc(
 /* ----- top bar: tabs come from what each person can open ----- */
 function navGroups(){const g=[];
   if(can('dash'))g.push(['dashboard',onlyMine()?'My dashboard':scopeView()?'Dashboard':role()==='board'?'Board dashboard':'Dashboard',['dashboard']]);
+  if(role()==='board')return g; // board members get the board dashboard and nothing else
   if(!can('dash')&&!tabOff('reports'))g.push(['reports','Reports',['reports']]);
   if(can('bids')){const n=typeof grabCount==='function'?grabCount():0;SUBNAV_LABEL.pipeline=onlyMine()?'My bids':'Pipeline';SUBNAV_LABEL.grabs='Up for grabs'+(n?` (${n})`:'');SUBNAV_LABEL.workload='Workload';SUBNAV_LABEL.btpl='Bid templates';{const me=myEst();const lt=(S.chores||[]).filter(c=>!c.lib&&!crDone(c)&&c.due_date&&daysUntil(c.due_date)<0&&(crMgr()||(me&&c.estimator_id===me.id))).length;SUBNAV_LABEL.chores=(crMgr()?'Chores':'My chores')+(lt?` (${lt} late)`:'')}g.push(['pipeline',(onlyMine()?'My bids':'Pipeline')+(n?` <span class="nav-badge" title="${n} up for grabs">${n}</span>`:''),['pipeline','grabs','workload','chores',...(btplCan()||btplList().length?['btpl']:[])]])}
   if(can('bids')){SUBNAV_LABEL.email='✉ Outlook';SUBNAV_LABEL.files='📁 SharePoint files';{const nu=typeof mbBadge==='function'?mbBadge():0;SUBNAV_LABEL.mailsort='❓ Not sure which bid'+(nu?` (${nu})`:'');g.push(['email','Microsoft 365'+(nu?` <span class="nav-badge" title="Emails not sure which bid">${nu}</span>`:''),['email','files','mailsort']])}}
@@ -14811,7 +14813,7 @@ const tourDone=()=>{try{return !!localStorage.getItem(TOUR_KEY())}catch(e){retur
 const tourMark=()=>{try{localStorage.setItem(TOUR_KEY(),new Date().toISOString())}catch(e){}};
 let TOUR=null;
 function tourKind(){const p=S.profiles.find(x=>x.id===myId())||S.profile||{};if(typeof worksBids==='function'&&worksBids(p))return 'bids';const pos=typeof posOf==='function'?posOf(p):null;if(pos&&pos.jobs||role()==='pm')return 'jobs';return can('bids')?'bids':'office'}
-function tourBanner(){if(tourDone()||TOUR)return '';const k=tourKind();
+function tourBanner(){if(tourDone()||TOUR||role()==='board')return '';const k=tourKind();
   return `<div class="tour-ban"><span class="tour-ico">🎓</span><div><b>New here? Take the ${k==='bids'?'3':'2'}-minute tour.</b><div class="small dim">${k==='bids'?'Walk a practice bid from invite to proposal sent. Nothing you do in it is saved.':'A quick look at the parts of the app you’ll use most.'}</div></div><button class="btn primary sm" data-act="tour-start">Start the tour</button><button class="btn ghost sm" data-act="tour-skip">Not now</button></div>`}
 // the practice bid: only in memory, with made-up GC, vendors and quotes
 const TS={gc:'sample-gc',v1:'sample-v1',v2:'sample-v2',v3:'sample-v3',est:'sample-est'};
