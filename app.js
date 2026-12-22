@@ -402,6 +402,8 @@ async function loadTable1(t){
   if(t==='settings'){S.settings=Object.fromEntries((data||[]).map(r=>[r.key,r.value||{}]));tradesApply()}
   else if(t==='bids'){const all=(data||[]).map(normBid);S.testBids=all.filter(isTestBid);S.bids=all.filter(b=>!isTestBid(b))}else S[t]=data||[];if(t==='bids'&&TD_FIX.length)setTimeout(tdPersist,1500);
   if(t==='quotes'&&typeof sbxQMerge==='function')sbxQMerge();
+  // a bid opened before its vendor quotes finished loading shows an empty list; fill it in now
+  if(t==='quotes'){S.quotesIn=true;if(M&&M.kind==='bid'&&M.draft&&M.draft.id&&!(M.origQuoteIds||[]).length&&!(M.draft.quotes||[]).length){const qs=clone(quotesFor(M.draft.id));qs.forEach(q=>{['requested_date','due_date','received_date'].forEach(k=>q[k]=q[k]||'')});if(qs.length){M.draft.quotes=qs;M.origQuoteIds=qs.map(q=>q.id);M.bpSig=bpSig(M.draft);schedule()}}}
   if(t==='awards'&&typeof awMergePend==='function')awMergePend();
   if(t==='codebook'||t==='settings')rbRefreshAll();
   schedule();
@@ -14164,7 +14166,7 @@ document.addEventListener('keydown',async e=>{const t=e.target;if(!t.dataset||e.
     if(!L.scopes.some(x=>x.name.toLowerCase()===v.toLowerCase())){if(!(isAdmin()||can('codebook','edit'))){toast('Only admins can add to the scope list.');return}try{await saveLib({scopes:[...L.scopes,{name:v,group:g,perform:'Self perform'}],templates:L.templates||[]})}catch(err){toast(errMsg(err));return}}
     const cur=vendorScopes(M.draft);if(!cur.some(x=>x.toLowerCase()===v.toLowerCase()))M.draft.scopes=[...cur,v];renderModal();const ni=document.getElementById('vs-new');if(ni){ni.value='';ni.focus()}toast(`“${v}” added to the scope list and ticked for this vendor.`)}});
 // opening the app on a bid's link takes you straight to that bid
-setInterval(()=>{if(BPA.linked||!S.session||!S.bids||!S.bids.length)return;BPA.linked=true;const m=/^#bid=([\w-]+)/.exec(location.hash);if(m&&!M&&byId(S.bids,m[1]))openBid(m[1])},500);
+setInterval(()=>{if(BPA.linked||!S.session||!S.bids||!S.bids.length||!S.quotesIn)return;BPA.linked=true;const m=/^#bid=([\w-]+)/.exec(location.hash);if(m&&!M&&byId(S.bids,m[1]))openBid(m[1])},500);
 
 
 /* ----- RFQ email, in Dogwood's format -----
