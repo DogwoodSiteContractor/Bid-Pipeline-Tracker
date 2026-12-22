@@ -2325,7 +2325,7 @@ function quoteRow(q,i,work,admin){
    <span class="q-ask num">${q.requested_date?fmtShort(q.requested_date):'<span class="dim">—</span>'}</span>
    ${q.status===BUD?`<input type="number" step="0.01" class="field q-bud" data-qf="${i}.amount" data-t="n" value="${esc(q.amount??'')}" placeholder="Budget $" title="Your rough number for this vendor, not a quote from them" aria-label="Budget number"${d}>`:`<input type="date" class="field q-rd" data-qf="${i}.received_date" value="${esc(q.received_date||'')}" title="Date the quote came back" aria-label="Received"${d}>`}
    <div class="q-nt">${file}<input class="field" data-qf="${i}.note" value="${esc(q.note||'')}" placeholder="Note" aria-label="Note"${d}></div>
-   ${admin||(work&&!M.origQuoteIds?.includes(q.id))?`<button class="rm" data-act="rm-quote" data-i="${i}" aria-label="Remove">×</button>`:'<span></span>'}</div>`;
+   ${admin||work?`<button class="rm" data-act="rm-quote" data-i="${i}" aria-label="Remove">×</button>`:'<span></span>'}</div>`;
 }
 // what this quote covers: one chip per scope, × to drop one, + to fold another bid scope into the same quote
 function qCovHtml(q,i,work){const sc=qScopes(q);const opts=[...new Set([...M.draft.scope_items.map(x=>x.name),...QUOTE_EXTRA])].filter(n=>!qHas(q,n));
@@ -2359,7 +2359,7 @@ function quoteGroupsHtml(b,work,admin,mode='rfq'){
   const loose=Q.map((q,i)=>({q,i})).filter(o=>!home(o.q));
   const extra=loose.length?block(b.scope_items.length?'Other quotes':'Quotes',`<span class="qg-meta">Not tied to a scope on this bid</span>`,loose.map(({q,i})=>quoteRow(q,i,work,admin)).join(''),null):'';
   // same vendor on several open quotes → offer to combine
-  const dup=work?[...new Set(Q.filter(q=>qOpen(q)&&!q.file_path&&q.amount==null).map(q=>q.vendor_id))].filter(vid=>{const xs=Q.filter(q=>q.vendor_id===vid&&qOpen(q)&&!q.file_path&&q.amount==null);return xs.length>1&&(admin||xs.slice(1).every(q=>!M.origQuoteIds?.includes(q.id)))}):[];
+  const dup=work?[...new Set(Q.filter(q=>qOpen(q)&&!q.file_path&&q.amount==null).map(q=>q.vendor_id))].filter(vid=>{const xs=Q.filter(q=>q.vendor_id===vid&&qOpen(q)&&!q.file_path&&q.amount==null);return xs.length>1}):[];
   const dupHtml=dup.map(vid=>{const n=Q.filter(q=>q.vendor_id===vid&&qOpen(q)).length;return `<div class="q-nr"><span><b>${esc(vendorOf(vid)?.company||'Vendor')}</b> has ${n} separate quote requests on this bid.</span><button class="btn sm" data-act="q-merge" data-v="${vid}">Combine into one quote</button></div>`}).join('');
   const allShut=b.scope_items.length&&b.scope_items.every(it=>qgShut(b).has(it.name));
   const bar=b.scope_items.length>1?`<div class="qg-bar"><button class="linkbtn" data-act="qg-all" data-v="${allShut?'open':'shut'}">${allShut?'▾ Expand all':'▸ Collapse all'}</button></div>`:'';
@@ -2483,7 +2483,7 @@ async function saveBid(opt={},m=M){
   // "supersedes" picked on the form: archive the old bid as superseded and link it back (or undo a link that was removed)
   if((supOf(d)||null)!==(prevSup||null)){try{if(prevSup)await supUnlinkOld(prevSup,row.id);if(supOf(d))await supLinkOld(supOf(d),row.id,todayStr(),'');if(supOf(d))toast(`“${(byId(S.bids,supOf(d))||{}).name||'The old bid'}” archived as superseded`)}catch(e){toast('Saved, but the old bid couldn’t be marked superseded: '+errMsg(e))}}
   if(wasNew&&propIds(d).length&&!S.trackMissing)setTimeout(()=>{if(!M)trackOpen(propIds(d),row.id)},400);
-  if(isAdmin()){const gone=(m.origQuoteIds||[]).filter(id=>!d.quotes.some(q=>q.id===id));if(gone.length)await run(sb.from('quotes').delete().in('id',gone))}
+  if(isAdmin()||canWork(d)){const gone=(m.origQuoteIds||[]).filter(id=>!d.quotes.some(q=>q.id===id));if(gone.length)await run(sb.from('quotes').delete().in('id',gone))}
   if(d.quotes.length)await run(sb.from('quotes').upsert(d.quotes.map(quoteRowData)));
   m.origQuoteIds=d.quotes.map(q=>q.id);
   await Promise.all([loadTable('bids'),loadTable('quotes')]);
