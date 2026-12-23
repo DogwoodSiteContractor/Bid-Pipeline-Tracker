@@ -6665,9 +6665,13 @@ function qEdit(id,fn){const base=S.quotes.find(x=>x.id===id);if(!base)return;con
   if(!c.meta.plug&&c.status!==BUD&&['Requested','Not requested','No response'].includes(c.status)&&((c.lines||[]).some(l=>num(l.price)!=null)||(c.meta.lump&&num(c.amount)!=null))){c.status='Received';c.received_date=c.received_date||todayStr()}
   QP[id]=c;if(!c.meta.lump&&S.est&&S.est.data){const C=qCalc(S.est.data,base.scope,estResIndex(S.est.data));const col=C.cols.find(x=>x.q.id===id);if(col)c.amount=r2(col.total)}
   clearTimeout(qEdit['_'+id]);qEdit['_'+id]=setTimeout(()=>qFlush(id),800)}
-async function qFlush(id){const c=QP[id];if(!c)return;
-  try{await run(sb.from('quotes').update({lines:c.lines,meta:c.meta,amount:c.amount,status:c.status,received_date:c.received_date||null,updated_by:S.session.user.id}).eq('id',id));if(QP[id]===c)delete QP[id];await loadTable('quotes')}
-  catch(e){toast(/lines|meta|schema cache|column/i.test(errMsg(e))?'Quote prices need a one-time database update (update-15-quote-lines.sql).':errMsg(e))}}
+// one save per quote at a time; a reload that started before the save can't wipe prices typed meanwhile (kept on screen a few seconds after saving)
+async function qFlush(id){const F=qFlush.st||(qFlush.st={});if(F[id]){F[id]=2;return}const c=QP[id];if(!c)return;F[id]=1;
+  try{await run(sb.from('quotes').update({lines:c.lines,meta:c.meta,amount:c.amount,status:c.status,received_date:c.received_date||null,updated_by:S.session.user.id}).eq('id',id));
+    const row=S.quotes.find(x=>x.id===id);if(row)Object.assign(row,{lines:clone(c.lines),meta:clone(c.meta),amount:c.amount,status:c.status,received_date:c.received_date||null});
+    setTimeout(()=>{if(QP[id]===c)delete QP[id]},5000)}
+  catch(e){toast(/lines|meta|schema cache|column/i.test(errMsg(e))?'Quote prices need a one-time database update (update-15-quote-lines.sql).':errMsg(e))}
+  finally{const again=F[id]===2;F[id]=0;if(again)qFlush(id)}}
 function qScopeFor(pkg){const b=S.est&&byId(S.bids,S.est.bidId);const lc=x=>String(x||'').toLowerCase();const k=qfKey(pkg);
   const it=b&&scopeItems(b).find(x=>lc(x.name)===lc(pkg)||qfKey(x.name)===k||partsOf(x).some(p=>lc(p)===lc(pkg)||qfKey(p)===k));return it?it.name:pkg}
 async function qSetFolder(q,to){const meta={...(qGet(q).meta||{}),folder:to};await run(sb.from('quotes').update({meta}).eq('id',q.id));if(QP[q.id]&&QP[q.id].meta)QP[q.id].meta.folder=to}
