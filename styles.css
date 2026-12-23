@@ -4477,3 +4477,4 @@ html.eb-lock .eh{margin-bottom:6px}html.eb-lock .eh-tabs{margin-bottom:8px}html.
 .mx-setrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.mx-setrow .pill{margin:2px 0}
 @media (max-width:760px){.mx-tile{flex-wrap:wrap}.mx-big{margin-left:0;text-align:left}}
 .mx .field.mx-n.mx-l{text-align:left}
+.qol-keys td{padding:7px 10px;border-bottom:1px solid var(--line)}.qol-keys kbd{font-family:"Montserrat",system-ui,sans-serif;font-size:12.5px;background:var(--surface-2);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 7px;white-space:nowrap}
