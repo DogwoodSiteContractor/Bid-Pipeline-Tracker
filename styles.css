@@ -4501,3 +4501,4 @@ html.eb-lock .eh{margin-bottom:6px}html.eb-lock .eh-tabs{margin-bottom:8px}html.
 .ec-more{margin-top:14px;color:var(--info);background:none;border:1px dashed var(--line);border-radius:8px;padding:9px 12px;width:100%;text-align:left;font:inherit;cursor:pointer}
 .ec-foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px}.ec-foot .sp{flex:1}
 @media (max-width:900px){.ec-hero{grid-template-columns:1fr 1fr}.ec-hero>div{border-bottom:1px solid var(--line)}}
+@keyframes ecFlash{0%,40%{background:var(--accent-soft)}100%{background:transparent}}.ec-row.ec-flash td{animation:ecFlash 1.4s ease-out}

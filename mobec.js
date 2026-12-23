@@ -204,7 +204,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-mxa]');if(
     case 'rm':{const m=mobState(d);m.add=m.add.filter(x=>x.id!==v);delete m.rows['a:'+v];estTouch();mxRedraw();break}
     case 'tune':{const want=num($('#mx-tune')?.value);const R=estCalc(d);const C=ecmCalc(d,R);if(!(want>0)||!(C.days>0)){toast('Type the days you’d expect for this job first.');break}
       const f=want/(C.tot/C.hpd);const E=ecmState(d);C.rows.filter(r=>r.has).forEach(r=>{E.rates[r.key]={...(E.rates[r.key]||{}),hrs:Math.round(r.hrs*f*1000)/1000}});estTouch();mxRedraw();toast(`Rates scaled ×${fmtN(f,2)} — this job is now ${fmtN(ecmCalc(d,estCalc(d)).days,1)} days`);break}
-    case 'ec-mode':{const [k,m]=v.split('|');const E=ecmState(d);E.rates[k]={...(E.rates[k]||{}),mode:m};estTouch();mxRedraw();break}
+    case 'ec-mode':{const [k,m]=v.split('|');const E=ecmState(d);E.rates[k]={...(E.rates[k]||{}),mode:m};M.ecOpen=k;estTouch();mxRedraw();
+      // the row moves to the other group (Our crew ↔ At set rates): follow it, flash it, and put the cursor in its first box
+      setTimeout(()=>{const ed=document.querySelector('#modal .ec-edit');const row=ed&&ed.previousElementSibling;if(ed)ed.scrollIntoView({block:'center',behavior:'smooth'});
+        if(row){row.classList.add('ec-flash');setTimeout(()=>row.classList.remove('ec-flash'),1400)}
+        const x=document.querySelector(m==='rate'?`#modal [data-mx="ec.${k}.rate"]`:`#modal [data-mx="ec.${k}.every"]`);if(x){x.focus({preventScroll:true});x.select&&x.select()}},30);break}
     case 'ec-edit':M.ecOpen=M.ecOpen===v||!v?null:v;renderModal();if(M.ecOpen)setTimeout(()=>{const x=document.querySelector('.ec-edit input,.ec-edit select');if(x){x.focus();x.select&&x.select()}},0);break;
     case 'ec-more':M.ecMore=!M.ecMore;renderModal();break;
     case 'ec-off':{const E=ecmState(d);E.off={...(E.off||{}),[v]:true};estTouch();mxRedraw();break}
