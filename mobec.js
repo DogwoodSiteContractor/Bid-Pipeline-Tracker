@@ -184,7 +184,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='mobec')
   else if(k.startsWith('row.')){const p=k.split('.');const f=p.pop();const key=p.slice(1).join('.');const m=mobState(d);m.rows[key]={...(m.rows[key]||{}),[f]:v};if(v==null)delete m.rows[key][f]}
   estTouch();mxRedraw()});
 // Enter in a number box applies it
-document.addEventListener('keydown',e=>{if(e.key!=='Enter'||!M||M.kind!=='mobec')return;const t=e.target;if(t.dataset&&(t.dataset.mx||t.dataset.mxc)&&t.id!=='mx-tune'){e.preventDefault();t.blur()}if(t.id==='mx-tune'){e.preventDefault();document.querySelector('[data-mxa=tune]')?.click()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||!M||M.kind!=='mobec')return;const t=e.target;if(t.id==='mx-tune'){e.preventDefault();document.querySelector('[data-mxa=tune]')?.click()}});
 /* Settings → Bid settings section */
 function mobSettingsHtml(){if(!mobOn())return '';const c=mobCo();const n=cbList('equipment').filter(x=>x.active!==false&&!c.haul[x.id]).length;
   return `<div class="sec set-wide"><div class="sec-h"><h2>Mobilization & erosion control maintenance</h2><span>Haul classes, the distance rule, and maintenance rates — every estimate starts from these</span></div>
