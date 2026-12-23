@@ -4479,3 +4479,4 @@ html.eb-lock .eh{margin-bottom:6px}html.eb-lock .eh-tabs{margin-bottom:8px}html.
 .mx .field.mx-n.mx-l{text-align:left}
 .qol-keys td{padding:7px 10px;border-bottom:1px solid var(--line)}.qol-keys kbd{font-family:"Montserrat",system-ui,sans-serif;font-size:12.5px;background:var(--surface-2);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 7px;white-space:nowrap}
 .mx-x{color:var(--bad);font-size:17px;padding:0 4px}.mx-rx{white-space:nowrap}.mx-norate td{color:var(--ink-3)}.mx-big .mx-plus{color:var(--accent);font-weight:600}
+.mx-sw{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-right:6px;vertical-align:middle}.mx-sw button{background:var(--surface);border:0;padding:3px 8px;font-size:12px;font-weight:600;color:var(--ink-3);cursor:pointer}.mx-sw button.on{background:var(--accent);color:var(--accent-ink)}

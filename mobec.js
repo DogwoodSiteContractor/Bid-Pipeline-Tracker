@@ -46,19 +46,22 @@ function ecmItems(d){return d.items.map((it,i)=>({it,i,src:estTplSource(it)})).f
 function ecmCalc(d,R){const co=mobCo();const e=ecmState(d);const auto=R.dur.months||0;const months=num(e.months)??auto;const storm=num(e.storm)??co.storm;const hpd=num(R.ctx.hpd)||10;
   const rows=ecmItems(d).map(o=>{const key=o.src?o.src.id:'i:'+o.it.id;const def=o.src&&ECM_DEF[String(o.src.code)];const c=co.ec[key]||(def?{every:def[0],hrs:def[1],per:def[2]}:{});const own=e.rates[key]||{};
     const every=num(own.every)??num(c.every)??null,hrs=num(own.hrs)??num(c.hrs)??null,per=num(own.per)??num(c.per)??1;const q=R.items[o.i].q||0;
-    const off=!!(e.off||{})[key];const has=!off&&every>0&&hrs>0;const svc=has?months/every:0;const ch=has?q/(per||1)*hrs*svc:0;
+    // a row is maintained by crew hours (→ days) or at a $ rate per unit (→ dollars), for the whole job or each service visit
+    const mode=(own.mode||c.mode)==='rate'?'rate':'hrs';const rate=num(own.rate)??num(c.rate)??null;const rper=(own.rper||c.rper)==='svc'?'svc':'job';
+    const off=!!(e.off||{})[key];const has=!off&&mode==='hrs'&&every>0&&hrs>0;const svc=(has||mode==='rate')&&every>0?months/every:0;const ch=has?q/(per||1)*hrs*svc:0;
+    const rcost=!off&&mode==='rate'&&rate>0?q*rate*(rper==='svc'?svc:1):0;
     // replacement allowance: a % of what the sub charges for this item (its whole direct cost if it has no sub cost), to call a sub back to replace worn-out measures
     const pct=num(own.pct)??num(c.pct)??0;const IR=R.items[o.i];const subc=IR.c.sub||0;const basis=subc>0?subc:IR.total;const allow=!off&&pct>0?basis*pct/100:0;
-    return {...o,key,q,unit:o.it.unit||'',every,hrs,per,has,svc,ch,off,pct,basis,bSub:subc>0,allow,ov:own.every!=null||own.hrs!=null||own.per!=null||own.pct!=null}});
-  const base=rows.reduce((s,r)=>s+r.ch,0);const tot=base*(1+storm/100);const days=Math.round(tot/hpd*10)/10;const allow=r2(rows.reduce((s,r)=>s+r.allow,0));
-  return {co,e,rows,auto,months,storm,hpd,base,tot,days,allow}}
+    return {...o,key,q,unit:o.it.unit||'',every,hrs,per,has,svc,ch,off,pct,basis,bSub:subc>0,allow,mode,rate,rper,rcost,ov:own.every!=null||own.hrs!=null||own.per!=null||own.pct!=null||own.mode!=null||own.rate!=null||own.rper!=null}});
+  const base=rows.reduce((s,r)=>s+r.ch,0);const tot=base*(1+storm/100);const days=Math.round(tot/hpd*10)/10;const allow=r2(rows.reduce((s,r)=>s+r.allow,0));const rcost=r2(rows.reduce((s,r)=>s+r.rcost,0));
+  return {co,e,rows,auto,months,storm,hpd,base,tot,days,allow,rcost}}
 // ---- the bid items the buttons write to
 function mobTarget(d){return d.items.find(it=>!it.alt&&((it.acts||[]).some(a=>a.mobCalc)))||d.items.find(it=>!it.alt&&String(estTplSource(it)?.code||'')==='100')||d.items.find(it=>!it.alt&&/^\s*mobilization\s*$/i.test(it.desc||''))}
 function ecmTarget(d){return d.items.find(it=>!it.alt&&ecmIsMaint(it,estTplSource(it)))}
 function ecmAct(it){return (it.acts||[]).find(a=>a.mode==='days')||(it.acts||[])[0]}
 function mobApplied(d){const it=mobTarget(d);const a=it&&(it.acts||[]).find(x=>x.mobCalc);return a?num((a.res||[])[0]?.price):null}
 function ecmApplied(d){const it=ecmTarget(d);const a=it&&ecmAct(it);return a&&a.mode==='days'?num(a.prod):null}
-function ecmAllowOn(d){const it=ecmTarget(d);let v=0;(it&&it.acts||[]).forEach(a=>(a.res||[]).forEach(r=>{if(r.ecmAllow)v+=num(r.price)||0}));return r2(v)}
+function ecmAllowOn(d,tag='ecmAllow'){const it=ecmTarget(d);let v=0;(it&&it.acts||[]).forEach(a=>(a.res||[]).forEach(r=>{if(r[tag])v+=num(r.price)||0}));return r2(v)}
 function secFor(d,re){return d.sections.find(s=>re.test(s.name||''))}
 function mobApply(){const E=S.est;const d=E.data;const C=mobCalc(d);let it=mobTarget(d);let added=false;
   if(!it){const tp=cbList('biditem').find(x=>String(x.code)==='100');let sec=secFor(d,/general|mobil/i)||d.sections[0];if(!sec)sec=estAddSection(d,{name:'General Conditions'},[]);
@@ -77,8 +80,10 @@ function ecmApply(){const E=S.est;const d=E.data;const R=estCalc(d);const C=ecmC
   // the replacement allowance rides on the same activity as a lump-sum sub line (re-applying updates it; $0 removes it)
   const old=(a.res||[]).find(r=>r.ecmAllow);a.res=(a.res||[]).filter(r=>!r.ecmAllow);const n=C.rows.filter(r=>r.allow>0);
   if(C.allow>0)a.res.push({id:old?old.id:newId(),kind:'sub',code:'',desc:`Replacement allowance — ${n.length} erosion control item${n.length===1?'':'s'} (${n.map(r=>fmtN(r.pct,1)+'% '+(r.it.desc||'')).join(', ').slice(0,180)})`,unit:'LS',basis:'lump',factor:1,waste:0,price:C.allow,tax:false,ecmAllow:true});
-  ecmState(d).applied={days:C.days,allow:C.allow,at:new Date().toISOString()};estTouch();mxRedraw();render();
-  toast(`${fmtN(C.days,1)} days${C.allow>0?` + ${money2(C.allow)} replacement allowance`:''} put on ${it.code} ${it.desc}${added?' (bid item added)':''}${a.crew||(a.res||[]).length?'':' — it has no crew or resources yet, so it prices at $0'}`)}
+  const oldR=(a.res||[]).find(r=>r.ecmRate);a.res=a.res.filter(r=>!r.ecmRate);const nr=C.rows.filter(r=>r.rcost>0);
+  if(C.rcost>0)a.res.push({id:oldR?oldR.id:newId(),kind:'other',code:'',desc:`Maintenance at set rates — ${nr.map(r=>`${r.it.desc||''} ${money2(r.rate)}/${r.unit||'unit'}${r.rper==='svc'?' per service':''}`).join(', ').slice(0,200)}`,unit:'LS',basis:'lump',factor:1,waste:0,price:C.rcost,tax:false,ecmRate:true});
+  ecmState(d).applied={days:C.days,allow:C.allow,rcost:C.rcost,at:new Date().toISOString()};estTouch();mxRedraw();render();
+  toast(`${fmtN(C.days,1)} days${C.rcost>0?` + ${money2(C.rcost)} at set rates`:''}${C.allow>0?` + ${money2(C.allow)} replacement allowance`:''} put on ${it.code} ${it.desc}${added?' (bid item added)':''}${a.crew||(a.res||[]).length?'':' — it has no crew or resources yet, so it prices at $0'}`)}
 // ---- road miles from the bid's location
 async function mobMiles(force){const E=S.est;const d=E&&E.data;if(!d)return;const m=mobState(d);const b=byId(S.bids,E.bidId);if(!b){m.miNote='No bid to measure from.';return}
   const g=bmGeo(b);if(g&&g.drive&&!force){m.autoMi=g.drive.mi;m.miNote='from the bid’s location';renderModal();return}
@@ -91,9 +96,9 @@ async function mobMiles(force){const E=S.est;const d=E&&E.data;if(!d)return;cons
 /* ---- Resources tab tiles */
 function mobTiles(d,R){if(!mobOn()||(S.est&&S.est.tpl))return '';const C=mobCalc(d),Ec=ecmCalc(d,R);const ma=mobApplied(d),ea=ecmApplied(d);const ti=ecmTarget(d);
   const ms=ma==null?`<span class="mx-st warn">● Not on a Mobilization bid item yet</span>`:Math.abs(ma-C.total)<0.5?`<span class="mx-st ok">✓ On the Mobilization bid item</span>`:`<span class="mx-st warn">● Bid item has ${money(ma)} — machines changed since</span>`;
-  const es=ea==null?`<span class="mx-st warn">● ${ti?`${esc(ti.code)} isn’t set in days`:'No maintenance bid item yet'}</span>`:Math.abs(ea-Ec.days)<0.05&&Math.abs(ecmAllowOn(d)-Ec.allow)<0.5?`<span class="mx-st ok">✓ On ${esc(ti.code)} Erosion Control Maintenance</span>`:`<span class="mx-st warn">● ${esc(ti.code)} has ${fmtN(ea,1)} days${ecmAllowOn(d)?' + '+money(ecmAllowOn(d)):''} — not applied</span>`;
+  const es=ea==null?`<span class="mx-st warn">● ${ti?`${esc(ti.code)} isn’t set in days`:'No maintenance bid item yet'}</span>`:Math.abs(ea-Ec.days)<0.05&&Math.abs(ecmAllowOn(d)-Ec.allow)<0.5&&Math.abs(ecmAllowOn(d,'ecmRate')-Ec.rcost)<0.5?`<span class="mx-st ok">✓ On ${esc(ti.code)} Erosion Control Maintenance</span>`:`<span class="mx-st warn">● ${esc(ti.code)} has ${fmtN(ea,1)} days${ecmAllowOn(d)?' + '+money(ecmAllowOn(d)):''} — not applied</span>`;
   return `<div class="grid2 mx-tiles"><button class="panel mx-tile" data-mxa="open" data-v="mob"><span class="mx-ic">🚚</span><span class="mx-tt"><b>Mobilization</b><span class="small dim">${C.machines} machine${C.machines===1?'':'s'} · ${C.mi!=null?C.mi+' mi':'miles not set'} · ${C.trips} trips</span>${ms}</span><span class="mx-big num">${money(C.total)}<small>Open calculator →</small></span></button>
-    <button class="panel mx-tile" data-mxa="open" data-v="ec"><span class="mx-ic">🌱</span><span class="mx-tt"><b>Erosion control maintenance</b><span class="small dim">${Ec.rows.filter(r=>r.has||r.allow).length} measure${Ec.rows.filter(r=>r.has||r.allow).length===1?'':'s'} · ${fmtN(Ec.months,1)} months</span>${es}</span><span class="mx-big num">${fmtN(Ec.days,1)} days${Ec.allow?`<small class="mx-plus">+ ${money(Ec.allow)} replacement</small>`:''}<small>Open calculator →</small></span></button></div>`}
+    <button class="panel mx-tile" data-mxa="open" data-v="ec"><span class="mx-ic">🌱</span><span class="mx-tt"><b>Erosion control maintenance</b><span class="small dim">${Ec.rows.filter(r=>r.has||r.allow||r.rcost).length} measure${Ec.rows.filter(r=>r.has||r.allow||r.rcost).length===1?'':'s'} · ${fmtN(Ec.months,1)} months</span>${es}</span><span class="mx-big num">${fmtN(Ec.days,1)} days${Ec.rcost?`<small class="mx-plus">+ ${money(Ec.rcost)} at rates</small>`:''}${Ec.allow?`<small class="mx-plus">+ ${money(Ec.allow)} replacement</small>`:''}<small>Open calculator →</small></span></button></div>`}
 /* ---- the pop-up */
 function mobecModal(){const x=M;if(x.tab==='co'||!S.est||!S.est.data)return mxCoModal();const d=S.est.data;const R=estCalc(d);const ro=EC().ro;
   const tabs=`<div class="mx-tabs">${[['mob','🚚 Mobilization'],['ec','🌱 EC maintenance']].map(([k,l])=>`<button class="${x.tab===k?'on':''}" data-mxa="tab" data-v="${k}">${l}</button>`).join('')}${cbEditable()?`<button class="mx-co" data-mxa="tab" data-v="co">Company rates…</button>`:''}</div>`;
@@ -119,21 +124,24 @@ function mxMobBody(d,ro){const C=mobCalc(d);const m=C.m;if(m.autoMi==null&&!m.mi
     ${ro?'':`<div class="mx-add"><select class="field" id="mx-addsel"><option value="">+ Add a machine that isn’t in a crew…</option>${eq.map(x=>`<option value="${x.id}">${esc(x.description)}</option>`).join('')}</select></div>`}
     <p class="hint">Machines come from the crews and equipment lines on base bid items. ${C.co.count==='max'?'Qty is the most of that machine in any one activity.':'Each crew that has a machine counts it, so two crews with a D-6 = 2 dozers.'} Rented machines start unchecked (the rental yard delivers). Apply puts the total on the Mobilization bid item as a trucking cost line, adding the bid item if it isn’t there.</p>`}
 function mxEcBody(d,R,ro){const C=ecmCalc(d,R);const t=ecmTarget(d);const ovf=(r,f)=>num(C.e.rates[r.key]?.[f])!=null;
-  const rows=C.rows.filter(r=>!r.off).map(r=>`<tr${r.has||r.allow?'':' class="mx-norate"'}><td>${esc(r.it.code)} ${esc(r.it.desc)}</td><td class="r num">${fmtN(r.q,0)} ${esc(r.unit)}</td>
-    <td class="r">${mxIn(`ec.${r.key}.every`,r.every,{w:46,ov:ovf(r,'every'),ro,ph:'—'})} mo</td><td class="r">${mxIn(`ec.${r.key}.hrs`,r.hrs,{w:52,ov:ovf(r,'hrs'),ro,ph:'—'})} per ${r.per>1||!r.has?mxIn(`ec.${r.key}.per`,r.per,{w:58,ov:ovf(r,'per'),ro,ph:'1'})+' '+esc(r.unit):'each'}</td>
-    <td class="r num">${r.has?fmtN(r.svc,1):'—'}</td><td class="r num"><b>${r.has?fmtN(r.ch,1):'—'}</b></td>
+  const rows=C.rows.filter(r=>!r.off).map(r=>`<tr${r.has||r.allow||r.rcost?'':' class="mx-norate"'}><td>${esc(r.it.code)} ${esc(r.it.desc)}</td><td class="r num">${fmtN(r.q,0)} ${esc(r.unit)}</td>
+    <td class="r">${mxIn(`ec.${r.key}.every`,r.every,{w:46,ov:ovf(r,'every'),ro,ph:'—'})} mo</td><td class="r"><span class="mx-sw">${[['hrs','Hours'],['rate','$ rate']].map(([m,l])=>`<button class="${r.mode===m?'on':''}" data-mxa="ec-mode" data-v="${esc(r.key)}|${m}"${ro?' disabled':''}>${l}</button>`).join('')}</span>
+      ${r.mode==='rate'?`$${mxIn(`ec.${r.key}.rate`,r.rate,{w:64,ov:ovf(r,'rate'),ro,ph:'0.00'})} per ${esc(r.unit||'unit')} <select class="field mx-sel" data-mx="ec.${r.key}.rper"${ro?' disabled':''}><option value="job"${r.rper==='job'?' selected':''}>for the job</option><option value="svc"${r.rper==='svc'?' selected':''}>each service</option></select>`
+      :`${mxIn(`ec.${r.key}.hrs`,r.hrs,{w:52,ov:ovf(r,'hrs'),ro,ph:'—'})} hrs per ${r.per>1||!r.has?mxIn(`ec.${r.key}.per`,r.per,{w:58,ov:ovf(r,'per'),ro,ph:'1'})+' '+esc(r.unit):'each'}`}</td>
+    <td class="r num">${r.has||(r.mode==='rate'&&r.rper==='svc')?fmtN(r.svc,1):'—'}</td><td class="r num"><b>${r.mode==='rate'?(r.rcost?money(r.rcost):'—'):r.has?fmtN(r.ch,1)+' hrs':'—'}</b></td>
     <td class="r">${mxIn(`ec.${r.key}.pct`,r.pct||'',{w:46,ov:ovf(r,'pct'),ro,ph:'0'})} %<div class="small dim">${r.allow?`${money(r.allow)} of ${money(r.basis)} ${r.bSub?'sub':'cost'}`:r.basis?`of ${money(r.basis)} ${r.bSub?'sub':'cost'}`:''}</div></td>
     <td class="r mx-rx">${r.ov&&!ro?`<button class="linkbtn" data-mxa="reset" data-v="ec.${r.key}" title="Back to the company rate">↺</button>`:''}${ro?'':`<button class="linkbtn mx-x" data-mxa="ec-off" data-v="${esc(r.key)}" title="Don’t maintain this one on this estimate">×</button>`}</td></tr>`).join('');
   const out=C.rows.filter(r=>r.off);
   return `<div class="mx-sum"><div><span>Months in place</span><b>${mxIn('months',num(C.e.months)??'',{w:56,ph:fmtN(C.auto,1),ov:num(C.e.months)!=null,ro})}</b><small>${num(C.e.months)!=null?'typed for this estimate':C.auto?'= job length':'job has no duration yet — type it'}</small></div>
     <div><span>Storm allowance</span><b>${mxIn('storm',num(C.e.storm)??'',{w:46,ph:String(C.co.storm),ov:num(C.e.storm)!=null,ro})} %</b><small>repairs after rain</small></div>
     <div><span>Hours per day</span><b>${fmtN(C.hpd,1)}</b><small>from the schedule</small></div><div class="hi"><span>Maintenance</span><b>${fmtN(C.days,1)} day${C.days===1?'':'s'}</b><small>${t?`${esc(t.code)} now: ${ecmApplied(d)!=null?fmtN(ecmApplied(d),1)+' days':'not in days'}`:'no maintenance item yet'}</small></div>
+    ${C.rcost||C.rows.some(r=>r.mode==='rate')?`<div class="hi"><span>Maintained at set rates</span><b>${money2(C.rcost)}</b><small>${t?`${esc(t.code)} now: ${money(ecmAllowOn(d,'ecmRate'))}`:'added to the bid item'}</small></div>`:''}
     <div class="hi"><span>Replacement allowance</span><b>${money2(C.allow)}</b><small>${t?`${esc(t.code)} now: ${money(ecmAllowOn(d))}`:'sub cost, marked up'}</small></div></div>
-    <div class="panel scroll"><table class="mx-t"><thead><tr><th>Measure</th><th class="r">Qty</th><th class="r">Service every</th><th class="r">Crew hours per service</th><th class="r">Services</th><th class="r">Crew hours</th><th class="r" title="A % of what the sub charges for the item, to call a sub back to replace worn-out measures">Replacement allowance</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8"><div class="empty">No erosion control bid items on the base bid.</div></td></tr>'}</tbody>
-    <tfoot><tr><td colspan="5">${fmtN(C.base,1)} hrs + ${fmtN(C.storm,0)}% storms = ${fmtN(C.tot,1)} hrs ÷ ${fmtN(C.hpd,1)} hrs/day</td><td class="r num">${fmtN(C.days,1)} days</td><td class="r num">${money2(C.allow)}</td><td></td></tr></tfoot></table></div>
+    <div class="panel scroll"><table class="mx-t"><thead><tr><th>Measure</th><th class="r">Qty</th><th class="r">Service every</th><th class="r">How it’s maintained</th><th class="r">Services</th><th class="r">Hours / $</th><th class="r" title="A % of what the sub charges for the item, to call a sub back to replace worn-out measures">Replacement allowance</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8"><div class="empty">No erosion control bid items on the base bid.</div></td></tr>'}</tbody>
+    <tfoot><tr><td colspan="5">${fmtN(C.base,1)} hrs + ${fmtN(C.storm,0)}% storms = ${fmtN(C.tot,1)} hrs ÷ ${fmtN(C.hpd,1)} hrs/day</td><td class="r num">${fmtN(C.days,1)} days${C.rcost?`<div>+ ${money2(C.rcost)}</div>`:''}</td><td class="r num">${money2(C.allow)}</td><td></td></tr></tfoot></table></div>
     ${out.length?`<p class="hint">Left out on this estimate: ${out.map(r=>`${esc(r.it.desc)}${ro?'':` <button class="linkbtn" data-mxa="ec-on" data-v="${esc(r.key)}">put back</button>`}`).join(' · ')}</p>`:''}
     ${ro?'':`<div class="mx-tune"><b>Tune the rates</b><span class="small dim">Know how many days a job like this really takes? Type it and every rate above scales so this job lands there.</span><input class="field mx-n" id="mx-tune" placeholder="days" style="width:60px"><button class="btn sm" data-mxa="tune">Scale rates</button>${cbEditable()?`<button class="btn sm ghost" data-mxa="ec-save">Save these rates as company defaults</button>`:''}</div>`}
-    <p class="hint">Crew hours become days on the Erosion Control Maintenance bid item, and its crew prices them. The replacement allowance is a % of each item’s sub cost (its direct cost if it has no sub), added to that bid item as a sub line and marked up like any sub. × leaves a measure out of both on this estimate. Apply adds the bid item from the codebook if it isn’t there.</p>`}
+    <p class="hint">Rows on <b>Hours</b> become days on the Erosion Control Maintenance bid item, and its crew prices them. Rows on <b>$ rate</b> skip the days and add rate × quantity (for the job, or for each service visit) to that bid item instead. The replacement allowance is a % of each item’s sub cost (its direct cost if it has no sub), added to that bid item as a sub line and marked up like any sub. × leaves a measure out of both on this estimate. Apply adds the bid item from the codebook if it isn’t there.</p>`}
 /* company rates (Settings) */
 function mxCoDraft(){if(!M.co)M.co=clone(mobCo());return M.co}
 function mxCoModal(){const c=mxCoDraft();const ed=cbEditable();const eq=cbList('equipment').filter(x=>x.active!==false).sort((a,b)=>String(a.code).localeCompare(String(b.code),undefined,{numeric:true}));
@@ -174,10 +182,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-mxa]');if(
     case 'rm':{const m=mobState(d);m.add=m.add.filter(x=>x.id!==v);delete m.rows['a:'+v];estTouch();mxRedraw();break}
     case 'tune':{const want=num($('#mx-tune')?.value);const R=estCalc(d);const C=ecmCalc(d,R);if(!(want>0)||!(C.days>0)){toast('Type the days you’d expect for this job first.');break}
       const f=want/(C.tot/C.hpd);const E=ecmState(d);C.rows.filter(r=>r.has).forEach(r=>{E.rates[r.key]={...(E.rates[r.key]||{}),hrs:Math.round(r.hrs*f*1000)/1000}});estTouch();mxRedraw();toast(`Rates scaled ×${fmtN(f,2)} — this job is now ${fmtN(ecmCalc(d,estCalc(d)).days,1)} days`);break}
+    case 'ec-mode':{const [k,m]=v.split('|');const E=ecmState(d);E.rates[k]={...(E.rates[k]||{}),mode:m};estTouch();mxRedraw();break}
     case 'ec-off':{const E=ecmState(d);E.off={...(E.off||{}),[v]:true};estTouch();mxRedraw();break}
     case 'ec-on':{const E=ecmState(d);E.off={...(E.off||{})};delete E.off[v];estTouch();mxRedraw();break}
     case 'ec-give':M.prev='ec';M.tab='co';renderModal();break;
-    case 'ec-save':{const R=estCalc(d);const C=ecmCalc(d,R);const co=clone(mobCo());C.rows.filter(r=>!r.off&&(r.has||r.pct>0)&&!String(r.key).startsWith('i:')).forEach(r=>{co.ec[r.key]={every:r.every,hrs:r.hrs,per:r.per,pct:r.pct||null}});
+    case 'ec-save':{const R=estCalc(d);const C=ecmCalc(d,R);const co=clone(mobCo());C.rows.filter(r=>!r.off&&(r.has||r.pct>0||r.mode==='rate')&&!String(r.key).startsWith('i:')).forEach(r=>{co.ec[r.key]={every:r.every,hrs:r.hrs,per:r.per,pct:r.pct||null,...(r.mode==='rate'?{mode:'rate',rate:r.rate,rper:r.rper}:{})}});
       if(!confirmArm(t))break;mxCoSave(co).then(()=>{const E=ecmState(d);C.rows.forEach(r=>{if(!String(r.key).startsWith('i:'))delete E.rates[r.key]});estTouch();mxRedraw()});break}
     case 'cls-add':{const c=mxCoDraft();c.classes.push({id:'c'+Date.now().toString(36),name:'New class',rate:0,mile:0});M.coDirty=true;renderModal();break}
     case 'cls-rm':{const c=mxCoDraft();const k=c.classes[+v];c.classes.splice(+v,1);Object.keys(c.haul).forEach(id=>{if(c.haul[id]===k.id)delete c.haul[id]});M.coDirty=true;renderModal();break}
@@ -190,7 +199,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='mobec')
   if(t.dataset.mxc){const c=mxCoDraft();const k=t.dataset.mxc;let v=t.value;if(/\.(rate|mile|every|hrs|per|pct)$|^(radius|storm)$/.test(k))v=String(v).trim()===''?null:num(String(v).replace(/[$,]/g,''));
     if(k.startsWith('cls.')){const [,i,f]=k.split('.');c.classes[+i][f]=v}else mxSet(c,k,v);M.coDirty=true;renderModal();return}
   if(!t.dataset.mx||!d)return;const k=t.dataset.mx;
-  let v=t.type==='checkbox'?t.checked:t.value;if(t.type!=='checkbox'&&!/\.cls$/.test(k))v=String(v).trim()===''?null:num(String(v).replace(/[$,]/g,''));
+  let v=t.type==='checkbox'?t.checked:t.value;if(t.type!=='checkbox'&&!/\.(cls|rper)$/.test(k))v=String(v).trim()===''?null:num(String(v).replace(/[$,]/g,''));
   if(k==='months'||k==='storm'){ecmState(d)[k]=v}else if(k.startsWith('ec.')){const [,key,f]=k.split('.');const E=ecmState(d);E.rates[key]={...(E.rates[key]||{}),[f]:v};if(v==null)delete E.rates[key][f]}
   else if(k==='mi'||k==='radius'){mobState(d)[k]=v}else if(k.startsWith('rate.')){const [,id,f]=k.split('.');const m=mobState(d);m.rates[id]={...(m.rates[id]||{}),[f]:v};if(v==null)delete m.rates[id][f]}
   else if(k.startsWith('row.')){const p=k.split('.');const f=p.pop();const key=p.slice(1).join('.');const m=mobState(d);m.rows[key]={...(m.rows[key]||{}),[f]:v};if(v==null)delete m.rows[key][f]}
