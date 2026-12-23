@@ -2,7 +2,7 @@
    The box you leave saves the same way it does when you click away. Developer preview first. */
 const QOL_SEL='input:not([type=hidden]):not([type=file]):not([type=button]):not([type=submit]):not([type=range]):not([type=color]),select,textarea';
 const qolOn=()=>true;
-const qolNew=()=>typeof isDev==='function'&&isDev();
+const qolNew=()=>true;
 function qolRoot(t){return (t&&t.isConnected&&t.closest('#modal .modal'))||($('#modal .modal')&&t&&!t.isConnected?$('#modal .modal'):null)||$('#main')||document.body}
 function qolList(root){return [...root.querySelectorAll(QOL_SEL)].filter(x=>!x.disabled&&!x.readOnly&&x.tabIndex!==-1&&x.type!=='radio'&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden')}
 function qolFocus(x){if(!x)return false;x.focus({preventScroll:false});if(x.tagName==='INPUT'&&/^(text|number|search|email|tel|url|)$/.test(x.type)&&x.select)try{x.select()}catch(e){}
