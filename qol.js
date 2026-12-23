@@ -39,6 +39,10 @@ document.addEventListener('keydown',e=>{if(!qolNew())return;const t=e.target;if(
 window.addEventListener('change',e=>{if(!qolNew())return;const t=e.target;if(!t||t.tagName!=='INPUT'||(t.type!=='text'&&t.type!==''))return;const v=t.value;
   if(!qolMathy(v)||(v.trim()[0]!=='='&&!qolNumBox(t)))return;let r;try{r=qolCalc(v)}catch(_){toast(`Couldn’t figure “${v}”`);return}
   t.value=t.dataset.mz!=null&&typeof commas==='function'?commas(String(r)):String(r);t.dispatchEvent(new Event('input',{bubbles:true}))},true);
+// while a sum is half typed ("1250+"), don't let the screen react to it: reacting redraws the box, which knocked the cursor out
+// of it (and the next "/" then opened search). The answer goes in when you press Enter or leave the box.
+window.addEventListener('input',e=>{if(!qolNew()||!e.isTrusted)return;const t=e.target;if(!t||t.tagName!=='INPUT')return;const v=t.value;
+  if(!qolMathTyping(v)||(String(v).trim()[0]!=='='&&!qolNumBox(t)))return;t.dataset.qolmid='1';e.stopImmediatePropagation()},true);
 /* ---- arrow keys in tables: Up/Down goes to the same box in the row above/below ---- */
 document.addEventListener('keydown',e=>{if(!qolNew()||(e.key!=='ArrowUp'&&e.key!=='ArrowDown')||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const t=e.target;
   if(!t||t.tagName!=='INPUT'||!/^(text|)$/.test(t.type)||t.classList.contains('wb-in')||t.closest('#sh-wrap')||t.closest('[data-noenter]'))return;
@@ -54,7 +58,6 @@ const qolTyping=t=>t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName===
 document.addEventListener('keydown',e=>{if(!qolNew())return;const t=e.target;
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')){e.preventDefault();qolSave();return}
   if(qolTyping(t)||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return;
-  if(e.key==='/'&&!M){e.preventDefault();if(typeof palOpen==='function')palOpen();return}
   if(e.key==='?'){e.preventDefault();if(M&&M.kind==='qolkeys')closeModal();else if(!M){M={kind:'qolkeys'};showModal()}}});
 async function qolSave(){const a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur();await new Promise(r=>setTimeout(r,50));
   try{if(M&&typeof bpCanAuto==='function'&&bpCanAuto()){await saveBid({auto:true},M);toast('Saved');return}
