@@ -4480,3 +4480,24 @@ html.eb-lock .eh{margin-bottom:6px}html.eb-lock .eh-tabs{margin-bottom:8px}html.
 .qol-keys td{padding:7px 10px;border-bottom:1px solid var(--line)}.qol-keys kbd{font-family:"Montserrat",system-ui,sans-serif;font-size:12.5px;background:var(--surface-2);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 7px;white-space:nowrap}
 .mx-x{color:var(--bad);font-size:17px;padding:0 4px}.mx-rx{white-space:nowrap}.mx-norate td{color:var(--ink-3)}.mx-big .mx-plus{color:var(--accent);font-weight:600}
 .mx-sw{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-right:6px;vertical-align:middle}.mx-sw button{background:var(--surface);border:0;padding:3px 8px;font-size:12px;font-weight:600;color:var(--ink-3);cursor:pointer}.mx-sw button.on{background:var(--accent);color:var(--accent-ink)}
+/* EC maintenance — clean rows */
+.ec-hero{display:grid;grid-template-columns:1.2fr 1fr .8fr 2fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:6px}
+.ec-hero>div{padding:11px 16px;border-right:1px solid var(--line)}.ec-hero>div:last-child{border-right:0;background:var(--accent-soft)}
+.ec-hero span{display:block;font-size:11.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em}.ec-hero b{font-family:"Montserrat",system-ui,sans-serif;font-size:19px}
+.ec-hero .in{display:flex;align-items:center;gap:6px;margin-top:3px}.ec-hero .in .field.mx-n{font-size:16px;font-family:"Montserrat",system-ui,sans-serif;font-weight:700}.ec-hero .in small{font-size:11.5px}
+.ec-hero .res{display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap}.ec-hero .res b{color:var(--accent);font-size:24px;display:block}.ec-hero .res small{color:var(--ink-3);font-size:11.5px}
+.ec-grp{display:flex;align-items:baseline;gap:10px;margin:18px 0 4px}.ec-grp h3{margin:0;font-family:"Montserrat",system-ui,sans-serif;font-size:14.5px}.ec-grp .dim{font-size:12.5px}.ec-tot{margin-left:auto;font-weight:700}
+.ec-t{width:100%;border-collapse:collapse}.ec-t th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);font-weight:600;text-align:left;padding:6px 10px;border-bottom:1px solid var(--line)}.ec-t th.r{text-align:right}
+.ec-t td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.ec-row{cursor:pointer}.ec-row:hover td,.ec-row.open td{background:var(--surface-2)}
+.ec-meas b{font-weight:600}.ec-code{color:var(--ink-3);font-size:12px;margin-right:7px}.ec-q{white-space:nowrap}
+.ec-chip{display:inline-block;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12.5px;color:var(--ink-2);margin:1px 0;white-space:nowrap}.ec-chip.ov{border-color:var(--warn);color:var(--warn)}
+.ec-rc{width:130px}.ec-res{font-weight:700}.ec-bar{height:5px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin-top:4px;margin-left:auto;width:100px}.ec-bar i{display:block;height:100%;background:var(--accent)}
+.ec-acts{white-space:nowrap;text-align:right;width:70px}.ec-ib{background:none;border:0;color:var(--ink-3);cursor:pointer;font-size:15px;padding:2px 7px;border-radius:5px}.ec-ib:hover{background:var(--line);color:var(--ink)}.ec-ib.x:hover{color:var(--bad)}
+.ec-edit td{background:var(--surface-2);padding:4px 10px 12px}
+.ec-ed{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap}.ec-ed label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em}
+.ec-ed label>div{display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--ink)}
+.ec-none{padding:6px 10px}.ec-math{padding:8px 10px 0;text-align:right}
+.ec-more{margin-top:14px;color:var(--info);background:none;border:1px dashed var(--line);border-radius:8px;padding:9px 12px;width:100%;text-align:left;font:inherit;cursor:pointer}
+.ec-foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px}.ec-foot .sp{flex:1}
+@media (max-width:900px){.ec-hero{grid-template-columns:1fr 1fr}.ec-hero>div{border-bottom:1px solid var(--line)}}

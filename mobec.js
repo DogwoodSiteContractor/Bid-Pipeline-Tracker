@@ -123,25 +123,47 @@ function mxMobBody(d,ro){const C=mobCalc(d);const m=C.m;if(m.autoMi==null&&!m.mi
     <tfoot><tr><td colspan="7">Mobilization total</td><td class="r num">${money2(C.total)}</td><td></td></tr></tfoot></table></div>
     ${ro?'':`<div class="mx-add"><select class="field" id="mx-addsel"><option value="">+ Add a machine that isn’t in a crew…</option>${eq.map(x=>`<option value="${x.id}">${esc(x.description)}</option>`).join('')}</select></div>`}
     <p class="hint">Machines come from the crews and equipment lines on base bid items. ${C.co.count==='max'?'Qty is the most of that machine in any one activity.':'Each crew that has a machine counts it, so two crews with a D-6 = 2 dozers.'} Rented machines start unchecked (the rental yard delivers). Apply puts the total on the Mobilization bid item as a trucking cost line, adding the bid item if it isn’t there.</p>`}
-function mxEcBody(d,R,ro){const C=ecmCalc(d,R);const t=ecmTarget(d);const ovf=(r,f)=>num(C.e.rates[r.key]?.[f])!=null;
-  const rows=C.rows.filter(r=>!r.off).map(r=>`<tr${r.has||r.allow||r.rcost?'':' class="mx-norate"'}><td>${esc(r.it.code)} ${esc(r.it.desc)}</td><td class="r num">${fmtN(r.q,0)} ${esc(r.unit)}</td>
-    <td class="r">${mxIn(`ec.${r.key}.every`,r.every,{w:46,ov:ovf(r,'every'),ro,ph:'—'})} mo</td><td class="r"><span class="mx-sw">${[['hrs','Hours'],['rate','$ rate']].map(([m,l])=>`<button class="${r.mode===m?'on':''}" data-mxa="ec-mode" data-v="${esc(r.key)}|${m}"${ro?' disabled':''}>${l}</button>`).join('')}</span>
-      ${r.mode==='rate'?`$${mxIn(`ec.${r.key}.rate`,r.rate,{w:64,ov:ovf(r,'rate'),ro,ph:'0.00'})} per ${esc(r.unit||'unit')} <select class="field mx-sel" data-mx="ec.${r.key}.rper"${ro?' disabled':''}><option value="job"${r.rper==='job'?' selected':''}>for the job</option><option value="svc"${r.rper==='svc'?' selected':''}>each service</option></select>`
-      :`${mxIn(`ec.${r.key}.hrs`,r.hrs,{w:52,ov:ovf(r,'hrs'),ro,ph:'—'})} hrs per ${r.per>1||!r.has?mxIn(`ec.${r.key}.per`,r.per,{w:58,ov:ovf(r,'per'),ro,ph:'1'})+' '+esc(r.unit):'each'}`}</td>
-    <td class="r num">${r.has||(r.mode==='rate'&&r.rper==='svc')?fmtN(r.svc,1):'—'}</td><td class="r num"><b>${r.mode==='rate'?(r.rcost?money(r.rcost):'—'):r.has?fmtN(r.ch,1)+' hrs':'—'}</b></td>
-    <td class="r">${mxIn(`ec.${r.key}.pct`,r.pct||'',{w:46,ov:ovf(r,'pct'),ro,ph:'0'})} %<div class="small dim">${r.allow?`${money(r.allow)} of ${money(r.basis)} ${r.bSub?'sub':'cost'}`:r.basis?`of ${money(r.basis)} ${r.bSub?'sub':'cost'}`:''}</div></td>
-    <td class="r mx-rx">${r.ov&&!ro?`<button class="linkbtn" data-mxa="reset" data-v="ec.${r.key}" title="Back to the company rate">↺</button>`:''}${ro?'':`<button class="linkbtn mx-x" data-mxa="ec-off" data-v="${esc(r.key)}" title="Don’t maintain this one on this estimate">×</button>`}</td></tr>`).join('');
-  const out=C.rows.filter(r=>r.off);
-  return `<div class="mx-sum"><div><span>Months in place</span><b>${mxIn('months',num(C.e.months)??'',{w:56,ph:fmtN(C.auto,1),ov:num(C.e.months)!=null,ro})}</b><small>${num(C.e.months)!=null?'typed for this estimate':C.auto?'= job length':'job has no duration yet — type it'}</small></div>
-    <div><span>Storm allowance</span><b>${mxIn('storm',num(C.e.storm)??'',{w:46,ph:String(C.co.storm),ov:num(C.e.storm)!=null,ro})} %</b><small>repairs after rain</small></div>
-    <div><span>Hours per day</span><b>${fmtN(C.hpd,1)}</b><small>from the schedule</small></div><div class="hi"><span>Maintenance</span><b>${fmtN(C.days,1)} day${C.days===1?'':'s'}</b><small>${t?`${esc(t.code)} now: ${ecmApplied(d)!=null?fmtN(ecmApplied(d),1)+' days':'not in days'}`:'no maintenance item yet'}</small></div>
-    ${C.rcost||C.rows.some(r=>r.mode==='rate')?`<div class="hi"><span>Maintained at set rates</span><b>${money2(C.rcost)}</b><small>${t?`${esc(t.code)} now: ${money(ecmAllowOn(d,'ecmRate'))}`:'added to the bid item'}</small></div>`:''}
-    <div class="hi"><span>Replacement allowance</span><b>${money2(C.allow)}</b><small>${t?`${esc(t.code)} now: ${money(ecmAllowOn(d))}`:'sub cost, marked up'}</small></div></div>
-    <div class="panel scroll"><table class="mx-t"><thead><tr><th>Measure</th><th class="r">Qty</th><th class="r">Service every</th><th class="r">How it’s maintained</th><th class="r">Services</th><th class="r">Hours / $</th><th class="r" title="A % of what the sub charges for the item, to call a sub back to replace worn-out measures">Replacement allowance</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8"><div class="empty">No erosion control bid items on the base bid.</div></td></tr>'}</tbody>
-    <tfoot><tr><td colspan="5">${fmtN(C.base,1)} hrs + ${fmtN(C.storm,0)}% storms = ${fmtN(C.tot,1)} hrs ÷ ${fmtN(C.hpd,1)} hrs/day</td><td class="r num">${fmtN(C.days,1)} days${C.rcost?`<div>+ ${money2(C.rcost)}</div>`:''}</td><td class="r num">${money2(C.allow)}</td><td></td></tr></tfoot></table></div>
+function mxEcBody(d,R,ro){const C=ecmCalc(d,R);const t=ecmTarget(d);const ovf=(r,f)=>num(C.e.rates[r.key]?.[f])!=null;const open=M.ecOpen;
+  const live=C.rows.filter(r=>!r.off);const crew=live.filter(r=>r.has),rated=live.filter(r=>r.mode==='rate'),none=live.filter(r=>r.mode==='hrs'&&!r.has),out=C.rows.filter(r=>r.off);
+  const maxH=Math.max(1,...crew.map(r=>r.ch)),maxR=Math.max(1,...rated.map(r=>r.rcost));
+  const per=r=>r.per>1?`${fmtN(r.per,0)} ${esc(r.unit)}`:'each';
+  const chip=(txt,ov)=>`<span class="ec-chip${ov?' ov':''}">${txt}</span>`;
+  const sched=r=>r.mode==='rate'?chip(`${money2(r.rate||0)} / ${esc(r.unit||'unit')}`,ovf(r,'rate'))+' '+chip(r.rper==='svc'?`each service · every ${fmtN(r.every,1)} mo`:'for the job',ovf(r,'rper')||(r.rper==='svc'&&ovf(r,'every')))
+    :r.has?chip(`every ${fmtN(r.every,1)} mo`,ovf(r,'every'))+' '+chip(`${fmtN(r.hrs,3)} hr / ${per(r)}`,ovf(r,'hrs')||ovf(r,'per')):`<span class="dim small">no rate yet</span>`;
+  const rep=r=>r.pct>0?`<b class="num">${fmtN(r.pct,1)}%</b><div class="small dim">${money(r.allow)}</div>`:'<span class="dim">—</span>';
+  const res=r=>r.mode==='rate'?`<span class="ec-res num">${money(r.rcost)}</span><div class="ec-bar"><i style="width:${r.rcost/maxR*100}%"></i></div>`
+    :r.has?`<span class="ec-res num">${fmtN(r.ch,1)} hrs</span><div class="ec-bar"><i style="width:${r.ch/maxH*100}%"></i></div>`:'<span class="dim">—</span>';
+  const editRow=r=>`<tr class="ec-edit"><td colspan="6"><div class="ec-ed">
+    <label>Maintained by<div><span class="mx-sw">${[['hrs','Crew hours'],['rate','$ rate']].map(([m,l])=>`<button class="${r.mode===m?'on':''}" data-mxa="ec-mode" data-v="${esc(r.key)}|${m}"${ro?' disabled':''}>${l}</button>`).join('')}</span></div></label>
+    ${r.mode==='rate'?`<label>Rate<div>$${mxIn(`ec.${r.key}.rate`,r.rate,{w:70,ov:ovf(r,'rate'),ro,ph:'0.00'})} per ${esc(r.unit||'unit')}</div></label>
+      <label>Charged<div><select class="field mx-sel" data-mx="ec.${r.key}.rper"${ro?' disabled':''}><option value="job"${r.rper==='job'?' selected':''}>for the job</option><option value="svc"${r.rper==='svc'?' selected':''}>each service</option></select></div></label>
+      ${r.rper==='svc'?`<label>Service every<div>${mxIn(`ec.${r.key}.every`,r.every,{w:52,ov:ovf(r,'every'),ro,ph:'—'})} months</div></label>`:''}`
+    :`<label>Service every<div>${mxIn(`ec.${r.key}.every`,r.every,{w:52,ov:ovf(r,'every'),ro,ph:'—'})} months</div></label>
+      <label>Crew hours<div>${mxIn(`ec.${r.key}.hrs`,r.hrs,{w:58,ov:ovf(r,'hrs'),ro,ph:'—'})} per ${mxIn(`ec.${r.key}.per`,r.per,{w:70,ov:ovf(r,'per'),ro,ph:'1'})} ${esc(r.unit)}</div></label>`}
+    <label>Replacement allowance<div>${mxIn(`ec.${r.key}.pct`,r.pct||'',{w:50,ov:ovf(r,'pct'),ro,ph:'0'})} % of ${money(r.basis)} ${r.bSub?'sub':'cost'}</div></label>
+    <label>&nbsp;<div>${r.ov&&!ro?`<button class="btn sm" data-mxa="reset" data-v="ec.${r.key}">↺ Company rate</button>`:''}<button class="btn sm" data-mxa="ec-edit" data-v="">Done</button></div></label></div></td></tr>`;
+  const row=r=>`<tr class="ec-row${open===r.key?' open':''}" data-mxa="ec-edit" data-v="${esc(r.key)}"><td class="ec-meas"><span class="ec-code num">${esc(r.it.code)}</span><b>${esc(r.it.desc)}</b></td>
+    <td class="num ec-q">${fmtN(r.q,0)} <span class="dim">${esc(r.unit)}</span></td><td>${sched(r)}</td><td class="r ec-rc">${res(r)}</td><td class="r">${rep(r)}</td>
+    <td class="ec-acts">${ro?'':`<button class="ec-ib" data-mxa="ec-edit" data-v="${esc(r.key)}" title="Edit">✎</button><button class="ec-ib x" data-mxa="ec-off" data-v="${esc(r.key)}" title="Leave out of this estimate">×</button>`}</td></tr>${open===r.key&&!ro?editRow(r):''}`;
+  const table=(rows,hd)=>`<table class="ec-t"><thead><tr><th style="width:34%">Measure</th><th>Qty</th><th>${hd}</th><th class="r">Result</th><th class="r">Replace</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table>`;
+  const grp=(h,sub,tot)=>`<div class="ec-grp"><h3>${h}</h3><span class="dim">${sub}</span><span class="ec-tot num">${tot}</span></div>`;
+  const ea=ecmApplied(d);
+  return `<div class="ec-hero"><div><span>Months in place</span><div class="in">${mxIn('months',num(C.e.months)??'',{w:58,ph:fmtN(C.auto,1),ov:num(C.e.months)!=null,ro})}<small class="dim">${num(C.e.months)!=null?`typed · job is ${fmtN(C.auto,1)}`:C.auto?'= job length':'no job length yet — type it'}</small></div></div>
+    <div><span>Storm allowance</span><div class="in">${mxIn('storm',num(C.e.storm)??'',{w:50,ph:String(C.co.storm),ov:num(C.e.storm)!=null,ro})}<b>%</b></div></div>
+    <div><span>Hours per day</span><b class="num">${fmtN(C.hpd,1)}</b></div>
+    <div class="res"><div><span>Maintenance</span><b class="num">${fmtN(C.days,1)} day${C.days===1?'':'s'}</b><small>${t?`${esc(t.code)} has ${ea!=null?fmtN(ea,1)+' days':'no days'}`:'no maintenance item yet'}</small></div>
+      ${C.rcost||rated.length?`<div><span>At set rates</span><b class="num">${money(C.rcost)}</b><small>${t?`${esc(t.code)} has ${money(ecmAllowOn(d,'ecmRate'))}`:''}</small></div>`:''}
+      <div><span>Replacement</span><b class="num">${money(C.allow)}</b><small>${t?`${esc(t.code)} has ${money(ecmAllowOn(d))}`:'% of sub cost'}</small></div></div></div>
+    ${grp('Our crew maintains','hours turn into days',`${fmtN(C.base,1)} hrs`)}
+    ${crew.length?table(crew,'Schedule'):'<div class="dim small ec-none">Nothing on crew hours.</div>'}
+    <div class="dim small ec-math">${fmtN(C.base,1)} hrs + ${fmtN(C.storm,0)}% storms = ${fmtN(C.tot,1)} hrs ÷ ${fmtN(C.hpd,1)} hrs/day = <b>${fmtN(C.days,1)} days</b></div>
+    ${grp('At set rates','no days — adds $ to the bid item',money(C.rcost))}
+    ${rated.length?table(rated,'Rate'):'<div class="dim small ec-none">None yet. Open ✎ on any measure and switch it to <b>$ rate</b>.</div>'}
+    ${none.length?(M.ecMore?grp('No rate yet','not counted until you give it hours or a rate','')+table(none,'Schedule')+`<button class="ec-more" data-mxa="ec-more">▾ Hide the items with no rate</button>`
+      :`<button class="ec-more" data-mxa="ec-more">▸ ${none.length} erosion control item${none.length===1?'':'s'} with no maintenance rate (${esc(none.slice(0,4).map(r=>r.it.desc).join(', '))}${none.length>4?'…':''}) — click to add a rate</button>`):''}
     ${out.length?`<p class="hint">Left out on this estimate: ${out.map(r=>`${esc(r.it.desc)}${ro?'':` <button class="linkbtn" data-mxa="ec-on" data-v="${esc(r.key)}">put back</button>`}`).join(' · ')}</p>`:''}
-    ${ro?'':`<div class="mx-tune"><b>Tune the rates</b><span class="small dim">Know how many days a job like this really takes? Type it and every rate above scales so this job lands there.</span><input class="field mx-n" id="mx-tune" placeholder="days" style="width:60px"><button class="btn sm" data-mxa="tune">Scale rates</button>${cbEditable()?`<button class="btn sm ghost" data-mxa="ec-save">Save these rates as company defaults</button>`:''}</div>`}
-    <p class="hint">Rows on <b>Hours</b> become days on the Erosion Control Maintenance bid item, and its crew prices them. Rows on <b>$ rate</b> skip the days and add rate × quantity (for the job, or for each service visit) to that bid item instead. The replacement allowance is a % of each item’s sub cost (its direct cost if it has no sub), added to that bid item as a sub line and marked up like any sub. × leaves a measure out of both on this estimate. Apply adds the bid item from the codebook if it isn’t there.</p>`}
+    ${ro?'':`<div class="ec-foot"><b>Tune</b><span class="dim small">Know the right days for this job? Every crew-hour rate scales to match.</span><span class="sp"></span><input class="field mx-n" id="mx-tune" placeholder="days" style="width:64px"><button class="btn sm" data-mxa="tune">Scale rates</button>${cbEditable()?`<button class="btn sm ghost" data-mxa="ec-save">Save as company defaults</button>`:''}</div>`}
+    <p class="hint">Apply puts the days on the Erosion Control Maintenance bid item (its crew prices them), plus a line for the set-rate measures and a sub line for the replacement allowance; markup goes on all of it. × leaves a measure out of this estimate. Orange = changed for this estimate.</p>`}
 /* company rates (Settings) */
 function mxCoDraft(){if(!M.co)M.co=clone(mobCo());return M.co}
 function mxCoModal(){const c=mxCoDraft();const ed=cbEditable();const eq=cbList('equipment').filter(x=>x.active!==false).sort((a,b)=>String(a.code).localeCompare(String(b.code),undefined,{numeric:true}));
@@ -183,6 +205,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-mxa]');if(
     case 'tune':{const want=num($('#mx-tune')?.value);const R=estCalc(d);const C=ecmCalc(d,R);if(!(want>0)||!(C.days>0)){toast('Type the days you’d expect for this job first.');break}
       const f=want/(C.tot/C.hpd);const E=ecmState(d);C.rows.filter(r=>r.has).forEach(r=>{E.rates[r.key]={...(E.rates[r.key]||{}),hrs:Math.round(r.hrs*f*1000)/1000}});estTouch();mxRedraw();toast(`Rates scaled ×${fmtN(f,2)} — this job is now ${fmtN(ecmCalc(d,estCalc(d)).days,1)} days`);break}
     case 'ec-mode':{const [k,m]=v.split('|');const E=ecmState(d);E.rates[k]={...(E.rates[k]||{}),mode:m};estTouch();mxRedraw();break}
+    case 'ec-edit':M.ecOpen=M.ecOpen===v||!v?null:v;renderModal();if(M.ecOpen)setTimeout(()=>{const x=document.querySelector('.ec-edit input,.ec-edit select');if(x){x.focus();x.select&&x.select()}},0);break;
+    case 'ec-more':M.ecMore=!M.ecMore;renderModal();break;
     case 'ec-off':{const E=ecmState(d);E.off={...(E.off||{}),[v]:true};estTouch();mxRedraw();break}
     case 'ec-on':{const E=ecmState(d);E.off={...(E.off||{})};delete E.off[v];estTouch();mxRedraw();break}
     case 'ec-give':M.prev='ec';M.tab='co';renderModal();break;
