@@ -6121,7 +6121,8 @@ const PROD_MODES=[['uph','units / hr'],['hpu','hrs / unit'],['ups','units / shif
 const PROD_RATE=new Set(['uph','hpu','ups','upd','upw']);const PROD_SHIFT=new Set(['ups','shifts']);
 const prodLabel=(k,unit)=>{const m=PROD_MODES.find(x=>x[0]===k)||PROD_MODES[0];return m[1].replace('units',unit||'units').replace('unit',unit||'unit')};
 const BASIS=[['unit','per unit'],['hour','per crew hr'],['total','total']];
-const r2=n=>Math.round((+n||0)*100)/100;
+// round to the cent; toPrecision clears floating-point dust first so a true half cent (1.005) rounds up, not down
+const r2=n=>{const v=+n||0;return Math.round(Number((v*100).toPrecision(12)))/100};
 S.est=null;S.estIndex=[];S.estMissing=false;S.estVers=[];S.estVersMissing=false;
 function estNextCode(d){const n=(d.items||[]).map(i=>parseInt(i.code,10)).filter(x=>!isNaN(x));return String(n.length?Math.max(...n)+10:10)}
 function estNewItem(d,o={}){return {id:newId(),code:estNextCode(d),desc:'',qty:1,unit:'LS',group:'',alt:false,override:null,notes:'',acts:[],...o}}
