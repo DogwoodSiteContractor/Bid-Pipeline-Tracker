@@ -4513,3 +4513,14 @@ html.eb-lock .eh{margin-bottom:6px}html.eb-lock .eh-tabs{margin-bottom:8px}html.
 .act-sw{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 10px 3px 4px;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink-3);cursor:pointer}
 .act-sw span{width:26px;height:16px;border-radius:999px;background:var(--line);position:relative;transition:.15s}.act-sw span:after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:.15s}
 .act-sw.on{border-color:var(--accent);color:var(--accent)}.act-sw.on span{background:var(--accent)}.act-sw.on span:after{left:12px}
+/* flags & errors */
+.fl-ack{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 18px;border:1px solid var(--warn);background:var(--warn-soft);border-radius:10px;margin-bottom:16px}.fl-ack>div{display:flex;flex-direction:column;gap:2px}.fl-ack span{font-size:13px;color:var(--ink-2)}
+.fl-ack.ok{border-color:var(--good);background:var(--good-soft);justify-content:flex-start}.fl-ack.ok b{color:var(--good)}.fl-ack.ok .btn{margin-left:auto}
+.fl-grp{margin-bottom:18px}.fl-grp h3{font-family:"Montserrat",system-ui,sans-serif;font-size:15px;margin:0 0 8px}.fl-grp h3 .dim{font-weight:500;font-size:12.5px}
+.fl-row{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;border:1px solid var(--line);border-left-width:4px;border-radius:8px;background:var(--surface);margin-bottom:6px}
+.fl-row.fl-err{border-left-color:var(--bad)}.fl-row.fl-warn{border-left-color:var(--warn)}.fl-row.fl-info{border-left-color:var(--info)}.fl-row.okd{opacity:.65}
+.fl-ic{flex:none;font-size:13px;line-height:1.6}.fl-tx{flex:1;min-width:0}.fl-acts{display:flex;gap:6px;flex:none}
+.fl-okd{margin:6px 0 14px}.fl-okd summary{cursor:pointer;color:var(--ink-3);font-weight:600;margin-bottom:8px}
+.fl-gate{max-width:560px;margin:30px auto;text-align:center}.fl-gate-ic{font-size:34px}.fl-gate h2{font-family:"Montserrat",system-ui,sans-serif;margin:6px 0}.fl-gate p{color:var(--ink-2)}
+.fl-badge{display:inline-block;min-width:18px;padding:0 6px;border-radius:999px;background:var(--warn);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;margin-left:4px}.fl-badge.err{background:var(--bad)}
+@keyframes flFlash{0%,40%{background:var(--warn-soft)}100%{background:transparent}}tr.fl-flash td{animation:flFlash 1.5s ease-out}
