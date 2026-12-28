@@ -6204,8 +6204,9 @@ function itemCalc(it,ctx){const acts=(it.acts||[]).map(a=>actCalc(a,it.qty,ctx))
    compounded or not) → bond → spread into bid items → unit prices (rounded; overrides win). */
 function estCalc(d){const ctx=estCtx(d);const items=d.items.map(it=>itemCalc(it,ctx));const isBase=i=>!d.items[i].alt;const m=d.markup||{};const st=d.settings||{};
   const bi=items.map((x,i)=>i).filter(isBase);const c=sumC(bi.map(i=>items[i]));const cost=bi.reduce((s,i)=>s+items[i].total,0);const mh=bi.reduce((s,i)=>s+items[i].mh,0);const ot=bi.reduce((s,i)=>s+items[i].ot,0);
-  // duration from crew days
-  let crewDays=0;bi.forEach(i=>items[i].acts.forEach((a,j)=>{if(d.items[i].acts[j].crew)crewDays+=a.days}));
+  // duration from production days: every activity worked by a crew, or by its own labor / equipment lines (no crew needed)
+  const works=A=>!!A.crew||(A.res||[]).some(r=>r.kind==='labor'||r.kind==='equipment');
+  let crewDays=0;bi.forEach(i=>items[i].acts.forEach((a,j)=>{if(works(d.items[i].acts[j]))crewDays+=a.days}));
   const conc=Math.max(1,num(st.crews)||1);const autoDays=crewDays/conc;const days=num(st.durDays)!=null?num(st.durDays):autoDays;const weeks=days/(ctx.days||5);const months=weeks*12/52;
   // indirects
   const indLines=(d.ind||[]).map(l=>{const auto=l.basis==='week'?weeks:l.basis==='month'?months:l.basis==='day'?days:l.basis==='mh'?mh:l.basis==='ls'?1:null;
@@ -7915,8 +7916,8 @@ function estIndView(d,R,ro){const st=d.settings;const D=estDefaultsRaw();const s
           <div class="lab-chk"><label class="check small"><input type="checkbox" data-ep="settings.sched.fringeOT" data-ept="b"${S2.fringeOT?' checked':''}${ro?' disabled':''}> Pay fringes on OT</label>
             <label class="check small" title="Applies each craft’s burden % (taxes and insurance) to its fringe too"><input type="checkbox" data-ep="settings.sched.taxFr" data-ept="b"${S2.taxFr?' checked':''}${ro?' disabled':''}> Pay taxes &amp; insurance on fringes</label></div>
           ${S2.rule==='pe'?`<p class="hint">ProEstimate’s method stacks the daily and weekly rules, so on ${fmtN(sc.H,0)} hrs a week it counts ${fmtN(sc.ot,1)} OT hours instead of ${fmtN(schedCalc({...S2,rule:'both'}).ot,1)}. Pick “or 40 a week” to count each hour once.</p>`:''}</div>`})()}`:''}
-      <div class="est-isum"><div><span>Crew days</span><b>${fmtN(R.dur.crewDays,1)}</b></div><div><span>Duration</span><b>${fmtN(R.dur.days,1)} days</b><small>${fmtN(R.dur.weeks,1)} weeks · ${fmtN(R.dur.months,1)} months</small></div><div><span>Overtime premium</span><b>${money(R.ot)}</b><small>in labor cost</small></div></div>
-      <p class="hint">Duration = crew days ÷ crews working at once (type over it if you know the schedule). Schedules and overtime rules are set up under Estimates → Bid settings.</p></div></div>
+      <div class="est-isum"><div><span>Production days</span><b>${fmtN(R.dur.crewDays,1)}</b></div><div><span>Duration</span><b>${fmtN(R.dur.days,1)} days</b><small>${fmtN(R.dur.weeks,1)} weeks · ${fmtN(R.dur.months,1)} months</small></div><div><span>Overtime premium</span><b>${money(R.ot)}</b><small>in labor cost</small></div></div>
+      <p class="hint">Duration = production days (every activity with a crew or its own labor / equipment lines) ÷ crews working at once (type over it if you know the schedule). Schedules and overtime rules are set up under Estimates → Bid settings.</p></div></div>
     <div class="sec"><div class="sec-h"><h2>Indirects</h2><span>${money(R.ind)} · ${R.cost?fmtN(R.ind/R.cost*100,1)+'% of direct':''}</span></div><div class="panel pad">
       <div class="panel scroll ind-t"><table><thead><tr><th>Indirect cost</th><th>Basis</th><th>Rate</th><th class="r">Calc. qty</th><th>Qty override</th><th class="r">Total</th><th></th></tr></thead><tbody>${lines||'<tr><td colspan="7" class="dim small">No indirect costs yet.</td></tr>'}</tbody>
         <tfoot><tr><td colspan="5"><b>Total indirects</b></td><td class="r num"><b>${money(R.ind)}</b></td><td></td></tr></tfoot></table></div>
