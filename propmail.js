@@ -28,7 +28,7 @@ async function pmOpen(){const E=S.est;const b=byId(S.bids,E.bidId)||(typeof sbxB
   if(!P.to.length&&!test){toast('Pick who it goes to first (To, on the left).');return}
   const d=E.data,R=estCalc(d);const T=pmTpl();
   const tabs=!P.to.length?[{gc:null,name:'Test — only to you',to:[{name:myName(),email:me}],cc:[],subj:'[TEST] '+pmFill(T.subject,pmMap(b,P,d,R,null),false),html:pmFill(T.body,pmMap(b,P,d,R,null),true),status:''}]:P.to.map(id=>{const map=pmMap(b,P,d,R,id);return {gc:id,name:clientName(id),to:pmContact(b,id),cc:String(T.cc||'').split(/[;,\s]+/).filter(pmEmailOk).map(e=>({name:'',email:e})),subj:pmFill(T.subject,map,false),html:pmFill(T.body,map,true),status:''}});
-  M={kind:'propmail',tabs,cur:0,atts:[],pdf:{state:'making'},bidId:b.id||E.bidId,test};showModal();
+  M={kind:'propmail',tabs,cur:0,atts:[],pdf:{state:'making'},bidId:b.id||E.bidId,test,sp:!test&&typeof folderOk==='function'&&folderOk(rfqOf(b).folder)};showModal();
   try{const f=await pmMakePdf(b,P);M.pdf={state:'ok',auto:true};M.atts.unshift(f)}catch(e){M.pdf={state:'err',msg:e.message||String(e)}}if(M&&M.kind==='propmail')renderModal()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-act=pr-email]'))pmOpen()});
 /* the PDF: picture-perfect copy of the finalized page, one Letter page per page of the preview */
@@ -64,7 +64,8 @@ function propMailModal(){const x=M;const t=x.tabs[x.cur];const sent=x.tabs.filte
     <div class="pm-side"><div><h4>Attachments <span class="dim small">${x.atts.length?fmtBytes(tot):''}</span></h4>${pdfLine}${x.atts.map(att).join('')}
        <label class="linkbtn pm-own">↻ Use my own saved PDF instead<input type="file" accept="application/pdf,.pdf" data-pm-own hidden></label>
        <label class="pm-drop" data-pm-drop>Drop files here, or <u>browse your computer</u><input type="file" multiple data-pm-files hidden></label></div>
-     <div><h4>After sending</h4><div class="small">✓ Marks the proposal <b>Sent</b> to that GC (date and amount)<br>✓ Saves a copy of the email and files in the bid’s log</div></div>
+     <div><h4>After sending</h4><div class="small">✓ Marks the proposal <b>Sent</b> to that GC (date and amount)<br>✓ Saves a copy of the email and files in the bid’s log</div>
+       ${x.test?'':(()=>{const b=byId(S.bids,x.bidId)||{};const ok=typeof folderOk==='function'&&folderOk(rfqOf(b).folder);return ok?`<label class="check small" style="margin-top:6px"><input type="checkbox" data-pm-sp${x.sp?' checked':''}> Save the proposal PDF to the project folder in SharePoint (<b>Proposals</b>)</label>${x.spDone?`<div class="small" style="color:var(--good)">✓ Saved to SharePoint${x.spUrl?` · <a href="${esc(x.spUrl)}" target="_blank" rel="noopener">open</a>`:''}</div>`:''}${x.spErr?`<div class="small" style="color:var(--bad)">${esc(x.spErr)}</div>`:''}`:'<div class="small dim" style="margin-top:6px">No project folder link on this bid, so the PDF can’t be saved to SharePoint. Add the folder on the bid form.</div>'})()}</div>
      <div class="small dim">Sends from your Outlook${S.ms&&S.ms.me&&S.ms.me.mail?` (${esc(S.ms.me.mail)})`:''} and shows in your Sent Items.${can('codebook','edit')?' <button class="linkbtn" data-pm="tpl">Edit the team template</button>':''}</div></div></div>
    <div class="mfoot"><div class="small dim">${sent?`${sent} of ${x.tabs.length} sent`:''}</div><div class="r"><button class="btn" data-act="close">${sent?'Done':'Cancel'}</button>
      ${x.tabs.length>1&&t.status!=='sent'?`<button class="btn" data-pm="send-one"${busy||x.pdf.state==='making'?' disabled':''}>Send to ${esc(t.name)} only</button>`:''}
@@ -108,7 +109,12 @@ async function pmSend(idx){const x=M;for(const i of idx){const t=x.tabs[i];if(!t
     try{await pmGraphSend(t,x.atts);t.status='sent';t.sentAt=new Date().toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});renderModal();await pmAfter(t,x)}
     catch(e){t.status='err';t.err=`Didn’t send: ${/not connected|Connect/i.test(e.message||'')?'connect Microsoft 365 first (Outlook tab → Connect).':errMsg(e)}`}
     renderModal()}
-  const n=go.filter(i=>x.tabs[i].status==='sent').length;if(n)toast(`Proposal emailed to ${n} GC${n===1?'':'s'} and marked Sent`)}
+  const n=go.filter(i=>x.tabs[i].status==='sent').length;if(n)toast(`Proposal emailed to ${n} GC${n===1?'':'s'} and marked Sent`);
+  if(n&&x.sp&&!x.spDone)await pmSpSave(x)}
+// a copy of the proposal PDF in the bid's SharePoint project folder, in a Proposals subfolder (made if missing); same name is never overwritten
+async function pmSpSave(x){const pdf=x.atts.find(a=>a.auto||a.own)||x.atts.find(a=>/pdf/i.test(a.type));if(!pdf)return;
+  try{const t=await emSpTarget({bid:x.bidId,sub:'Proposals'});const nm=pdf.name.replace(/\.pdf$/i,'')+` ${todayStr()}.pdf`;const r=await emUpload(t,nm,pdf.blob);x.spDone=true;x.spUrl=r&&r.webUrl||'';x.spErr='';toast('Proposal PDF saved to SharePoint › Proposals')}
+  catch(e){x.spErr='Couldn’t save it to SharePoint: '+errMsg(e)}if(M===x)renderModal()}
 // mark Sent to that GC + copy in the bid log
 async function pmAfter(t,x){if(x.test||!t.gc)return;const P=propData();const keep=P.to.slice();try{P.to=[t.gc];await propMarkSent()}catch(e){}finally{P.to=keep}estTouch();
   try{const files=[];for(const a of x.atts){try{const f=a.blob instanceof File?a.blob:new File([a.blob],a.name,{type:a.type});files.push({path:await uploadTo(x.bidId,'log',f),name:a.name,size:a.size,type:a.type})}catch(_){}}
@@ -130,3 +136,5 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-pmt-
   else if(a==='save'){try{await run(sb.from('settings').upsert({key:'prop_email',value:M.d}));await loadTable('settings');const back=M.back;M=back;
       const E=S.est;const b=byId(S.bids,E.bidId);const tp=pmTpl();M.tabs.forEach(z=>{if(z.status==='sent')return;const map=pmMap(b,propData(),E.data,estCalc(E.data),z.gc);z.subj=pmFill(tp.subject,map,false);z.html=pmFill(tp.body,map,true)});
       renderModal();toast('Email template saved')}catch(err){toast(/row-level|policy|permission/i.test(errMsg(err))?'Saving the template needs update 81 in Supabase.':errMsg(err))}}});
+
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-pm-sp]')&&M&&M.kind==='propmail'){pmSync();M.sp=t.checked;renderModal()}});
