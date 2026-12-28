@@ -4,7 +4,7 @@ const QOL_SEL='input:not([type=hidden]):not([type=file]):not([type=button]):not(
 const qolOn=()=>true;
 const qolNew=()=>true;
 function qolRoot(t){return (t&&t.isConnected&&t.closest('#modal .modal'))||($('#modal .modal')&&t&&!t.isConnected?$('#modal .modal'):null)||$('#main')||document.body}
-function qolList(root){return [...root.querySelectorAll(QOL_SEL)].filter(x=>!x.disabled&&!x.readOnly&&x.tabIndex!==-1&&x.type!=='radio'&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden')}
+function qolList(root){return [...root.querySelectorAll(QOL_SEL)].filter(x=>!x.disabled&&!x.readOnly&&x.tabIndex!==-1&&x.type!=='radio'&&x.type!=='checkbox'&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden')}
 function qolFocus(x){if(!x)return false;x.focus({preventScroll:false});if(x.tagName==='INPUT'&&/^(text|number|search|email|tel|url|)$/.test(x.type)&&x.select)try{x.select()}catch(e){}
   x.scrollIntoView({block:'nearest'});return true}
 // boxes that already do something on Enter (or shouldn't move): leave them alone
@@ -15,6 +15,8 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.ctr
   if(!t||!t.matches||!t.matches(QOL_SEL)||qolSkip(t))return;
   // a box that saved itself on Enter (dollar amounts on the bid) still moves on; anything else that used Enter keeps it
   if(e.defaultPrevented&&!(t.dataset&&t.dataset.commit!=null))return;
+  // in a table, Enter goes down to the same box in the next row (like Excel); Shift+Enter goes up
+  {const nb=qolTableNext(t,e.shiftKey?-1:1);if(nb){e.preventDefault();qolGo(t,nb);return}}
   const root=qolRoot(t);const list=qolList(root);let i=list.indexOf(t);if(i<0)return;e.preventDefault();
   const dir=e.shiftKey?-1:1;const inModal=!!t.closest('#modal');
   if(document.activeElement===t)t.blur();            // commits the box the way clicking away does (may redraw the screen)
@@ -71,3 +73,7 @@ function qolKeysModal(){const k=(a,b)=>`<tr><td><kbd>${a}</kbd></td><td>${b}</td
   <div class="mfoot"><div></div><div class="r"><button class="btn" data-act="close">Close</button></div></div>`}
 // while typing in a money box: keep the operators instead of stripping them to digits
 const qolMathTyping=v=>qolNew()&&/^[\s$\d.,()+\-*\/x×=]+$/i.test(String(v||'').trim())&&/[+*\/×=(]|\d\s*-|\dx/i.test(String(v||''));
+
+function qolTableNext(t,dir){const td=t.closest&&t.closest('td');if(!td||t.type==='checkbox')return null;const tr=td.parentElement;const col=td.cellIndex;const pos=[...td.querySelectorAll(QOL_SEL)].filter(x=>x.type!=='checkbox').indexOf(t);
+  let r=tr;for(let k=0;k<80;k++){r=dir>0?r.nextElementSibling:r.previousElementSibling;if(!r)return null;const c=r.cells&&r.cells[col];if(!c)continue;
+    const L=[...c.querySelectorAll(QOL_SEL)].filter(x=>!x.disabled&&!x.readOnly&&x.type!=='checkbox'&&x.getClientRects().length);if(L.length)return L[Math.min(Math.max(pos,0),L.length-1)]}return null}
