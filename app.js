@@ -7006,7 +7006,8 @@ function propPaper(d,R,b,P){const L=propLib();const co=S.settings.general?.compa
     ${P.showGantt&&GT.total?`<h2>Schedule</h2>${ganttPaper(d,R)}<p class="pp-dim" style="font-size:11px;margin:4px 0 0">${ganttWeeksText(GT)}. Working days only; durations are estimates.</p>`:''}
     ${(()=>{const hi=P.incl.length||propLines(P.inclX).length,he=P.excl.length||propLines(P.exclX).length,hc=P.clar.length||propLines(P.clarX).length;if(!hi&&!he&&!hc)return '';
       return `<h2>Notes and Clarifications:</h2>${hi?`<h3 class="pp-sub">General Inclusions</h3>${list(P.incl,P.inclX)}`:''}${he?`<h3 class="pp-sub">General Exclusions</h3>${list(P.excl,P.exclX)}`:''}${hc?`<h3 class="pp-sub">Site Specific Notes</h3>${list(P.clar,P.clarX)}`:''}`})()}
-    ${P.terms||P.valid?`<h2>Terms</h2><p>${esc(P.terms||'')}${P.valid?` This proposal is valid for ${esc(P.valid)} days from the date above.`:''}${num(d.markup.ret)?` Retainage of ${fmtN(d.markup.ret,1)}% as held by contract.`:''}</p>`:''}
+    ${String(P.terms||'').trim()?`<h2>Terms</h2><p>${esc(P.terms)}${P.valid?` This proposal is valid for ${esc(P.valid)} days from the date above.`:''}${num(d.markup.ret)?` Retainage of ${fmtN(d.markup.ret,1)}% as held by contract.`:''}</p>`
+      :P.valid||num(d.markup.ret)?`<p class="pp-valid">${P.valid?`This proposal is valid for ${esc(P.valid)} days from the date above.`:''}${num(d.markup.ret)?` Retainage of ${fmtN(d.markup.ret,1)}% as held by contract.`:''}</p>`:''}
     <div class="pp-sign"><div><p>Respectfully submitted,</p><div class="pp-line"></div><b>${esc(P.sign||'')}</b>${P.title?`<div>${esc(P.title)}</div>`:''}<div>${esc(co)}</div></div>
       <div><p>Accepted by:</p><div class="pp-line"></div><div>Name / title</div><div class="pp-line" style="margin-top:28px"></div><div>Date</div></div></div></div>`}
 // Word-style page view: lay the proposal out on real 8.5x11 pages (same size and margins as the PDF),
