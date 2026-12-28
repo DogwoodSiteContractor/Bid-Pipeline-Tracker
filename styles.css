@@ -4576,3 +4576,6 @@ html.pr-lock .pr-prev{position:relative;top:auto;max-height:none;height:100%;min
 .em-k{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:var(--mute-soft);color:var(--ink-2);margin-right:4px;text-transform:uppercase}
 .em-k.labor{background:var(--info-soft);color:var(--info)}.em-k.equipment{background:var(--warn-soft);color:var(--warn)}.em-k.material{background:var(--good-soft);color:var(--good)}.em-k.sub{background:#EADCF3;color:#6B2C91}
 .em-roll h3{background:var(--accent-soft)}
+.spc-f{display:flex;gap:10px;align-items:center}.spc-f>div{flex:1;min-width:0}.spc-ic{font-size:22px}.spc-url{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spc-ok{color:var(--good);font-size:13px;margin-top:8px}.spc-bad{color:var(--bad);font-size:13px;margin-top:4px}.spc-acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.spc-kids{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:12px;color:var(--ink-2)}

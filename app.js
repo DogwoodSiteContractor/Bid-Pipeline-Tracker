@@ -11630,7 +11630,7 @@ function estInfoView(d,b,ro){const I=estInfo(d,b);const dis=ro?' disabled':'';co
     return card('bld',l,edit?form:view,P.name&&!edit&&!ro?`<button class="ic-act" data-act="info-edit" data-k="${k}" data-v="1">${ii('edit')}Edit</button>`:'')};
   return `<div class="info2">${hero}
     <div class="info-cols"><div class="info-main">${details}${sched}${rates}${notes}</div>
-      <div class="info-side">${addr}${INFO_PARTIES.map(party).join('')}</div></div></div>`}
+      <div class="info-side">${typeof spCard==='function'?spCard(b,ro):''}${addr}${INFO_PARTIES.map(party).join('')}</div></div></div>`}
 document.addEventListener('click',e=>{const t=e.target instanceof Element&&e.target.closest('[data-act=info-edit]');if(!t||!S.est)return;const E=S.est;E.infoEdit=E.infoEdit||{};E.infoEdit[t.dataset.k]=t.dataset.v==='1';render();
   if(t.dataset.v==='1')requestAnimationFrame(()=>{const el=document.getElementById(epId('info.'+t.dataset.k+'.name'));if(el&&!el.value)el.focus()})});
 // picking a company from Contacts fills in what Contacts knows; picking one of its people fills their phone and email

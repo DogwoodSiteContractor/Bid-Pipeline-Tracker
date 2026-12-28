@@ -35,7 +35,8 @@ function flRun(d,R){const out=[];const add=(sev,key,title,detail,go)=>out.push({
     miss(!String(I.location||'').trim(),'loc','no location','');
     miss(!String(I.projectType||'').trim(),'type','no project type','');
     miss(!String((I.addr&&I.addr.street)||'').trim(),'addr','no project street address','');
-    miss(!I.start,'start','no estimated start date','');}
+    miss(!I.start,'start','no estimated start date','');
+    miss(!!b&&!b._sbx&&!folderOk(rfqOf(b).folder),'spfolder','no SharePoint project folder','Emailed proposal PDFs are saved there. Pick it on the Project tab.');}
   // job length & time-based indirects
   const timed=(d.ind||[]).some((l,k)=>['week','month','day'].includes(l.basis)&&(num(l.rate)||0)>0&&(l.qty==null||l.qty===''));
   if(timed&&!(R.dur.days>0))add('err','dur0',`Job length is 0 days`,'Weekly, monthly and daily indirects (supervision, trucks, rentals…) come out to $0. Add production to the bid items or type the duration on Schedule & indirects.',{tab:'ind'});
@@ -103,3 +104,21 @@ function infoSeed(I,b){let ch=false;const set=(o,k,v)=>{if(v!=null&&String(v).tr
   // street address, when the bid's location is one ("123 Main St, Cumming, GA 30040")
   const a=String(b.location||'').trim();const m=a.match(/^(\d+[^,]*),\s*([^,]+),\s*([A-Za-z]{2})\.?\s*(\d{5})?/);if(m&&I.addr){set(I.addr,'street',m[1]);set(I.addr,'city',m[2]);set(I.addr,'state',m[3].toUpperCase());set(I.addr,'zip',m[4])}
   return ch}
+
+/* Project tab: the bid's SharePoint project folder — pick it, open it, and check it before proposals get saved there */
+function spCard(b,ro){if(!b||b._sbx)return '';const r=rfqOf(b);const ok=folderOk(r.folder);const C=S.spChk&&S.spChk.bid===b.id?S.spChk:null;const ms=typeof msAccess==='function';
+  const body=ok?`<div class="spc-f"><span class="spc-ic">📁</span><div><b>${esc(r.folderName||'Project folder')}</b><div class="small dim spc-url">${esc(r.folder)}</div></div><a class="btn sm" href="${esc(r.folder)}" target="_blank" rel="noopener">Open ↗</a></div>
+      ${C?C.busy?'<div class="small dim">Checking…</div>':C.err?`<div class="spc-bad">✕ ${esc(C.err)}</div>`:`<div class="spc-ok">✓ Found it${C.path?` — <b>${esc(C.path)}</b>`:''}. ${C.n} item${C.n===1?'':'s'} inside${C.prop?'; proposals go in its <b>Proposals</b> folder.':'; a <b>Proposals</b> folder will be made there on the first email.'}</div>${C.kids&&C.kids.length?`<div class="spc-kids">${C.kids.slice(0,12).map(k=>`<span>${k.folder?'📁':'📄'} ${esc(k.name)}</span>`).join('')}${C.kids.length>12?`<span class="dim">+${C.kids.length-12} more</span>`:''}</div>`:''}`:''}
+      <div class="spc-acts"><button class="btn sm" data-spc="check">✓ Check the folder</button>${ro?'':'<button class="btn sm ghost" data-spc="pick">Change folder…</button>'}</div>`
+    :`<div class="spc-bad">No SharePoint folder picked for this bid yet — proposal PDFs can’t be saved.</div>${ro?'':'<div class="spc-acts"><button class="btn sm primary" data-spc="pick">Pick the project folder…</button></div>'}`;
+  return `<section class="ic spc"><header>${ii('bld')}<h3>SharePoint project folder</h3></header><div class="ic-b">${body}<p class="hint" style="margin:8px 0 0">The same folder as on the bid form. Emailed proposals are saved to its <b>Proposals</b> folder.</p></div></section>`}
+async function spCheck(b){S.spChk={bid:b.id,busy:true};render();try{const r=rfqOf(b);const enc='u!'+btoa(unescape(encodeURIComponent(String(r.folder).trim()))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-');
+    const it=await msJ(`/shares/${enc}/driveItem?$select=id,name,folder,parentReference,webUrl`);if(!it.folder)throw new Error('That link is a file, not a folder.');
+    const kids=(await msJ(`/drives/${it.parentReference.driveId}/items/${it.id}/children?$select=name,folder,file&$top=200`)).value||[];
+    const path=[String(it.parentReference.path||'').replace(/^.*root:\/?/,'').split('/').filter(Boolean).slice(-2).join(' › '),it.name].filter(Boolean).join(' › ');
+    S.spChk={bid:b.id,n:kids.length,kids:kids.sort((a,c)=>(!!c.folder-!!a.folder)||a.name.localeCompare(c.name)),prop:kids.some(k=>k.folder&&/^proposals?$/i.test(k.name)),path}}
+  catch(e){S.spChk={bid:b.id,err:/not connected|Connect/i.test(e.message||'')?'Connect Microsoft 365 first (My profile → Connect), then check again.':`Couldn’t open that folder (${errMsg(e)}). Pick it again.`}}render()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-spc]');if(!t||!S.est)return;const b=byId(S.bids,S.est.bidId);if(!b)return;
+  if(t.dataset.spc==='check')spCheck(b);
+  else if(t.dataset.spc==='pick'){const r=rfqOf(b);spPickOpen(async({url,id,drive,name})=>{r.folder=url;r.folderRef={drive,id};r.folderName=name;
+      try{await run(sb.from('bids').update({rfq:r,updated_by:S.session.user.id}).eq('id',b.id));toast(`Project folder set to “${name}”`)}catch(err){toast(errMsg(err))}spCheck(b)},{folders:true,title:'Pick the project folder',start:folderOk(r.folder)?r.folder:undefined})}});
