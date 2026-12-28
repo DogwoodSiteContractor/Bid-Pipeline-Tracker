@@ -60,7 +60,8 @@ function propMailModal(){const x=M;const t=x.tabs[x.cur];const sent=x.tabs.filte
      <div class="pm-row"><span>To</span>${chips('to')}</div><div class="pm-row"><span>Cc</span>${chips('cc')}</div>
      <div class="pm-row"><span>Subject</span><input class="field" data-pm-subj value="${esc(t.subj)}"></div>
      <div class="pm-tb"><button data-pmx="bold"><b>B</b></button><button data-pmx="italic"><i>I</i></button><button data-pmx="underline"><u>U</u></button><button data-pmx="insertUnorderedList">• List</button><button data-pm="sp" title="Link a SharePoint file in the message">🔗 SharePoint link</button><span style="flex:1"></span><button data-pm="reset" class="small">↺ Reset to the template</button></div>
-     <div class="pm-msg" contenteditable="true" data-pm-msg>${t.html}</div><div class="hint">Your Outlook signature is added when it sends.</div></div>
+     <div class="pm-msg" contenteditable="true" data-pm-msg>${t.html}</div>
+     ${(()=>{const sg=typeof msSigFor==='function'?msSigFor():'';return sg?`<div class="pm-sig"><label class="small"><input type="checkbox" data-pm-sigon${x.noSig?'':' checked'}> Add my signature</label> <button class="linkbtn small" data-pm="sigedit">Edit</button>${x.noSig?'':`<div class="pm-sigprev">${sg}</div>`}</div>`:`<div class="notice small">No email signature set — this goes out unsigned. <button class="linkbtn" data-pm="sigedit">Set one up</button> (Outlook’s own signature isn’t added to emails sent from the app).</div>`})()}</div>
     <div class="pm-side"><div><h4>Attachments <span class="dim small">${x.atts.length?fmtBytes(tot):''}</span></h4>${pdfLine}${x.atts.map(att).join('')}
        <label class="linkbtn pm-own">↻ Use my own saved PDF instead<input type="file" accept="application/pdf,.pdf" data-pm-own hidden></label>
        <label class="pm-drop" data-pm-drop>Drop files here, or <u>browse your computer</u><input type="file" multiple data-pm-files hidden></label></div>
@@ -84,6 +85,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-pm],
   else if(a==='reset'){const E=S.est;const b=byId(S.bids,E.bidId);const map=pmMap(b,propData(),E.data,estCalc(E.data),T.gc);const tp=pmTpl();T.subj=pmFill(tp.subject,map,false);T.html=pmFill(tp.body,map,true);renderModal()}
   else if(a==='sp'){spPickOpen(({url,text})=>{if(!M||M.kind!=='propmail')return;const m=document.querySelector('[data-pm-msg]');if(m){m.focus();document.execCommand('insertHTML',false,`<a href="${esc(url)}">📄 ${esc(text)}</a>&nbsp;`);pmSync()}})}
   else if(a==='tpl'){pmTplOpen()}
+  else if(a==='sigedit'){closeModal();S.view='ms365';render();window.scrollTo(0,0);toast('Set your signature here, then email the proposal again')}
   else if(a==='send-one')await pmSend([M.cur]);
   else if(a==='send-all')await pmSend(M.tabs.map((z,i)=>i).filter(i=>M.tabs[i].status!=='sent'))});
 document.addEventListener('mousedown',e=>{const t=e.target.closest('[data-pmx]');if(!t)return;e.preventDefault();document.execCommand(t.dataset.pmx,false,null);pmSync()});
@@ -98,7 +100,7 @@ document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest(
 const pmB64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 async function pmGraphSend(t,atts){await sigLoad();const R=l=>l.map(r=>({emailAddress:{address:r.email,...(r.name?{name:r.name}:{})}}));let to=t.to,cc=t.cc,subj=t.subj;
   const b=byId(S.bids,M.bidId);if(M.test||(b&&typeof isTestBid==='function'&&isTestBid(b))){const me=(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email;to=[{email:me}];cc=[];if(!/^\[TEST\]/.test(subj))subj='[TEST] '+subj}
-  const msg=await msJ('/me/messages',{method:'POST',body:JSON.stringify({subject:subj,body:{contentType:'HTML',content:emWrap(t.html.replace(/<span class="pm-f">(.*?)<\/span>/g,'$1')+sigHtml())},toRecipients:R(to),ccRecipients:R(cc)})});
+  const msg=await msJ('/me/messages',{method:'POST',body:JSON.stringify({subject:subj,body:{contentType:'HTML',content:emWrap(t.html.replace(/<span class="pm-f">(.*?)<\/span>/g,'$1')+(M.noSig?'':sigHtml()))},toRecipients:R(to),ccRecipients:R(cc)})});
   for(const a of atts){if(a.size<=3*1048576){await msJ(`/me/messages/${msg.id}/attachments`,{method:'POST',body:JSON.stringify({'@odata.type':'#microsoft.graph.fileAttachment',name:a.name,contentType:a.type,contentBytes:await pmB64(a.blob)})})}
     else{const up=await msJ(`/me/messages/${msg.id}/attachments/createUploadSession`,{method:'POST',body:JSON.stringify({AttachmentItem:{attachmentType:'file',name:a.name,size:a.size,contentType:a.type}})});const CH=4*327680;
       for(let o=0;o<a.size;o+=CH){const part=a.blob.slice(o,Math.min(a.size,o+CH));const r=await fetch(up.uploadUrl,{method:'PUT',headers:{'Content-Range':`bytes ${o}-${o+part.size-1}/${a.size}`,'Content-Type':'application/octet-stream'},body:part});if(!r.ok&&r.status!==200&&r.status!==201&&r.status!==202)throw new Error(`Uploading ${a.name} failed (${r.status})`)}}}
@@ -138,3 +140,5 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-pmt-
       renderModal();toast('Email template saved')}catch(err){toast(/row-level|policy|permission/i.test(errMsg(err))?'Saving the template needs update 81 in Supabase.':errMsg(err))}}});
 
 document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-pm-sp]')&&M&&M.kind==='propmail'){pmSync();M.sp=t.checked;renderModal()}});
+
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-pm-sigon]')&&M&&M.kind==='propmail'){pmSync();M.noSig=!t.checked;renderModal()}});

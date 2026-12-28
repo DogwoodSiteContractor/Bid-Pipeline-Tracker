@@ -460,7 +460,7 @@ function renderNow(){if(typeof S!=='undefined'&&S.session&&S.profile&&S.profile.
   if(role()==='pending'){top.hidden=true;main.innerHTML=pendingScreen();return}
   top.hidden=false;if(S.settings.company!==coApply.last){coApply.last=S.settings.company;coApply(S.settings.company)}renderTop();
   const a=document.activeElement;const fid=a&&a.id&&main.contains(a)?a.id:null;/* the same field can show twice (outline list + activity card): remember which copy had the cursor */const fix=fid?[...main.querySelectorAll('#'+CSS.escape(fid))].indexOf(a):0;const pos=fid?a.selectionStart:null;const pe=fid?a.selectionEnd:null;const raw=fid&&a.tagName==='INPUT'&&a.type==='text'?a.value:null;
-  const views={email:vMail,files:vFiles,mailsort:vMailSort,chores:vChores,reports:vReports,awards:vAwards,award:vAward,admin:vAdmin,btpl:vBtpl,workload:vWorkload,positions:vPositions,grabs:vGrabs,lists:vLists,vendor:vVendor,vboard:vVboard,plan:vPlan,fun:vFun,help:vHelp,dev:vDev,activity:(...a)=>typeof vActivity==='function'?vActivity(...a):'',teampm:vTeamPm,teamoffice:vTeamOffice,access:vAccess,acct:vAcct,dashboard:vDashboard,pipeline:vPipeline,jobs:vJobs,job:vJob,estimators:vEstimators,clients:vClients,vendors:vVendors,scopes:vScopes,team:vTeam,calc:vCalc,cb:vCb,tw:vTw,estimate:vEstimate,estimates:vEstimates,settings:vSettings};
+  const views={email:vMail,files:vFiles,mailsort:vMailSort,chores:vChores,reports:vReports,awards:vAwards,award:vAward,admin:vAdmin,btpl:vBtpl,workload:vWorkload,positions:vPositions,grabs:vGrabs,lists:vLists,vendor:vVendor,vboard:vVboard,plan:vPlan,fun:vFun,help:vHelp,dev:vDev,ms365:(...a)=>vMs365(...a),activity:(...a)=>typeof vActivity==='function'?vActivity(...a):'',teampm:vTeamPm,teamoffice:vTeamOffice,access:vAccess,acct:vAcct,dashboard:vDashboard,pipeline:vPipeline,jobs:vJobs,job:vJob,estimators:vEstimators,clients:vClients,vendors:vVendors,scopes:vScopes,team:vTeam,calc:vCalc,cb:vCb,tw:vTw,estimate:vEstimate,estimates:vEstimates,settings:vSettings};
   const navOk=v=>navGroups().some(g=>g[2].includes(v));
   if(!navOk(S.view))S.view=navItems()[0][0];
   const keep=[...main.querySelectorAll('[data-keepscroll]')].map(e=>[e.id,e.scrollTop,e.scrollLeft,e.dataset.ksel||'']);
@@ -9054,9 +9054,9 @@ function navGroups(){const g=[];
   if(can('contacts')||isAdmin())g.push(['clients','Contacts',[...(can('contacts')?['clients','vendors','vboard','vendor']:[]),...(isAdmin()||can('codebook','edit')?['lists']:[])]]);
   if(can('calc'))g.push(['calc','Calculators',['calc',...(twFree?['tw']:[])]]);
   if(isAdmin())g.push(['team','Team',['team','positions','access','estimators','teampm','teamoffice']]);
-  if(isAdmin())g.push(['admin','Settings',['admin']]);
+  if(isAdmin()){SUBNAV_LABEL.admin='Settings';SUBNAV_LABEL.ms365='Microsoft 365';g.push(['admin','Settings',['admin','ms365']])}
   {const n=typeof plCount==='function'?plCount():0;g.push(['plan','Planner'+(n?` (${n})`:''),['plan']])}
-  if(!tabOff('fun'))g.push(['fun','Break room',['fun']]);
+  if(!tabOff('fun'))g.push(['fun','Break room',['fun',...(isAdmin()?[]:['ms365'])]]);else if(!isAdmin())g.push(['ms365','Microsoft 365',['ms365']]);
   if(!tabOff('help'))g.push(['help','Help',['help']]);
   if(isDev()){const n=(S.feedback||[]).filter(f=>f.status==='New').length;SUBNAV_LABEL.dev='Developer';SUBNAV_LABEL.activity='Activity log';g.push(['dev','Developer'+(n?` (${n})`:''),['dev','activity']])}
   const AR={dashboard:'dash',pipeline:'bids',estimates:'estimates',cb:'estimates',awards:'awards',jobs:'jobs',acct:'acct',clients:'contacts',calc:'calc',fun:'fun',help:'help',reports:'reports'};
@@ -9738,7 +9738,7 @@ function msPanel(){const X=S.ms||(S.ms={});const t=msTok();
     ${!t?`<p class="small">Connect your Dogwood Microsoft account so the app can work with your Outlook email, calendar and SharePoint. You sign in on Microsoft’s own page; the app never sees your password, and it can only do what you can already do in Outlook.</p>
       <button class="btn primary" data-act="ms-connect">Connect Microsoft</button>`
     :`<p class="small">${X.me?`Signed in as <b>${esc(X.me.displayName||'')}</b> · ${esc(X.me.mail||X.me.userPrincipalName||'')}`:'Checking…'}</p>
-      <div class="adders"><button class="btn" data-act="sig-open">✍ Email signature</button><button class="btn" data-act="ms-test"${X.testing?' disabled':''}>${X.testing?'Testing…':'Run connection test'}</button><button class="btn ghost" data-act="ms-off">Disconnect</button></div>
+      <div class="adders">${S.view==='ms365'?'':'<button class="btn primary" data-act="nav" data-v="ms365">Microsoft 365 settings & signature</button>'}<button class="btn" data-act="sig-open">✍ Email signature</button><button class="btn" data-act="ms-test"${X.testing?' disabled':''}>${X.testing?'Testing…':'Run connection test'}</button><button class="btn ghost" data-act="ms-off">Disconnect</button></div>
       ${Object.keys(T).length?`<ul class="ms-tests">${row('me','Your account')}${row('inbox','Your inbox')}${row('shared','Estimating@ mailbox')}${row('cal','Your calendar')}${row('sp','SharePoint')}${row('send','Send a test email')}</ul>`:''}
       <p class="hint">The test reads a few counts and sends one email to yourself. Nothing else changes.</p>`}</div>`}
 async function msTest(){const X=S.ms;X.testing=true;X.test={};render();const T=X.test;const shared=(S.settings.general&&S.settings.general.msShared)||'estimating@dogwoodsite.com';
@@ -9895,7 +9895,7 @@ document.addEventListener('paste',e=>{const t=e.target.closest&&e.target.closest
 /* signature: saved per person (follows you to any computer) */
 async function sigLoad(){if(S.sig!==undefined)return S.sig;try{const {data}=await sb.from('fun_stats').select('data').eq('user_id',myId()).eq('key','email_sig').maybeSingle();S.sig=(data&&data.data)||{html:'',on:true}}catch(e){S.sig={html:'',on:true}}return S.sig}
 async function sigSave(sig){const {error}=await sb.from('fun_stats').upsert({user_id:myId(),key:'email_sig',value:0,data:sig,updated_at:new Date().toISOString()},{onConflict:'user_id,key'});if(error)throw error;S.sig=sig}
-const sigHtml=()=>S.sig&&S.sig.on!==false&&S.sig.html?`<br><div class="sig">${S.sig.html}</div>`:'';
+const sigHtml=()=>{const h=typeof msSigFor==='function'?msSigFor():(S.sig&&S.sig.on!==false&&S.sig.html||'');return h?`<br><div class="sig">${h}</div>`:''};
 function sigTemplate(){const p=S.profile||{};const me=myEst()||{};const co=COMPANY||{};const logo=BRAND&&BRAND.loginLogo?new URL(BRAND.loginLogo,location.href).href:'';const ac=(getComputedStyle(document.documentElement).getPropertyValue('--accent')||'#2f6b45').trim();
   return `<p style="margin:0;font-family:Arial,sans-serif;font-size:13px;line-height:1.45;color:#222"><b style="font-size:14px">${esc(p.full_name||myName())}</b><br>${esc(p.title||me.title||'')}</p>
 <p style="margin:8px 0 0;font-family:Arial,sans-serif;font-size:13px;line-height:1.45;color:#222"><b style="color:${ac}">${esc(co.name||CFG.companyName||'')}</b><br>${esc(co.street||'')}${co.street?'<br>':''}${esc(co.city||'')}</p>
