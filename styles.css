@@ -4529,3 +4529,4 @@ html.pr-lock,html.pr-lock body{overflow:hidden;overscroll-behavior:none}
 html.pr-lock .pr-grid{height:calc(calc(100vh / var(--z,1)) - var(--prtop,200px) - 14px);align-items:stretch}
 html.pr-lock .pr-form{overflow-y:auto;min-height:0;padding-right:8px;overscroll-behavior:contain;scrollbar-width:thin}
 html.pr-lock .pr-prev{position:relative;top:auto;max-height:none;height:100%;min-height:0;overflow:auto;overscroll-behavior:contain}
+.pp h3.pp-sub{font-family:"Montserrat",system-ui,sans-serif;font-size:12px;font-weight:700;margin:12px 0 4px;text-decoration:underline;text-underline-offset:2px}
