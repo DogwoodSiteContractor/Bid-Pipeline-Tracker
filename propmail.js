@@ -22,10 +22,13 @@ function pmFill(t,map,html){const e=s=>html?esc(s):s;let s=html?esc(t):t;s=s.rep
 function pmContact(b,gcId){const c=byId(S.clients,gcId)||{};const who=(b.client_contacts||{})[gcId]||'';const k=(c.contacts||[]).find(x=>who&&normH(x.name)===normH(who))||(c.contacts||[]).find(x=>pmEmailOk(x.email));
   const email=(k&&k.email)||c.email||'';return pmEmailOk(email)?[{name:(k&&k.name)||who||c.company||'',email:email.trim()}]:[]}
 /* open */
-async function pmOpen(){const E=S.est;const b=byId(S.bids,E.bidId);const P=propData();if(!P.final){toast('Finalize the proposal first.');return}if(!P.to.length){toast('Pick who it goes to first (To, on the left).');return}
+async function pmOpen(){const E=S.est;const b=byId(S.bids,E.bidId)||(typeof sbxBid==='function'&&sbxBid(E.bidId))||{};const P=propData();if(!P.final){toast('Finalize the proposal first.');return}
+  // test estimates (and test bids) only ever email you, and don't mark anything sent
+  const test=!!(E.sbx||b._sbx||(typeof isTestBid==='function'&&isTestBid(b)));const me=(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email;
+  if(!P.to.length&&!test){toast('Pick who it goes to first (To, on the left).');return}
   const d=E.data,R=estCalc(d);const T=pmTpl();
-  const tabs=P.to.map(id=>{const map=pmMap(b,P,d,R,id);return {gc:id,name:clientName(id),to:pmContact(b,id),cc:String(T.cc||'').split(/[;,\s]+/).filter(pmEmailOk).map(e=>({name:'',email:e})),subj:pmFill(T.subject,map,false),html:pmFill(T.body,map,true),status:''}});
-  M={kind:'propmail',tabs,cur:0,atts:[],pdf:{state:'making'},bidId:b.id};showModal();
+  const tabs=!P.to.length?[{gc:null,name:'Test — only to you',to:[{name:myName(),email:me}],cc:[],subj:'[TEST] '+pmFill(T.subject,pmMap(b,P,d,R,null),false),html:pmFill(T.body,pmMap(b,P,d,R,null),true),status:''}]:P.to.map(id=>{const map=pmMap(b,P,d,R,id);return {gc:id,name:clientName(id),to:pmContact(b,id),cc:String(T.cc||'').split(/[;,\s]+/).filter(pmEmailOk).map(e=>({name:'',email:e})),subj:pmFill(T.subject,map,false),html:pmFill(T.body,map,true),status:''}});
+  M={kind:'propmail',tabs,cur:0,atts:[],pdf:{state:'making'},bidId:b.id||E.bidId,test};showModal();
   try{const f=await pmMakePdf(b,P);M.pdf={state:'ok',auto:true};M.atts.unshift(f)}catch(e){M.pdf={state:'err',msg:e.message||String(e)}}if(M&&M.kind==='propmail')renderModal()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-act=pr-email]'))pmOpen()});
 /* the PDF: picture-perfect copy of the finalized page, one Letter page per page of the preview */
@@ -51,7 +54,7 @@ function propMailModal(){const x=M;const t=x.tabs[x.cur];const sent=x.tabs.filte
   const pdfLine=x.pdf.state==='making'?'<div class="pm-att"><span class="pm-ic">PDF</span><div><b>Making the proposal PDF…</b><small>a few seconds</small></div></div>':x.pdf.state==='err'?`<div class="notice small">Couldn’t make the PDF: ${esc(x.pdf.msg)}. Attach your saved PDF instead.</div>`:'';
   const tot=x.atts.reduce((s,a)=>s+a.size,0);
   return mhead('Email proposal',`${esc(byId(S.bids,x.bidId)?.name||'')} · ${money2(estCalc(S.est.data).total)}`)+`<datalist id="pm-dir">${dir.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
-   <div class="pm-tabs">${x.tabs.map((z,i)=>`<button class="${i===x.cur?'on':''}" data-pm="tab" data-v="${i}">${esc(z.name)} <small class="pm-st ${z.status||(z.to.length?'ready':'need')}">${z.status==='sent'?'✓ sent':z.status==='sending'?'sending…':z.status==='err'?'failed':z.to.length?'ready':'needs an email'}</small></button>`).join('')}<span class="dim small" style="margin-left:auto;align-self:center">${x.tabs.length} email${x.tabs.length===1?'':'s'} · one per GC</span></div>
+   ${x.test?`<div class="notice small" style="margin:10px 20px 0">🧪 Test — this email goes <b>only to you</b>${S.ms&&S.ms.me&&S.ms.me.mail?` (${esc(S.ms.me.mail)})`:''}, whatever is in To. Nothing is marked sent.</div>`:''}<div class="pm-tabs">${x.tabs.map((z,i)=>`<button class="${i===x.cur?'on':''}" data-pm="tab" data-v="${i}">${esc(z.name)} <small class="pm-st ${z.status||(z.to.length?'ready':'need')}">${z.status==='sent'?'✓ sent':z.status==='sending'?'sending…':z.status==='err'?'failed':z.to.length?'ready':'needs an email'}</small></button>`).join('')}<span class="dim small" style="margin-left:auto;align-self:center">${x.tabs.length} email${x.tabs.length===1?'':'s'} · one per GC</span></div>
    <div class="pm-body"><div class="pm-form">
      ${t.status==='sent'?`<div class="notice small" style="background:var(--good-soft);border-color:var(--good)">✓ Sent to ${esc(t.name)} ${esc(t.sentAt||'')}.</div>`:''}${t.status==='err'?`<div class="err small">${esc(t.err||'')}</div>`:''}
      <div class="pm-row"><span>To</span>${chips('to')}</div><div class="pm-row"><span>Cc</span>${chips('cc')}</div>
@@ -93,7 +96,7 @@ document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest(
 /* send through Microsoft 365: draft → attachments (large ones in chunks) → send */
 const pmB64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 async function pmGraphSend(t,atts){await sigLoad();const R=l=>l.map(r=>({emailAddress:{address:r.email,...(r.name?{name:r.name}:{})}}));let to=t.to,cc=t.cc,subj=t.subj;
-  const b=byId(S.bids,M.bidId);if(b&&typeof isTestBid==='function'&&isTestBid(b)){const me=(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email;to=[{email:me}];cc=[];if(!/^\[TEST\]/.test(subj))subj='[TEST] '+subj}
+  const b=byId(S.bids,M.bidId);if(M.test||(b&&typeof isTestBid==='function'&&isTestBid(b))){const me=(S.ms&&S.ms.me&&S.ms.me.mail)||S.session.user.email;to=[{email:me}];cc=[];if(!/^\[TEST\]/.test(subj))subj='[TEST] '+subj}
   const msg=await msJ('/me/messages',{method:'POST',body:JSON.stringify({subject:subj,body:{contentType:'HTML',content:emWrap(t.html.replace(/<span class="pm-f">(.*?)<\/span>/g,'$1')+sigHtml())},toRecipients:R(to),ccRecipients:R(cc)})});
   for(const a of atts){if(a.size<=3*1048576){await msJ(`/me/messages/${msg.id}/attachments`,{method:'POST',body:JSON.stringify({'@odata.type':'#microsoft.graph.fileAttachment',name:a.name,contentType:a.type,contentBytes:await pmB64(a.blob)})})}
     else{const up=await msJ(`/me/messages/${msg.id}/attachments/createUploadSession`,{method:'POST',body:JSON.stringify({AttachmentItem:{attachmentType:'file',name:a.name,size:a.size,contentType:a.type}})});const CH=4*327680;
@@ -107,7 +110,7 @@ async function pmSend(idx){const x=M;for(const i of idx){const t=x.tabs[i];if(!t
     renderModal()}
   const n=go.filter(i=>x.tabs[i].status==='sent').length;if(n)toast(`Proposal emailed to ${n} GC${n===1?'':'s'} and marked Sent`)}
 // mark Sent to that GC + copy in the bid log
-async function pmAfter(t,x){const P=propData();const keep=P.to.slice();try{P.to=[t.gc];await propMarkSent()}catch(e){}finally{P.to=keep}estTouch();
+async function pmAfter(t,x){if(x.test||!t.gc)return;const P=propData();const keep=P.to.slice();try{P.to=[t.gc];await propMarkSent()}catch(e){}finally{P.to=keep}estTouch();
   try{const files=[];for(const a of x.atts){try{const f=a.blob instanceof File?a.blob:new File([a.blob],a.name,{type:a.type});files.push({path:await uploadTo(x.bidId,'log',f),name:a.name,size:a.size,type:a.type})}catch(_){}}
     const txt=document.createElement('div');txt.innerHTML=t.html;
     await run(sb.from('bid_log').insert({bid_id:x.bidId,scope:'',category:'General',entry_date:todayStr(),body:`Proposal emailed to ${t.name}\nTo: ${t.to.map(r=>r.email).join(', ')}${t.cc.length?`\nCc: ${t.cc.map(r=>r.email).join(', ')}`:''}\nSubject: ${t.subj}\n\n${txt.innerText.trim()}`,attachments:files,created_by:S.session.user.id,created_by_name:myName()}));
