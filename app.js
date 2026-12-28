@@ -7063,7 +7063,7 @@ function estPropView(d,R,b,ro){const P=propData();const L=propLib();const dis=ro
   const pin=(k,o={})=>`<input class="field" id="pr-${k}" data-pr="${k}"${o.n?' type="number"':o.date?' type="date"':''} value="${esc(P[k]??'')}"${o.ph?` placeholder="${esc(o.ph)}"`:''}${dis}>`;
   const ptx=(k,ph,rows=2)=>`<textarea class="field" id="pr-${k}" data-pr="${k}" rows="${rows}" placeholder="${esc(ph)}"${dis}>${esc(P[k]||'')}</textarea>`;
   const sentTo=propIds(b).filter(id=>propOf(b,id).status==='Sent');
-  return `<div class="pr-grid"><div class="pr-form">
+  return `<div class="pr-grid"><div class="pr-form" id="pr-form" data-keepscroll>
     <div class="panel pad"><div class="pr-actions"><button class="btn primary" data-act="pr-print">Print / save as PDF</button>${ro?'':`<button class="btn" data-act="pr-sent"${P.to.length?'':' disabled title="Pick who it goes to first"'}>Mark sent${P.to.length?` to ${P.to.length} GC${P.to.length===1?'':'s'}`:''}</button>`}${can('codebook','edit')?'<button class="btn" data-act="pr-lib">Edit library</button>':''}</div>
       ${sentTo.length?`<p class="hint">Sent to ${sentTo.map(id=>esc(clientName(id))+(propOf(b,id).sent_date?' ('+fmtShort(propOf(b,id).sent_date)+')':'')).join(', ')}.</p>`:''}</div>
     ${ptPanel(ro)}
