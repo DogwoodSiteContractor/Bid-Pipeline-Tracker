@@ -6947,9 +6947,13 @@ function propData(){const E=S.est,d=E.data,b=byId(S.bids,E.bidId)||{};const L=pr
     d.prop={date:todayStr(),to:propIds(b).slice(),format:'unit',subtotals:true,showQty:true,valid:30,
       intro:`${S.settings.general?.companyName||CFG.companyName||'We'} ${S.settings.general?.companyName||CFG.companyName?'is':'are'} pleased to provide pricing for the site work on the above project.`,
       basis:ad.length?`Plans and specifications as issued, including Addend${ad.length===1?'um':'a'} ${ad.join(', ')}.`:'Plans and specifications as issued.',
-      incl:L.incl.slice(0,4),excl:L.excl.slice(),clar:L.clar.slice(0,2),inclX:'',exclX:'',clarX:'',terms:L.terms||'',sign:myName(),title:myEst()?.title||''};
+      incl:L.incl.slice(),excl:L.excl.slice(),clar:L.clar.slice(0,2),libSeen:{incl:L.incl.slice(),excl:L.excl.slice()},inclX:'',exclX:'',clarX:'',terms:L.terms||'',sign:myName(),title:myEst()?.title||''};
     const BT=(b.rfq&&b.rfq.tpl)||null;if(BT){if(BT.excl)d.prop.exclX=BT.excl;if(BT.clar)d.prop.clarX=BT.clar}}
-  const P=d.prop;['incl','excl','clar','to'].forEach(k=>{if(!Array.isArray(P[k]))P[k]=[]});return P}
+  const P=d.prop;['incl','excl','clar','to'].forEach(k=>{if(!Array.isArray(P[k]))P[k]=[]});
+  // general inclusions & exclusions are on by default: anything added to the library later starts checked here too
+  if(!P.libSeen)P.libSeen={incl:L.incl.slice(),excl:L.excl.slice()};
+  ['incl','excl'].forEach(k=>{const seen=new Set(P.libSeen[k]||[]);const nw=L[k].filter(x=>!seen.has(x));if(nw.length){nw.forEach(x=>{if(!P[k].includes(x))P[k].push(x)});P.libSeen[k]=[...seen,...nw]}});
+  return P}
 const propLines=t=>String(t||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
 // what the client sees for each line, depending on the format
 // item numbers on the proposal only: the estimate's codes, your own sequence (start at / count by), or none
@@ -7083,8 +7087,8 @@ function estPropView(d,R,b,ro){const P=propData();const L=propLib();const dis=ro
     <div class="panel pad"><h3 class="pr-h">Schedule</h3><label class="check small"><input type="checkbox" data-prb="showDur"${P.showDur?' checked':''}${dis}> Show the estimated duration</label><label class="check small"><input type="checkbox" data-prb="showGantt"${P.showGantt?' checked':''}${dis}> Include the schedule chart</label>
       <p class="hint">From the <b>Gantt schedule</b> tab: ${ganttWeeksText(ganttCalc(d,R))||'no bid items yet'}.</p></div>
     <div class="panel pad"><h3 class="pr-h">Opening</h3><label class="f">Intro${ptx('intro','A sentence or two before the pricing')}</label><label class="f">Basis of the proposal${ptx('basis','Plans dated …, Addenda …')}</label></div>
-    <div class="panel pad"><h3 class="pr-h">General Inclusions</h3>${chk('incl',L.incl)}<label class="f">More, one per line${ptx('inclX','Anything else that’s included')}</label></div>
-    <div class="panel pad"><h3 class="pr-h">General Exclusions</h3>${chk('excl',L.excl)}<label class="f">More, one per line${ptx('exclX','Anything else that’s excluded')}</label></div>
+    <div class="panel pad"><h3 class="pr-h">General Inclusions${ro?'':' <span class="pr-all"><button class="linkbtn" data-prall="incl" data-v="1">Check all</button> · <button class="linkbtn" data-prall="incl" data-v="0">Uncheck all</button></span>'}</h3>${chk('incl',L.incl)}<label class="f">More, one per line${ptx('inclX','Anything else that’s included')}</label></div>
+    <div class="panel pad"><h3 class="pr-h">General Exclusions${ro?'':' <span class="pr-all"><button class="linkbtn" data-prall="excl" data-v="1">Check all</button> · <button class="linkbtn" data-prall="excl" data-v="0">Uncheck all</button></span>'}</h3>${chk('excl',L.excl)}<label class="f">More, one per line${ptx('exclX','Anything else that’s excluded')}</label></div>
     <div class="panel pad"><h3 class="pr-h">Site Specific Notes</h3>${chk('clar',L.clar)}<label class="f">More, one per line${ptx('clarX','Notes for this site: assumptions, qualifications, conditions')}</label></div>
     <div class="panel pad"><h3 class="pr-h">Terms & signature</h3><label class="f">Terms${ptx('terms','Payment terms',2)}</label><div class="fg pr-fg"><label class="f">Signed by${pin('sign')}</label><label class="f">Title${pin('title',{ph:'e.g. Chief Estimator'})}</label></div></div>
   </div><div class="pr-prev" id="pr-prev" data-keepscroll>${propPaper(d,R,b,P)}${ro?'':`<div id="pp-tool" class="pp-tool" hidden><button data-ppt="pb" title="Start this line at the top of a new page">↧ New page</button><button data-ppt="up" title="Add space above this line">+ Space</button><button data-ppt="dn" title="Take away space above this line">− Space</button></div>`}</div></div>`}
@@ -19392,3 +19396,7 @@ function actCopyBar(a){if(!M||(M.kind!=='cbtpl'&&M.kind!=='cbitem'))return '';co
   return `<div class="adders act-cpy"><button class="btn sm" data-act="act-copy">📋 Copy costs</button>${ed?`<button class="btn sm" data-act="act-paste"${C&&C.id!==d.id?'':' disabled'} title="${C?'Replaces this activity’s crew and cost lines (production rate stays)':'Copy costs from another activity first'}">📥 Paste costs${C&&C.id!==d.id?` from “${esc(C.from)}”`:''}</button>`:''}<span class="small dim">Right-click an activity in the list to copy or paste too.</span></div>`}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act=act-copy],[data-act=act-paste]');if(!t||!M||M.kind!=='cbitem')return;
   if(t.dataset.act==='act-copy'){const d=M.draft;actCopy({id:d.id,description:d.description,data:{act:d.data.act}})}else actPaste()});
+
+// Check all / Uncheck all on the proposal's general inclusions and exclusions
+document.addEventListener('click',e=>{const t=e.target.closest('[data-prall]');if(!t||!S.est)return;const P=propData();const k=t.dataset.prall;const L=propLib();
+  P[k]=t.dataset.v==='1'?[...new Set([...L[k],...P[k]])]:[];estTouch();render()});
