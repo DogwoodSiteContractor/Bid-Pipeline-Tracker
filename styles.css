@@ -4579,3 +4579,9 @@ html.pr-lock .pr-prev{position:relative;top:auto;max-height:none;height:100%;min
 .spc-f{display:flex;gap:10px;align-items:center}.spc-f>div{flex:1;min-width:0}.spc-ic{font-size:22px}.spc-url{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spc-ok{color:var(--good);font-size:13px;margin-top:8px}.spc-bad{color:var(--bad);font-size:13px;margin-top:4px}.spc-acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
 .spc-kids{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:12px;color:var(--ink-2)}
+/* centered pop-up (email proposal) */
+.modal-wrap.center{justify-content:center;align-items:center;padding:24px}
+.modal-wrap.center .modal{width:min(1080px,100%);height:auto;max-height:calc(calc(100vh / var(--z,1)) - 48px);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.modal-wrap.center .modal.enter{animation:pmPop .18s ease-out}@keyframes pmPop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.modal-wrap.center .pm-body{max-height:calc(calc(100vh / var(--z,1)) - 260px)}
+.pm-spchk{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin-top:8px;cursor:pointer}.pm-spchk input{margin-top:2px;flex:none}
