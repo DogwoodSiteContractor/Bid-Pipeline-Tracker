@@ -14,7 +14,7 @@ function peTpl(){const t=S.settings&&S.settings.prop_template;return t&&typeof t
 // values for the field chips, from the bid, the estimate's project info and the proposal settings
 function peVals(b,P,d){b=b||{};const r=typeof rfqOf==='function'?rfqOf(b):{};const I=d&&d.info||{};const co=S.settings.general?.companyName||CFG.companyName||'';
   const eng=(I.engineer&&I.engineer.name)||r.engineer||'';const ad=addenda(b).map(a=>a.number).filter(x=>x!=null&&x!=='');
-  return {engineer:eng,planSet:r.planSet||'',planDate:r.planDate?(([y,m,dd])=>`${+m}/${+dd}/${y}`)(String(r.planDate).split('-')):'',addenda:ad.length?`Addend${ad.length===1?'um':'a'} ${ad.join(', ')}`:'',
+  return {engineer:eng,planSet:I.planRevNote||r.planSet||'',planDate:(I.planRev||r.planDate)?(([y,m,dd])=>`${+m}/${+dd}/${y}`)(String(I.planRev||r.planDate).split('-')):'',addenda:ad.length?`Addend${ad.length===1?'um':'a'} ${ad.join(', ')}`:'',
     project:b.name||'',location:b.location||'',gc:(P.to||[]).map(clientName).join(', '),date:P.date?fmtDate(P.date):'',bidDate:b.due_date?fmtDate(b.due_date):'',company:co,signer:P.sign||'',title:P.title||'',valid:P.valid!=null?String(P.valid):''}}
 // default regions: from this proposal's older settings (so existing proposals carry over), or from the library for a template
 function peFromP(P,L,tpl){const esc2=s=>esc(String(s));const lines=(a,x)=>[...(a||[]),...propLines(x||'')];

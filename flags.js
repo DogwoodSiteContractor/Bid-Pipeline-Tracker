@@ -26,6 +26,16 @@ function flRun(d,R){const out=[];const add=(sev,key,title,detail,go)=>out.push({
     if(!alt&&x.q>0&&x.unitPrice>0&&H){const hk=flKey(it);const P=H.get(hk);if(P&&P.length>=3){const s=[...P].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];const k=x.unitPrice/med;
       if(k>2||k<0.5)add('warn','hist:'+it.id,`${L}: ${money2(x.unitPrice)}/${it.unit||'unit'} is ${k>1?fmtN(k,1)+'× higher':fmtN(1/k,1)+'× lower'} than usual`,`Recent estimates: ${money2(med)}/${it.unit||'unit'} typical (${P.length} estimates, ${money2(s[0])}–${money2(s[s.length-1])}).`,go)}}
     if(!alt){const dk=normH(it.desc||'')+'|'+(it.unit||'');if(it.desc&&seen.has(dk))add('warn','dup:'+it.id,`${L}: listed twice`,`Same description and unit as ${seen.get(dk)}.`,go);else seen.set(dk,lbl(it))}});
+  // Project tab: what's still blank
+  if(S.est&&!S.est.tpl){const b=byId(S.bids,S.est.bidId);const I=estInfo(d,b);const pg={tab:'info'};const miss=(cond,key,what,why)=>{if(cond)add('warn','info-'+key,`Project tab: ${what}`,why,pg)};
+    miss(!(I.engineer&&String(I.engineer.name||'').trim()),'eng','no engineer','It goes on the proposal’s first inclusion.');
+    miss(!I.planRev,'plandate','no plan date','It goes on the proposal’s first inclusion.');
+    miss(!String(I.planRevNote||'').trim(),'planset','no plan set / revision','e.g. “LDP Resubmittal 6” — it goes on the proposal’s first inclusion.');
+    miss(!(I.owner&&String(I.owner.name||'').trim()),'owner','no Owner / GC','');
+    miss(!String(I.location||'').trim(),'loc','no location','');
+    miss(!String(I.projectType||'').trim(),'type','no project type','');
+    miss(!String((I.addr&&I.addr.street)||'').trim(),'addr','no project street address','');
+    miss(!I.start,'start','no estimated start date','');}
   // job length & time-based indirects
   const timed=(d.ind||[]).some((l,k)=>['week','month','day'].includes(l.basis)&&(num(l.rate)||0)>0&&(l.qty==null||l.qty===''));
   if(timed&&!(R.dur.days>0))add('err','dur0',`Job length is 0 days`,'Weekly, monthly and daily indirects (supervision, trucks, rentals…) come out to $0. Add production to the bid items or type the duration on Schedule & indirects.',{tab:'ind'});
@@ -81,3 +91,15 @@ function prLockSync(){const g=document.querySelector('#main .pr-grid');const on=
   if(on){const z=parseFloat(getComputedStyle(H).getPropertyValue('--z'))||1;g.style.setProperty('--prtop',(g.getBoundingClientRect().top/z)+'px')}}
 new MutationObserver(()=>prLockSync()).observe(document.getElementById('main')||document.body,{childList:true});
 addEventListener('resize',prLockSync);
+
+/* Project tab: empty boxes fill in from the bid form (never overwrites what someone typed on the estimate) */
+function infoSeed(I,b){let ch=false;const set=(o,k,v)=>{if(v!=null&&String(v).trim()!==''&&(o[k]==null||String(o[k]).trim()==='')){o[k]=v;ch=true}};const r=rfqOf(b);
+  set(I,'location',b.location);set(I,'projectType',b.project_type);set(I,'planRev',r.planDate);set(I,'planRevNote',r.planSet);set(I,'start',b.start_date);
+  // Owner / GC: the GC that gets the proposal (or the owner when there's no GC)
+  const gcId=(propIds(b)||[])[0];const gc=gcId&&byId(S.clients,gcId);if(gc&&I.owner){set(I.owner,'name',gc.company);set(I.owner,'contact',(b.client_contacts||{})[gcId]);set(I.owner,'address',gc.address);
+    const k=(gc.contacts||[]).find(x=>normH(x.name)===normH((b.client_contacts||{})[gcId]||''));if(k){set(I.owner,'phone',k.phone);set(I.owner,'email',k.email)}}
+  // engineer: typed on the bid, or an engineering firm on the bid
+  if(I.engineer){const eng=r.engineer||((b.client_ids||[]).map(id=>byId(S.clients,id)).find(c=>c&&/engineer/i.test(c.type||''))||{}).company;set(I.engineer,'name',eng);const ec=eng&&infoClient(eng);if(ec)set(I.engineer,'address',ec.address)}
+  // street address, when the bid's location is one ("123 Main St, Cumming, GA 30040")
+  const a=String(b.location||'').trim();const m=a.match(/^(\d+[^,]*),\s*([^,]+),\s*([A-Za-z]{2})\.?\s*(\d{5})?/);if(m&&I.addr){set(I.addr,'street',m[1]);set(I.addr,'city',m[2]);set(I.addr,'state',m[3].toUpperCase());set(I.addr,'zip',m[4])}
+  return ch}

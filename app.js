@@ -11576,8 +11576,8 @@ document.addEventListener('change',e=>{const t=e.target;if(!M||M.kind!=='peimp')
 
 /* ===== Estimate: Project info (general details and owner / engineer / designer), kept inside the estimate ===== */
 const INFO_STATES=['','AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'];
-const INFO_PARTIES=[['owner','Owner'],['engineer','Engineer'],['designer','Designer']];
-function estInfo(d,b){if(!d.info||typeof d.info!=='object')d.info={location:(b&&b.location)||'',projectType:(b&&b.project_type)||''};const I=d.info;INFO_PARTIES.forEach(([k])=>{if(!I[k]||typeof I[k]!=='object')I[k]={}});if(!I.addr||typeof I.addr!=='object')I.addr={};return I}
+const INFO_PARTIES=[['owner','Owner / GC'],['engineer','Engineer'],['designer','Designer']];
+function estInfo(d,b){if(!d.info||typeof d.info!=='object')d.info={location:(b&&b.location)||'',projectType:(b&&b.project_type)||''};const I=d.info;INFO_PARTIES.forEach(([k])=>{if(!I[k]||typeof I[k]!=='object')I[k]={}});if(!I.addr||typeof I.addr!=='object')I.addr={};if(b&&typeof infoSeed==='function'&&infoSeed(I,b)&&S.est&&S.est.data===d&&!EC().ro)setTimeout(estTouch,0);return I}
 const infoList=k=>S.clients.filter(c=>k==='owner'?!isDesignCo(c):k==='engineer'?/engineer/i.test(c.type||''):isDesignCo(c)).sort((a,b)=>String(a.company).localeCompare(String(b.company)));
 const infoClient=name=>{const n=normH(name);return n?S.clients.find(c=>normH(c.company)===n):null};
 const II={cal:'<path d="M3 5h14v12H3zM3 9h14M7 3v4M13 3v4"/>',pin:'<path d="M10 18s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="10" cy="8" r="2"/>',user:'<circle cx="10" cy="7" r="3.5"/><path d="M3 18c0-3.9 3.1-6 7-6s7 2.1 7 6"/>',
@@ -11593,14 +11593,14 @@ function estInfoView(d,b,ro){const I=estInfo(d,b);const dis=ro?' disabled':'';co
   const hero=`<div class="ih">${fact('cal','Bid date',due?esc(due.d):'',due?esc(due.w):'',due?.cls)}${fact('user','Estimator',lead?esc(lead.name):'')}
     ${fact('flag','Status',b.status?`<span class="pill ${BID_CLS[b.status]||''}">${esc(b.status)}</span>`:'')}${fact('pin','Location',esc(I.location||''),I.projectType?esc(I.projectType):'')}
     ${fact('cal','Construction',I.start?fmtShort(I.start)+(I.finish?' – '+fmtShort(I.finish):''):'',dur!=null&&dur>0?`about ${dur>=14?fmtN(dur/7,0)+' weeks':dur+' days'}`:'')}</div>
-    <p class="ih-note">Bid date, estimator and status come from the bid — change them there.</p>`;
+    <p class="ih-note">Bid date, estimator and status come from the bid — change them there. Empty boxes below fill in from the bid form (location, type, plan date and set, start, Owner / GC, engineer, address).</p>`;
   const card=(ic,title,body,extra='')=>`<section class="ic"><header>${ii(ic)}<h3>${title}</h3>${extra}</header><div class="ic-b">${body}</div></section>`;
   const rf=(attr,bk,key)=>`<select class="field" ${attr}${dis}>${[['','Codebook rates'],...rfAll(bk).map(f=>[f.id,f.name])].map(([v,l])=>`<option value="${v}"${(rfGet((d.settings||{})[key])?d.settings[key]:'')===v?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
   const details=card('hash','Project details',`<div class="fg ic-g">
       <label class="f s2">Location${epIn('info.location',I.location,{ph:'County, state'})}</label><label class="f s2">Project type${epIn('info.projectType',I.projectType)}</label>
       <label class="f s2">Project #${epIn('info.projectNo',I.projectNo,{ph:'Owner / GC number'})}</label><label class="f s2">Internal project #${epIn('info.internalNo',I.internalNo,{ph:'Our job number'})}</label></div>`);
   const sched=card('cal','Plans & schedule',`<div class="fg ic-g">
-      <label class="f">Plan revision date${dt('info.planRev',I.planRev)}</label><label class="f s3">Plan revision note${epIn('info.planRevNote',I.planRevNote,{ph:'e.g. Rev 2, addendum 1'})}</label>
+      <label class="f">Plan revision date${dt('info.planRev',I.planRev)}</label><label class="f s3">Plan set / revision${epIn('info.planRevNote',I.planRevNote,{ph:'e.g. LDP Resubmittal 6'})}</label>
       <label class="f s2">Est. start${dt('info.start',I.start)}</label><label class="f s2">Est. completion${dt('info.finish',I.finish)}</label></div>`);
   const rates=card('rate','Rates',`<div class="fg ic-g"><label class="f s2">Labor rate file${rf('data-estrf','labor','rateFile')}</label><label class="f s2">Equipment rate file${rf('data-estrfe','equipment','eqRateFile')}</label></div>
       <p class="hint">Pay items come from the codebook’s bid items. Changing a rate file reprices every labor or equipment line on this estimate.</p>`);
