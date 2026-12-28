@@ -4502,3 +4502,14 @@ html.eb-lock .eh{margin-bottom:6px}html.eb-lock .eh-tabs{margin-bottom:8px}html.
 .ec-foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px}.ec-foot .sp{flex:1}
 @media (max-width:900px){.ec-hero{grid-template-columns:1fr 1fr}.ec-hero>div{border-bottom:1px solid var(--line)}}
 @keyframes ecFlash{0%,40%{background:var(--accent-soft)}100%{background:transparent}}.ec-row.ec-flash td{animation:ecFlash 1.4s ease-out}
+/* activity log */
+.act-flt{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px}.act-flt .f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-3)}.act-flt .field{width:auto;min-width:150px}.act-q{display:flex;gap:6px}
+.act-day{font-family:"Montserrat",system-ui,sans-serif;font-size:14px;margin:18px 0 8px;color:var(--ink-2)}
+.act-ses{margin-bottom:10px;overflow:hidden}.act-sh{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:11px 14px;font:inherit;color:inherit;cursor:pointer;text-align:left}.act-sh:hover{background:var(--surface-2)}
+.act-av{width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}.act-car{margin-left:auto;color:var(--ink-3)}
+.act-t{width:100%;border-collapse:collapse;border-top:1px solid var(--line)}.act-t td{padding:6px 12px;border-bottom:1px solid var(--line);font-size:13.5px;vertical-align:top}.act-t tr:last-child td{border-bottom:0}
+.act-tm{width:80px;color:var(--ink-3);white-space:nowrap}.act-ic{width:26px;text-align:center}.act-pl{text-align:right;width:30%}
+.act-dev{width:100%;border-collapse:collapse}.act-dev th,.act-dev td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}.act-dev .c{text-align:center}
+.act-sw{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 10px 3px 4px;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink-3);cursor:pointer}
+.act-sw span{width:26px;height:16px;border-radius:999px;background:var(--line);position:relative;transition:.15s}.act-sw span:after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:.15s}
+.act-sw.on{border-color:var(--accent);color:var(--accent)}.act-sw.on span{background:var(--accent)}.act-sw.on span:after{left:12px}

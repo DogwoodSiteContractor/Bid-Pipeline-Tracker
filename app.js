@@ -449,7 +449,7 @@ let rq=0;
 function schedule(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
 function render(){
   if(render._busy){schedule();return}render._busy=true;try{renderNow();npPaint()}finally{render._busy=false}try{svCheck()}catch(e){}}
-function renderNow(){if(typeof S!=='undefined'&&S.session&&S.profile&&S.profile.role==='board'&&S.view!=='dashboard'){S.view='dashboard';S.dash='board'}
+function renderNow(){if(typeof S!=='undefined'&&S.session&&S.profile&&S.profile.role==='board'&&S.view!=='dashboard'&&S.view!=='activity'){S.view='dashboard';S.dash='board'}
   if(typeof S!=='undefined'&&S.quotes&&!sbxOn()&&S.quotes.some(q=>SBX_IDS.has(q.bid_id)))sbxQMerge();
   const main=$('#main');const top=$('#topwrap');
   if(!CONFIGURED){top.hidden=true;main.innerHTML=setupScreen();return}
@@ -460,7 +460,7 @@ function renderNow(){if(typeof S!=='undefined'&&S.session&&S.profile&&S.profile.
   if(role()==='pending'){top.hidden=true;main.innerHTML=pendingScreen();return}
   top.hidden=false;if(S.settings.company!==coApply.last){coApply.last=S.settings.company;coApply(S.settings.company)}renderTop();
   const a=document.activeElement;const fid=a&&a.id&&main.contains(a)?a.id:null;/* the same field can show twice (outline list + activity card): remember which copy had the cursor */const fix=fid?[...main.querySelectorAll('#'+CSS.escape(fid))].indexOf(a):0;const pos=fid?a.selectionStart:null;const pe=fid?a.selectionEnd:null;const raw=fid&&a.tagName==='INPUT'&&a.type==='text'?a.value:null;
-  const views={email:vMail,files:vFiles,mailsort:vMailSort,chores:vChores,reports:vReports,awards:vAwards,award:vAward,admin:vAdmin,btpl:vBtpl,workload:vWorkload,positions:vPositions,grabs:vGrabs,lists:vLists,vendor:vVendor,vboard:vVboard,plan:vPlan,fun:vFun,help:vHelp,dev:vDev,teampm:vTeamPm,teamoffice:vTeamOffice,access:vAccess,acct:vAcct,dashboard:vDashboard,pipeline:vPipeline,jobs:vJobs,job:vJob,estimators:vEstimators,clients:vClients,vendors:vVendors,scopes:vScopes,team:vTeam,calc:vCalc,cb:vCb,tw:vTw,estimate:vEstimate,estimates:vEstimates,settings:vSettings};
+  const views={email:vMail,files:vFiles,mailsort:vMailSort,chores:vChores,reports:vReports,awards:vAwards,award:vAward,admin:vAdmin,btpl:vBtpl,workload:vWorkload,positions:vPositions,grabs:vGrabs,lists:vLists,vendor:vVendor,vboard:vVboard,plan:vPlan,fun:vFun,help:vHelp,dev:vDev,activity:(...a)=>typeof vActivity==='function'?vActivity(...a):'',teampm:vTeamPm,teamoffice:vTeamOffice,access:vAccess,acct:vAcct,dashboard:vDashboard,pipeline:vPipeline,jobs:vJobs,job:vJob,estimators:vEstimators,clients:vClients,vendors:vVendors,scopes:vScopes,team:vTeam,calc:vCalc,cb:vCb,tw:vTw,estimate:vEstimate,estimates:vEstimates,settings:vSettings};
   const navOk=v=>navGroups().some(g=>g[2].includes(v));
   if(!navOk(S.view))S.view=navItems()[0][0];
   const keep=[...main.querySelectorAll('[data-keepscroll]')].map(e=>[e.id,e.scrollTop,e.scrollLeft,e.dataset.ksel||'']);
@@ -9041,6 +9041,7 @@ const pAv=p=>`<span class="av" style="background:${avColor(p.id)}" title="${esc(
 /* ----- top bar: tabs come from what each person can open ----- */
 function navGroups(){const g=[];
   if(can('dash'))g.push(['dashboard',onlyMine()?'My dashboard':scopeView()?'Dashboard':role()==='board'?'Board dashboard':'Dashboard',['dashboard']]);
+  if(typeof actCanView==='function'&&actCanView()&&!isDev())g.push(['activity','Activity',['activity']]);
   if(role()==='board')return g; // board members get the board dashboard and nothing else
   if(!can('dash')&&!tabOff('reports'))g.push(['reports','Reports',['reports']]);
   if(can('bids')){const n=typeof grabCount==='function'?grabCount():0;SUBNAV_LABEL.pipeline=onlyMine()?'My bids':'Pipeline';SUBNAV_LABEL.grabs='Up for grabs'+(n?` (${n})`:'');SUBNAV_LABEL.workload='Workload';SUBNAV_LABEL.btpl='Bid templates';{const me=myEst();const lt=(S.chores||[]).filter(c=>!c.lib&&!crDone(c)&&c.due_date&&daysUntil(c.due_date)<0&&(crMgr()||(me&&c.estimator_id===me.id))).length;SUBNAV_LABEL.chores=(crMgr()?'Chores':'My chores')+(lt?` (${lt} late)`:'')}g.push(['pipeline',(onlyMine()?'My bids':'Pipeline')+(n?` <span class="nav-badge" title="${n} up for grabs">${n}</span>`:''),['pipeline','grabs','workload','chores',...(btplCan()||btplList().length?['btpl']:[])]])}
@@ -9057,7 +9058,7 @@ function navGroups(){const g=[];
   {const n=typeof plCount==='function'?plCount():0;g.push(['plan','Planner'+(n?` (${n})`:''),['plan']])}
   if(!tabOff('fun'))g.push(['fun','Break room',['fun']]);
   if(!tabOff('help'))g.push(['help','Help',['help']]);
-  if(isDev()){const n=(S.feedback||[]).filter(f=>f.status==='New').length;g.push(['dev','Developer'+(n?` (${n})`:''),['dev']])}
+  if(isDev()){const n=(S.feedback||[]).filter(f=>f.status==='New').length;SUBNAV_LABEL.dev='Developer';SUBNAV_LABEL.activity='Activity log';g.push(['dev','Developer'+(n?` (${n})`:''),['dev','activity']])}
   const AR={dashboard:'dash',pipeline:'bids',estimates:'estimates',cb:'estimates',awards:'awards',jobs:'jobs',acct:'acct',clients:'contacts',calc:'calc',fun:'fun',help:'help',reports:'reports'};
   return isDev()?g.map(x=>AR[x[0]]&&devOnly(AR[x[0]])?[x[0],x[1]+' 🔧',x[2]]:x):g}
 
@@ -9293,8 +9294,8 @@ function helpFb(){const L=S.myFb||[];
 function vDev(){if(!isDev())return '<div class="empty">This page is for the developer.</div>';const D=S.dev;const F=(S.feedback||[]).filter(f=>f.kind!=='survey').map(f=>({...f,status:fbStatusUi(f.status)}));const nNew=F.filter(f=>f.status==='New').length;
   return `<div class="head"><div><h1>Developer</h1><p>Only you can see this tab. Build ${APP_BUILD}.</p></div><div class="tools"><button class="btn primary" data-act="dev-run">▶ Run tests</button></div></div>
   ${S.tableErr&&S.tableErr.feedback?'<div class="notice">The feedback table isn’t there yet. Run <b>supabase/update-19-help-developer.sql</b> in Supabase.</div>':''}
-  <div class="seg acct-tabs">${[['inbox',`Feedback inbox${nNew?` <small>${nNew} new</small>`:''}`],['tests','System tests'],['reviews',`User reports${(S.reviews||[]).length?` <small>${(S.reviews||[]).length}</small>`:''}`],['survey',`Survey${svCur()&&svCur().open?` <small>${svAnswers().length}</small>`:''}`],['usage','Storage & capacity'],['tabs','My tabs'],['games','Games'],['info','App info']].map(([k,l])=>`<button class="${D.tab===k?'on':''}" data-act="dev-tab" data-v="${k}">${l}</button>`).join('')}</div>
-  ${D.tab==='survey'?devSurvey():D.tab==='tabs'?devTabsPanel():D.tab==='games'?devGamesPanel():D.tab==='reviews'?devReviews():D.tab==='tests'?devTests():D.tab==='usage'?devUsage():D.tab==='info'?devInfo():devInbox(F)}`}
+  <div class="seg acct-tabs">${[['inbox',`Feedback inbox${nNew?` <small>${nNew} new</small>`:''}`],['tests','System tests'],['reviews',`User reports${(S.reviews||[]).length?` <small>${(S.reviews||[]).length}</small>`:''}`],['survey',`Survey${svCur()&&svCur().open?` <small>${svAnswers().length}</small>`:''}`],['usage','Storage & capacity'],['tabs','My tabs'],['activity','Activity log'],['games','Games'],['info','App info']].map(([k,l])=>`<button class="${D.tab===k?'on':''}" data-act="dev-tab" data-v="${k}">${l}</button>`).join('')}</div>
+  ${D.tab==='activity'?devActivityPanel()+`<p style="margin-top:12px"><button class="btn" data-act="nav" data-v="activity">Open the Activity log →</button></p>`:D.tab==='survey'?devSurvey():D.tab==='tabs'?devTabsPanel():D.tab==='games'?devGamesPanel():D.tab==='reviews'?devReviews():D.tab==='tests'?devTests():D.tab==='usage'?devUsage():D.tab==='info'?devInfo():devInbox(F)}`}
 const PRI_ORDER={P1:0,P2:1,P3:2,'':3},IMP_ORDER={high:0,normal:1,low:2};
 /* ---------- Feedback survey: the developer sends one survey to everyone; it pops up for each person once ----------
    settings 'survey' = {id,title,intro,questions:[{id,type:'rating'|'text',q}],open,sent_at}. Answers are feedback rows
