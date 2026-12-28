@@ -75,3 +75,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-flx]');if(
     if(g.tab){E.tab=g.tab;render();window.scrollTo(0,0);return}
     const f=estFind(d,g.t,g.id);if(!f)return;const open=estOpenSet();if(g.t==='act'){open.add(f.it.id);open.add(f.it.sec)}else{open.add(f.o.sec);open.add(f.o.id)}estOpenSave();
     E.tab='build';E.sel={t:g.t,id:g.id};render();requestAnimationFrame(()=>{const r=document.querySelector(`#eo-scroll tr[data-id="${CSS.escape(g.id)}"]`);if(r){r.scrollIntoView({block:'center'});r.classList.add('fl-flash');setTimeout(()=>r.classList.remove('fl-flash'),1500)}})}});
+/* Proposal tab: lock the page; the settings column and the proposal preview each scroll on their own */
+function prLockSync(){const g=document.querySelector('#main .pr-grid');const on=!!g&&window.innerWidth>1100;const H=document.documentElement;
+  if(on&&!H.classList.contains('pr-lock'))window.scrollTo(0,0);H.classList.toggle('pr-lock',on);
+  if(on){const z=parseFloat(getComputedStyle(H).getPropertyValue('--z'))||1;g.style.setProperty('--prtop',(g.getBoundingClientRect().top/z)+'px')}}
+new MutationObserver(()=>prLockSync()).observe(document.getElementById('main')||document.body,{childList:true});
+addEventListener('resize',prLockSync);
