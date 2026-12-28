@@ -21,7 +21,7 @@ function peFromP(P,L,tpl){const esc2=s=>esc(String(s));const lines=(a,x)=>[...(a
   let incl=lines(P.incl,P.inclX);const auto=incl.findIndex(peHas(/^\s*proposal (is )?based on (the )?plans/i));if(auto>=0)incl.splice(auto,1);
   const li=a=>a.map(x=>`<li>${esc2(x)}</li>`).join('');const excl=lines(P.excl,P.exclX),clar=lines(P.clar,P.clarX);
   return {intro:P.intro?`<p>${esc2(P.intro)}</p>`:'',basis:P.basis?`<p class="pp-basis"><b>Basis:</b> ${esc2(P.basis)}</p>`:'',
-    notes:`<h2>Notes and Clarifications:</h2><h3 class="pp-sub">General Inclusions</h3><ul><li>${PE_AUTO_LINE}</li>${li(incl)}</ul>`+(excl.length||tpl?`<h3 class="pp-sub">General Exclusions</h3><ul>${li(excl)||'<li><br></li>'}</ul>`:'')+(clar.length?`<h3 class="pp-sub">Site Specific Notes</h3><ul>${li(clar)}</ul>`:''),
+    notes:`<h2>Notes and Clarifications:</h2><h3 class="pp-sub">General Inclusions</h3><ul><li>${PE_AUTO_LINE}</li>${li(incl)}</ul>`+(excl.length||tpl?`<h3 class="pp-sub">General Exclusions</h3><ul>${li(excl)||'<li><br></li>'}</ul>`:'')+`<h3 class="pp-sub">Site Specific Notes</h3><ul>${li(clar)||'<li><br></li>'}</ul>`,
     terms:(P.terms?`<h2>Terms</h2><p>${esc2(P.terms)}</p>`:'')+`<p class="pp-valid">This proposal is valid for ${peChip('valid')} days from the date above.</p>`}}
 function peDefaultTpl(){const L=propLib();return peFromP({intro:`${'{company}'} is pleased to provide pricing for the site work on the above project.`,basis:'',incl:L.incl,excl:L.excl,clar:[],terms:L.terms||''},L,true)}
 function peFixTplIntro(h){return String(h).replace('{company}',peChip('company'))}
@@ -33,7 +33,7 @@ function peNew(P){const t=peTpl();if(t)P.ed=PE_KEYS.reduce((o,k)=>(o[k]=t[k]||''
 function peFill(html,V,mode){if(!html||html.indexOf('data-f=')<0)return html||'';const t=document.createElement('template');t.innerHTML=html;
   t.content.querySelectorAll('[data-f]').forEach(s=>{const k=s.dataset.f;const v=V?V[k]:'';s.setAttribute('contenteditable','false');s.className='pp-f'+(mode==='tpl'?' tpl':v?'':' miss');s.textContent=mode==='tpl'?`[${PE_LBL[k]||k}]`:(v||`[${PE_LBL[k]||k}]`)});return t.innerHTML}
 const peEditable=()=>!!(S.est&&S.est.data&&!EC().ro&&S.est.tab==='prop');
-function peRegion(k,P,b,d){if(P.final)return '';const R=peRegions(P);const h=R[k]||'';const ed=peEditable();if(!h&&!ed)return '';
+function peRegion(k,P,b,d){if(P.final)return '';const R=peRegions(P);let h=R[k]||'';if(k==='notes'&&peEditable()&&!/site specific notes/i.test(h.replace(/<[^>]+>/g,' ')))h+='<h3 class="pp-sub">Site Specific Notes</h3><ul><li><br></li></ul>';const ed=peEditable();if(!h&&!ed)return '';
   return `<div class="pp-r" data-r="${k}"${ed?` contenteditable="true" spellcheck="true" data-ph="${{intro:'Opening sentence (optional)',basis:'Basis of the proposal (optional)',notes:'Notes and clarifications',terms:'Terms (optional)'}[k]}"`:''}>${peFill(h,peVals(b,P,d))}</div>`}
 function peFinalPaper(P){const ed=peEditable();return `<div class="pp" id="prop-paper"><div class="pp-r pp-final" data-r="final"${ed?' contenteditable="true" spellcheck="true"':''}>${P.final.html}</div></div>`}
 // clean an edited region back to storable HTML (no page-layout helpers, no chip values)
@@ -107,3 +107,7 @@ function propTplModal(){const T=M.tpl;const L=propLib();const ed=can('codebook',
     <div class="mfoot"><div>${ed?'<button class="btn" data-pex2="tpl-reset">Start over from the library</button>':''}</div><div class="r"><button class="btn" data-act="close">${M.dirty?'Cancel':'Close'}</button>${ed?'<button class="btn primary" data-pex2="tpl-save">Save template</button>':''}</div></div>`}
 async function peTplSave(){document.querySelectorAll('#modal .pp-r').forEach(el=>{M.tpl[el.dataset.r]=peClean(el)});const v=PE_KEYS.reduce((o,k)=>(o[k]=M.tpl[k]||'',o),{});v.saved_by=flWho();v.saved_at=new Date().toISOString();
   try{await run(sb.from('settings').upsert({key:'prop_template',value:v}));await loadTable('settings');M.dirty=false;closeModal();toast('Master proposal template saved — new proposals start from it')}catch(e){toast(/row-level|policy|permission/i.test(errMsg(e))?'Saving the template needs update 80 in Supabase.':errMsg(e))}}
+
+// printing / PDF: leave out empty lines, and headings with nothing under them
+function peTidyPrint(root){root.querySelectorAll('li').forEach(li=>{if(!li.textContent.trim())li.remove()});root.querySelectorAll('ul,ol').forEach(u=>{if(!u.querySelector('li'))u.remove()});
+  root.querySelectorAll('h3.pp-sub').forEach(h=>{let n=h.nextElementSibling;while(n&&n.classList.contains('pp-x'))n=n.nextElementSibling;if(!n||!/^(UL|OL|P)$/.test(n.tagName))h.remove()})}

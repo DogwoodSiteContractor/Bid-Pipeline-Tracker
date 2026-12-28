@@ -4552,3 +4552,4 @@ html.pr-lock .pr-prev{position:relative;top:auto;max-height:none;height:100%;min
 .pe-tplscroll{background:#d9dcd6;border-radius:10px;padding:18px;max-height:calc(calc(100vh / var(--z,1)) - 260px);overflow:auto}
 .pe-tplpage{margin:0 auto}.pe-lock{border:1px dashed #b9cde6;background:#f6f9fc;color:#2c5e99;font-size:12px;border-radius:6px;padding:10px;margin:10px 0;text-align:center}.pe-lock.tall{padding:26px 10px}
 @media print{.pp .pp-f{background:none!important;border:0!important;color:inherit!important;font-style:normal!important;padding:0!important}}
+.pp .pp-r[contenteditable=true] li:has(> br:only-child)::after{content:"Type here…";color:#aaa;font-style:italic}
