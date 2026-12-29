@@ -82,3 +82,33 @@ document.addEventListener('change',e=>{const t=e.target;if(!M)return;
   if(M.kind==='qfpop'&&t.dataset.qpk!=null){if(t.checked)delete M.off[t.dataset.qpk];else M.off[t.dataset.qpk]=1;renderModal()}
   else if(M.kind==='qfpop'&&t.matches('[data-qp-stray]')){M.moveStray=t.checked;renderModal()}
   else if(M.kind==='qfrules'&&t.dataset.qrAdd&&t.value){const r=M.R[t.dataset.f];if(r.reset){r.reset=false}r[t.dataset.qrAdd].push(t.value);r.saved=true;r.dirty=true;renderModal()}});
+/* ---------- quotes layout: folder sidebar with statuses, sticky Apply bar, auto-apply ---------- */
+function qfStatus(d,n,idx){const rows=((d.pkgs||{})[n]?.rows||[]).length;if(!rows)return {k:'empty',t:'No lines'};
+  const C=qCalc(d,n,idx);if(!C.cols.length)return {k:'novend',t:'No vendors',C};
+  if(!C.cols.some(c=>c.total>0))return {k:'need',t:'Needs prices',C};
+  const pend=qPending(C);if(pend)return {k:'pend',t:`${pend} not applied`,C,pend};
+  if(!qApplyPrices(C).length)return {k:'est',t:'Estimate prices',C};
+  return {k:'ok',t:'In estimate',C}}
+function qfAutoApply(d,names){if(qfAutoApply.busy)return;qfAutoApply.busy=1;try{const idx=estResIndex(d);let n=0;
+  names.forEach(f=>{if(!((d.pkgs||{})[f]?.rows||[]).length)return;const C=qCalc(d,f,idx);if(C.cols.length&&qPending(C))n+=qApply(f,false,true)||0});
+  if(n)S.est._autoN=(S.est._autoN||0)+n}finally{qfAutoApply.busy=0}}
+function qfSide(d,b,names,pk,idx,ro,pkgSugg){if(!names.length)return '';const st=names.map(n=>({n,s:qfStatus(d,n,idx)}));
+  const ord={pend:0,need:1,novend:2,ok:3,est:4,empty:5};
+  const live=st.filter(o=>o.s.k!=='empty').sort((a,c)=>ord[a.s.k]-ord[c.s.k]||a.n.localeCompare(c.n));const empty=st.filter(o=>o.s.k==='empty').sort((a,c)=>a.n.localeCompare(c.n));
+  const item=o=>{const qs=qQuotes(b.id,o.n);const rows=((d.pkgs||{})[o.n]?.rows||[]).length;
+    return `<button class="qf-si${o.n===pk?' on':''} st-${o.s.k}" data-act="qf-pkg" data-v="${esc(o.n)}" data-qfctx="${esc(o.n)}"><span class="qf-sn">${esc(o.n)}</span><span class="qf-ss"><i></i>${esc(o.s.t)}</span><span class="qf-sm">${rows} line${rows===1?'':'s'} · ${qs.length} vendor${qs.length===1?'':'s'}</span></button>`};
+  const open=S.est.qEmptyOpen||empty.some(o=>o.n===pk);
+  return `<aside class="qf-side">${live.map(item).join('')||'<div class="dim small" style="padding:8px">No folders with lines yet.</div>'}
+    ${empty.length?`<details class="qf-sempty"${open?' open':''}><summary data-qf-emptytog>Empty folders (${empty.length})</summary>${empty.map(item).join('')}</details>`:''}
+    ${ro?'':`<div class="qf-snew"><input class="field sm" id="qf-newpkg" list="qf-pkgsugg" placeholder="New folder…"><datalist id="qf-pkgsugg">${pkgSugg.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><button class="btn sm" data-act="qf-newpkg">Add</button></div>`}
+    ${ro?'':`<label class="qf-sauto" title="Every price you enter or pick goes straight into the estimate, in every folder of this estimate"><input type="checkbox" data-qfauto${d.qAuto?' checked':''}> Apply automatically</label>`}</aside>`}
+function qfBar(d,C,pk,names,idx){const pend=C.cols.length?qPending(C):0;
+  const others=names.filter(n=>n!==pk&&((d.pkgs||{})[n]?.rows||[]).length).map(n=>{const c=qCalc(d,n,idx);return c.cols.length?qPending(c):0}).reduce((a,x)=>a+x,0);
+  if(d.qAuto){const n=S.est._autoN;S.est._autoN=0;return `<div class="qf-abar auto"><span>⚡ Applying automatically${n?` — just updated ${n} price${n===1?'':'s'}`:''}. Every price you pick goes straight into the estimate.</span><button class="linkbtn" data-qfauto-off>Turn off</button></div>`}
+  if(pend)return `<div class="qf-abar pend"><span><b>${pend} price${pend===1?'':'s'} in this folder ${pend===1?'isn’t':'aren’t'} in the estimate yet.</b> ${others?`<span class="small">(${others} more in other folders)</span>`:''}</span><span class="qf-abtns">${others?`<button class="btn sm" data-act="qf-applyall">Apply all folders</button>`:''}<button class="btn primary" data-act="qf-apply">Apply to estimate</button></span></div>`;
+  if(others)return `<div class="qf-abar other"><span>This folder is in the estimate. <b>${others} price${others===1?'':'s'}</b> in other folders still need applying.</span><button class="btn sm" data-act="qf-applyall">Apply all folders</button></div>`;
+  if(C.cols.some(c=>c.total>0)&&qApplyPrices(C).length)return `<div class="qf-abar ok"><span>✓ This folder’s picked prices are in the estimate.</span></div>`;
+  return ''}
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-qfauto]')&&S.est&&S.est.data){S.est.data.qAuto=t.checked;estTouch();render();if(t.checked)toast('Prices now go into the estimate as you enter them')}});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-qfauto-off],[data-qf-emptytog]');if(!t||!S.est)return;
+  if(t.matches('[data-qfauto-off]')){S.est.data.qAuto=false;estTouch();render()}else{S.est.qEmptyOpen=!S.est.qEmptyOpen}});

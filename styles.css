@@ -4607,3 +4607,27 @@ html.pr-lock .pr-prev{position:relative;top:auto;max-height:none;height:100%;min
 .qr-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;background:#eef2f7;font-size:12.5px}
 .qr-chip button{border:0;background:none;cursor:pointer;color:#888;padding:0 2px}
 .qr-add{font-size:12.5px;padding:2px 4px;max-width:120px}
+/* quotes: folder sidebar + apply bar */
+.qf-layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+.qf-side{position:sticky;top:12px;display:flex;flex-direction:column;gap:4px;max-height:calc(100vh - 40px);overflow:auto;padding-bottom:6px}
+.qf-si{display:grid;text-align:left;gap:1px;padding:8px 10px;border:1px solid transparent;border-radius:8px;background:none;cursor:pointer;font:inherit;color:inherit}
+.qf-si:hover{background:rgba(0,0,0,.04)}
+.qf-si.on{background:#fff;border-color:var(--line,#d1d5db);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.qf-sn{font-weight:600;font-size:14px}
+.qf-ss{font-size:12px;display:flex;align-items:center;gap:6px;color:#555}
+.qf-ss i{width:8px;height:8px;border-radius:50%;background:#bbb;flex:none}
+.qf-sm{font-size:11.5px;color:#888}
+.st-pend .qf-ss{color:#b45309;font-weight:600}.st-pend .qf-ss i{background:#f59e0b}
+.st-need .qf-ss i{background:#60a5fa}.st-novend .qf-ss i{background:#d1d5db}
+.st-ok .qf-ss{color:#2f6b3a}.st-ok .qf-ss i{background:#3f9a52}
+.st-est .qf-ss i{background:#9ca3af}
+.qf-sempty summary{cursor:pointer;font-size:12.5px;color:#777;padding:6px 10px}
+.qf-snew{display:flex;gap:4px;margin-top:8px;padding:0 2px}.qf-snew input{min-width:0;flex:1}
+.qf-sauto{display:flex;gap:6px;align-items:center;font-size:12.5px;padding:8px 10px;margin-top:4px;border-top:1px solid var(--line,#e5e7eb)}
+.qf-mainc{min-width:0}
+.qf-abar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px -18px -18px;padding:12px 18px;border-top:1px solid var(--line,#e5e7eb);background:#f7f8f6;border-radius:0 0 10px 10px;font-size:13.5px}
+.qf-abar.pend{background:#fff3e0;border-top:2px solid #f59e0b}
+.qf-abar.ok{background:#eef6ee;color:#2f6b3a}
+.qf-abar.auto{background:#eef3fb}
+.qf-abtns{display:flex;gap:8px;flex:none}
+@media (max-width:900px){.qf-layout{grid-template-columns:1fr}.qf-side{position:static;max-height:none}}
