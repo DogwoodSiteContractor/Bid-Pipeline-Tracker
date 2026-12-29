@@ -11600,7 +11600,7 @@ function estInfoView(d,b,ro){const I=estInfo(d,b);const dis=ro?' disabled':'';co
       <label class="f s2">Location${epIn('info.location',I.location,{ph:'County, state'})}</label><label class="f s2">Project type${epIn('info.projectType',I.projectType)}</label>
       <label class="f s2">Project #${epIn('info.projectNo',I.projectNo,{ph:'Owner / GC number'})}</label><label class="f s2">Internal project #${epIn('info.internalNo',I.internalNo,{ph:'Our job number'})}</label></div>`);
   const sched=card('cal','Plans & schedule',`<div class="fg ic-g">
-      <label class="f">Plan revision date${dt('info.planRev',I.planRev)}</label><label class="f s3">Plan set / revision${epIn('info.planRevNote',I.planRevNote,{ph:'e.g. LDP Resubmittal 6'})}</label>
+      <label class="f s3">Plan set / revision${epIn('info.planRevNote',I.planRevNote,{ph:'e.g. LDP Resubmittal 6'})}</label><label class="f" title="The date printed on the plan set — it goes on the proposal">Plan date${dt('info.planRev',I.planRev)}</label>
       <label class="f s2">Est. start${dt('info.start',I.start)}</label><label class="f s2">Est. completion${dt('info.finish',I.finish)}</label></div>`);
   const rates=card('rate','Rates',`<div class="fg ic-g"><label class="f s2">Labor rate file${rf('data-estrf','labor','rateFile')}</label><label class="f s2">Equipment rate file${rf('data-estrfe','equipment','eqRateFile')}</label></div>
       <p class="hint">Pay items come from the codebook’s bid items. Changing a rate file reprices every labor or equipment line on this estimate.</p>`);
