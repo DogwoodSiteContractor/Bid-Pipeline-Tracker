@@ -7509,8 +7509,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act=shp-pi
   closeModal();shApply(P.rw,P.book==='material'?'mat':'sub',(x.code?x.code+' · ':'')+x.description);shRedraw(`${P.rw}|${P.book==='material'?'mat':'sub'}`);toast(`${x.description} set`)});
 
 const EF0={fold:new Set()}; // folds for the codebook's bid item / activity window when no estimate is open
-function estFold(key,title,body,extra){const E=S.est||EF0;const shut=(E.fold||(E.fold=new Set())).has(key);
-  return `<div class="ef${shut?' shut':''}"><div class="ef-h"><button class="ef-t" data-act="ef-fold" data-k="${key}">${shut?'▸':'▾'} ${title}</button>${extra||''}</div>${shut?'':`<div class="ef-b">${body}</div>`}</div>`}
+function estFold(key,title,body,extra){const E=S.est||EF0;const tied=key==='ap'&&!!S.est&&typeof ebcOn==='function'&&ebcOn();const shut=(E.fold||(E.fold=new Set())).has(tied?'ah':key);
+  // compact layout: Crew & production sits beside Activity and opens/closes with it
+  return `<div class="ef${shut?' shut':''}"><div class="ef-h">${tied?`<span class="ef-t ef-tied">${title}</span>`:`<button class="ef-t" data-act="ef-fold" data-k="${key}">${shut?'▸':'▾'} ${title}</button>`}${extra||''}</div>${shut?'':`<div class="ef-b">${body}</div>`}</div>`}
 function estRight(d,R,ro){const s=estSelResolve(d);if(!s)return `<div class="panel pad empty"><b>Pick a row on the left</b>A section, bid item or activity opens here.</div>`;
   if(s.t==='sec'){const sec=s.o;const its=d.items.map((it,i)=>({it,x:R.items[i]})).filter(o=>o.it.sec===sec.id);const base=its.filter(o=>!o.it.alt);const c=sumC(base.map(o=>o.x));const cost=base.reduce((a,o)=>a+o.x.total,0),price=base.reduce((a,o)=>a+o.x.price,0);
     const btpl=cbList('biditem').filter(t=>t.active!==false);
