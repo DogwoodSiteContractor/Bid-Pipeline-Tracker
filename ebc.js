@@ -1,8 +1,8 @@
 /* Compact Build tab (HeavyBid-style): two short header rows, the bid item list shows full names and can be resized,
-   bid item / activity / production on tight labelled rows, the resource table gets the rest of the height. On for everyone; ▤ Compact in the toolbar switches it off per computer. */
+   bid item / activity / production on tight labelled rows, the resource table gets the rest of the height. This is the Build layout for everyone. */
 const EBC={k:'bp.ebc',wk:'bp.ebw'};
-function ebcOn(){try{return localStorage.getItem(EBC.k)!=='0'}catch(e){return true}}
-function ebcBtn(){return true?`<button class="btn sm ghost${ebcOn()?' on':''}" data-ebc-tog title="Compact Build layout — click to switch back to the roomy one">▤ Compact${ebcOn()?' ✓':''}</button>`:''}
+function ebcOn(){return true}
+function ebcBtn(){return ''}
 function ebcSync(){const H=document.documentElement;const on=ebcOn()&&!!document.querySelector('#main #eb')&&window.innerWidth>900;H.classList.toggle('ebc',on);
   if(on){let w=0;try{w=+localStorage.getItem(EBC.wk)||0}catch(e){}H.style.setProperty('--ebw',(w||400)+'px')}return on}
 // the page-lock fitter: same as before, but sets the compact class first and allows a shorter work area
