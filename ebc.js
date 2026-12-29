@@ -6,9 +6,9 @@ function ebcBtn(){return ''}
 function ebcSync(){const H=document.documentElement;const on=ebcOn()&&!!document.querySelector('#main #eb')&&window.innerWidth>900;H.classList.toggle('ebc',on);
   if(on){let w=0;try{w=+localStorage.getItem(EBC.wk)||0}catch(e){}H.style.setProperty('--ebw',(w||400)+'px')}return on}
 // the page-lock fitter: same as before, but sets the compact class first and allows a shorter work area
-// every estimate tab: name + totals on one line, and the Build sub-tabs (Estimate / Bid item setup / Resources) sit on the tab row, so the top never shifts
+// every estimate tab: name + totals on one line: the same on every tab, so the top never shifts
 function ehcSync(){const H=document.documentElement;const eh=document.querySelector('#main .eh');H.classList.toggle('ehc',!!eh);if(!eh)return;
-  const st=document.querySelector('#main .eh-subtabs'),tabs=document.querySelector('#main .eh-tabs');if(st&&tabs&&st.parentElement!==tabs)tabs.insertBefore(st,tabs.querySelector('.eh-tabs-r'))}
+  }
 new MutationObserver(ehcSync).observe(document.getElementById('main')||document.body,{childList:true});
 ebFit=function(){ehcSync();const eb=$('#eb')||$('#bal-fit');const H=document.documentElement;const c=ebcSync();
   if(!eb||window.innerWidth<=(c?900:1180)){H.classList.remove('eb-lock');if(eb)eb.style.height='';return}

@@ -4710,8 +4710,8 @@ html.ehc .eh-tot{order:2;font-size:20px!important;line-height:1.2}
 html.ehc .eh-sub{font-size:12px;white-space:nowrap}
 html.ehc .eh-tabs{margin-bottom:6px!important}
 html.ehc .eh-tabs>button{padding-top:5px;padding-bottom:7px}
-html.ehc .eh-tabs .eh-subtabs{display:flex;align-items:center;gap:4px;margin:0 0 0 18px;padding-left:16px;border-left:1px solid var(--line);align-self:center}
-html.ehc .eh-tabs .eh-subtabs button{padding-top:3px;padding-bottom:3px;border-bottom:0;margin:0}
+html.ehc .eh-subtabs{display:flex;align-items:center;gap:6px;margin:0 0 6px}
+html.ehc .eh-subtabs button{padding-top:3px;padding-bottom:3px}
 html.ebc .eb-bar{margin-bottom:6px;min-height:0}
 
 /* work area: list | right side */
