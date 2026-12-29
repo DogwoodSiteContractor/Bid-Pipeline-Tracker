@@ -1,6 +1,6 @@
 {
-  "name": "Dogwood Bid Pipeline",
-  "short_name": "Bid Pipeline",
+  "name": "Canopy by Dogwood",
+  "short_name": "Canopy",
   "description": "Bids, estimates, awarded work and reports for Dogwood Site Contractors.",
   "start_url": "./",
   "scope": "./",

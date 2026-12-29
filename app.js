@@ -1,5 +1,5 @@
 /* =====================================================================
-   Bid Pipeline — front end (plain JavaScript, no build step)
+   Canopy (formerly Bid Pipeline) — front end (plain JavaScript, no build step)
    Data, logins and files live in Supabase. See README.md for setup.
    ===================================================================== */
 
@@ -210,7 +210,7 @@ function extShell(kind,inner,note){const co=COMPANY.name||CFG.companyName||APP_N
     <div class="ct-f-links">${COMPANY.phone?`<a href="tel:${esc(String(COMPANY.phone).replace(/[^\d+]/g,''))}">${esc(COMPANY.phone)}</a>`:''}${web?`<a href="${esc(web)}" target="_blank" rel="noopener">${esc(COMPANY.web)}</a>`:''}${COMPANY.email?`<a href="mailto:${esc(COMPANY.email)}">${esc(COMPANY.email)}</a>`:''}</div>
     <p class="ct-f-note">${esc(note)}</p></footer></div>`}
 // the product's name (top bar, sign-in screen, browser tab); set appName in config.js
-const APP_NAME=String(CFG.appName||'Bid Pipeline');try{if(CFG.appName)document.title=APP_NAME}catch(e){}
+const APP_NAME=String(CFG.appName||'Canopy');try{if(CFG.appName)document.title=APP_NAME}catch(e){}
 (function applyBrand(){
   const hex=/^#?([0-9a-f]{6})$/i.exec(String(BRAND.primary||'').trim());if(!hex)return;
   const n=parseInt(hex[1],16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255;
@@ -9770,7 +9770,7 @@ async function msTest(){const X=S.ms;X.testing=true;X.test={};render();const T=X
   await go('shared',async()=>{const E=emS();E.grp=null;const g=await emGroup();if(!g)throw new Error(E.needGroup?'needs the Group.ReadWrite.All permission approved (see the Microsoft 365 tab)':E.err||'not found');const r=await msJ(`/groups/${g.id}/threads?$top=5&$select=id`,{},true);return `${emGroupMail()} group: can read conversations`});
   await go('cal',async()=>{const e=await msApi('/me/events?$top=1&$select=subject');return 'can read and add events'});
   await go('sp',async()=>{const d=await msApi('/sites/root?$select=displayName,webUrl');return d.displayName||d.webUrl||'ok'});
-  await go('send',async()=>{const to=(X.me&&X.me.mail)||S.session.user.email;await msApi('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject:'Bid Pipeline: Microsoft 365 test',body:{contentType:'Text',content:'This is a test from the Bid Pipeline app. If you got it, sending from the app works.'},toRecipients:[{emailAddress:{address:to}}]},saveToSentItems:true})});return 'sent to '+to+'; check your inbox'});
+  await go('send',async()=>{const to=(X.me&&X.me.mail)||S.session.user.email;await msApi('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject:'Canopy: Microsoft 365 test',body:{contentType:'Text',content:'This is a test from the Canopy. If you got it, sending from the app works.'},toRecipients:[{emailAddress:{address:to}}]},saveToSentItems:true})});return 'sent to '+to+'; check your inbox'});
   X.testing=false;render()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;if(!a.startsWith('ms-'))return;
   if(a==='ms-connect'){S.ms={};msConnect().catch(er=>toast(errMsg(er)))}
@@ -10842,7 +10842,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
     case 'ua-new':case 'ua-again':M={kind:'useradd',name:'',email:'',role:'estimator',title:'',pw:tempPassword()};showModal();setTimeout(()=>$('#ua-name')?.focus(),0);break;
     case 'ua-gen':M.pw=tempPassword();renderModal();break;
     case 'ua-create':userCreate();break;
-    case 'ua-copy':{const x=M.done;const txt=`${APP_NAME||'Bid pipeline'}\n${location.origin+location.pathname}\nEmail: ${x.email}\nTemporary password: ${x.pw}`;(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Copied')).catch(()=>toast('Couldn’t copy — select the text and copy it by hand.'));break}
+    case 'ua-copy':{const x=M.done;const txt=`${APP_NAME||'Canopy'}\n${location.origin+location.pathname}\nEmail: ${x.email}\nTemporary password: ${x.pw}`;(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Copied')).catch(()=>toast('Couldn’t copy — select the text and copy it by hand.'));break}
     case 'ua-reset':if(d)sb.auth.resetPasswordForEmail(d.email,{redirectTo:location.origin+location.pathname}).then(({error})=>toast(error?acctErr(error):`Reset link sent to ${d.email}`));break;
     case 'ua-setpw':{if(!d)break;const pw=prompt('Temporary password (at least 8 characters)',tempPassword());if(pw===null)break;if(String(pw).length<8){toast('The password needs at least 8 characters.');break}
       run(sb.rpc('admin_set_password',{p_id:d.id,p_password:String(pw)})).then(()=>{M.newPw=String(pw);M.uaMail=null;M.uaSent=false;renderModal();toast('Password changed. They’ll choose their own at next sign-in.')}).catch(er=>toast(acctErr(er)));break}
@@ -19001,7 +19001,7 @@ function mbQuoteVendor(r,b){const req=[...new Set((b.quotes||[]).filter(q=>q.sta
     const w=co.split(' ').filter(x=>x.length>3);if(w.length&&froms.some(e=>w.some(x=>(e.split('@')[1]||'').includes(x))))sc+=3;return sc};
   const L=req.map(v=>({v,sc:score(v)})).filter(x=>x.sc>=3).sort((a,b)=>b.sc-a.sc);if(!L.length)return null;if(L[1]&&L[1].sc===L[0].sc)return null;return L[0].v.id}
 /* new account / new temporary password: email the login straight to the person from your Outlook */
-function uaMailDef(email,name,pw,reset){const first=String(name||'').trim().split(' ')[0];const co=S.settings.general?.companyName||CFG.companyName||'';const app=(co?co+' ':'')+(APP_NAME||'Bid Pipeline');
+function uaMailDef(email,name,pw,reset){const first=String(name||'').trim().split(' ')[0];const co=S.settings.general?.companyName||CFG.companyName||'';const app=(co?co+' ':'')+(APP_NAME||'Canopy');
   return {subject:reset?`Your new ${app} password`:`Your ${app} login`,
     body:`${first?'Hi '+first:'Hello'},\n\n${reset?`Here’s a new temporary password for ${app}.`:`Your account for ${app} is ready.`}\n\nWebsite: ${location.origin+location.pathname}\nEmail: ${email}\nTemporary password: ${pw}\n\nThe first time you sign in, it’ll ask you to choose your own password.\n\nThanks,\n${myName()}`}}
 function uaMailHtml(email,name,pw,reset){const x=M;const m=x.uaMail||(x.uaMail=uaMailDef(email,name,pw,reset));
