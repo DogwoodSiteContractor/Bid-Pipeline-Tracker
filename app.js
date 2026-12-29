@@ -6786,6 +6786,7 @@ function qUgSort(d){/* move lines out of a pipe-supply folder that has no vendor
 function qGenerate(d){const L=qUnfiled(d);const made=new Set();const ctx=qUgCtx(d);L.forEach(o=>{const f=qfCanon(d,qUgFolder(d,o,ctx)||qFolderFor(o));if(!(d.pkgs||{})[f])made.add(f);qPkg(d,f).rows.push(o.rk)});return {lines:L.length,folders:made.size}}
 function qMove(d,rk,from,to,remember){if(!to||to===from)return;const A=qPkg(d,from);A.rows=A.rows.filter(x=>x!==rk);if(A.pick)delete A.pick[rk];const B=qPkg(d,to);if(!B.rows.includes(rk))B.rows.push(rk);if(!A.rows.length&&S.est&&!qQuotes(S.est.bidId,from).length)delete d.pkgs[from];
   if(remember&&cbEditable()){const cb=cbById(rk);if(cb&&MATL(cb.book)&&cbD(cb).qfolder!==to){const r=cbRow(cb);r.data={...r.data,qfolder:to};cbUpsert([r]).then(()=>loadTable('codebook')).catch(e=>toast(cbErr(e)))}}}
+const QS_SUMMARY=false;
 function estQuotesView(d,R,ro){const E=S.est;const b=byId(S.bids,E.bidId);const idx=estResIndex(d,R);if(!ro&&qfMerge(d)){estTouch();setTimeout(()=>toast('Merged the “Subs - …” folders into your scope folders'),0)}
   if(!ro&&!d.ugSorted){const n=qUgSort(d);d.ugSorted=1;estTouch();if(n)setTimeout(()=>toast(`Moved ${n} pipe and fitting line${n===1?'':'s'} into Storm, Sewer and Water folders`),0)}
   const names=[...new Set([...S.quotes.filter(q=>q.bid_id===b.id).map(qFolder),...Object.keys(d.pkgs||{})])].filter(Boolean);
@@ -6802,8 +6803,9 @@ function estQuotesView(d,R,ro){const E=S.est;const b=byId(S.bids,E.bidId);const 
       <button class="btn sm" data-act="qf-popall"${names.length?'':' disabled'} title="Adds every vendor set up to quote each folder’s scope, plus estimate lines that belong in it">⇊ Populate folders</button>
       <button class="btn sm${names.length&&!unfiled.length?' primary':''}" data-act="qf-applyall"${names.length?'':' disabled'}>Update pricing in estimate</button></div>${where}</div>`;
   // HeavyBid-style summary: every folder as a card with its vendors, totals and which one is in use
-  const seg=`<div class="seg qs-seg"><button class="${E.qView!=='sheet'?'on':''}" data-act="qf-view" data-v="summary">▦ Summary</button><button class="${E.qView==='sheet'?'on':''}" data-act="qf-view" data-v="sheet"${pk?'':' disabled'}>☰ Quote sheet${pk?` · ${esc(pk)}`:''}</button></div>`;
-  if(E.qView!=='sheet'&&names.length){
+  // the folder summary cards are hidden for now (set QS_SUMMARY=true to bring them back)
+  const seg=!QS_SUMMARY?'':`<div class="seg qs-seg"><button class="${E.qView!=='sheet'?'on':''}" data-act="qf-view" data-v="summary">▦ Summary</button><button class="${E.qView==='sheet'?'on':''}" data-act="qf-view" data-v="sheet"${pk?'':' disabled'}>☰ Quote sheet${pk?` · ${esc(pk)}`:''}</button></div>`;
+  if(QS_SUMMARY&&E.qView!=='sheet'&&names.length){
     const card=n=>{const C=qCalc(d,n,idx);const RM=C.rule.mode;const using=RM==='vendor'?C.cols.find(c=>c.q.id===C.rule.q):null;
       const st=RM==='vendor'?'vendor':RM==='low'||RM==='high'?'rule':Object.values(C.pick||{}).some(v=>v&&v!=='est')?'hand':'none';
       const lbl=RM==='vendor'?`Using ${esc(using?qColName(using):'a vendor')}`:RM==='low'?'Lowest price each line':RM==='high'?'Highest price each line':st==='hand'?'Picked by hand':'Estimate prices';
