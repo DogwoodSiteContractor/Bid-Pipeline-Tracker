@@ -4867,3 +4867,30 @@ html.ebc .ebi.ebi-c .ebi-row2 .ebi-more{flex:none;white-space:nowrap}
 .rp-chip{display:inline-flex;align-items:center;gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:2px 4px 2px 10px;font-size:12.5px}
 .rp-chip button{border:0;background:none;color:var(--ink-3);cursor:pointer;padding:0 4px}
 .rp-kbd{font-size:11px;color:var(--ink-3);white-space:nowrap}.rp-kbd b{border:1px solid var(--line);border-radius:3px;padding:0 4px;font-weight:500;color:var(--ink-2)}
+/* main tabs: hover a tab to pick its sub-tab (Estimate / Bid item setup / Resources, …) */
+.eh-tg{position:relative;display:flex;align-items:flex-end}
+.eh-tabs .eh-tg>button{border:0;background:none;padding:9px 16px 10px;font-family:"Montserrat",system-ui,sans-serif;font-size:14.5px;font-weight:600;color:var(--ink-3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.eh-tabs .eh-tg>button:hover,.eh-tg:hover>button{color:var(--ink)}.eh-tabs .eh-tg>button.on{color:var(--ink);border-bottom-color:var(--accent)}
+html.ehc .eh-tabs .eh-tg>button{padding-top:5px;padding-bottom:7px}
+.eh-caret{font-style:normal;font-size:10px;margin-left:5px;color:var(--ink-3)}
+.eh-sub-on{font-size:12px;font-weight:500;color:var(--ink-2);font-family:inherit}
+.eh-dd{position:absolute;top:100%;left:4px;z-index:40;display:none;flex-direction:column;min-width:200px;padding:5px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.eh-tg:hover .eh-dd,.eh-tg:focus-within .eh-dd{display:flex}
+.eh-dd button{text-align:left;background:none;border:0;border-radius:6px;padding:7px 10px;font:inherit;font-size:13.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.eh-dd button:hover{background:var(--surface-2);color:var(--ink)}.eh-dd button.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
+/* list: an open bid item is dark green; its activities sit indented under it in lighter, alternating greens */
+html.ebc .eb.focus table.eo tr.eo-item.open td{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}
+html.ebc .eb.focus table.eo tr.eo-item.open .eo-dt{font-weight:600}
+html.ebc .eb.focus table.eo tr.eo-act td{background:color-mix(in srgb,var(--accent) 9%,var(--surface));border-bottom-color:transparent}
+html.ebc .eb.focus table.eo tr.eo-act.odd td{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+html.ebc .eb.focus table.eo tr.eo-act td.eo-code{padding-left:26px!important;position:relative}
+html.ebc .eb.focus table.eo tr.eo-act td.eo-code::before{content:'';position:absolute;left:14px;top:0;bottom:0;border-left:2px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+html.ebc .eb.focus table.eo tr.eo-act.last td.eo-code::before{bottom:50%}
+html.ebc .eb.focus table.eo tr.eo-act td.eo-code::after{content:'';position:absolute;left:14px;top:50%;width:8px;border-top:2px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+html.ebc .eb.focus table.eo tr.eo-act td.eo-dc .eo-dt{padding-left:10px}
+html.ebc .eb.focus table.eo tr.eo-act td.eo-dc .eo-d{left:10px}
+html.ebc .eb.focus table.eo tr.eo-act.last td{border-bottom:1px solid var(--line)}
+html.ebc .eb.focus table.eo tr.eo-act.sel td{background:color-mix(in srgb,var(--accent) 30%,var(--surface))}
+html.ebc .eb.focus table.eo tr.eo-act.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+html.ebc .eb.focus table.eo tr.eo-act .eo-grip{display:none}
+html.ebc .eb.focus table.eo tr.eo-act .eo-c:not(:focus){background:transparent!important;border-color:transparent!important}
