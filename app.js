@@ -319,7 +319,7 @@ const sentYear=b=>+(String(sentOn(b)||b.submitted_date||b.due_date||'').slice(0,
 const yearOf=b=>+(String(b.due_date||b.submitted_date||'').slice(0,4))||new Date(b.created_at||Date.now()).getFullYear();
 const lastTouch=b=>(b.follow_ups||[]).map(f=>f.date).filter(Boolean).sort().pop()||b.submitted_date||'';
 const needsFollowUp=b=>isPending(b)&&(!lastTouch(b)||daysUntil(lastTouch(b))<=-7);
-const quotesFor=id=>S.quotes.filter(q=>q.bid_id===id&&!qIsPlug(q));const qIsPlug=q=>!!(q&&q.meta&&q.meta.plug);
+const quotesFor=id=>S.quotes.filter(q=>q.bid_id===id&&!qIsPlug(q)&&!(q.meta&&q.meta.copyOf));const qIsPlug=q=>!!(q&&q.meta&&q.meta.plug);
 const filesFor=id=>S.bid_files.filter(f=>f.bid_id===id).sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''));
 const openQuotes=b=>quotesFor(b.id).filter(q=>q.status==='Requested');
 const lib=()=>S.settings.scope_library&&Array.isArray(S.settings.scope_library.scopes)?S.settings.scope_library:DEFAULT_LIB;

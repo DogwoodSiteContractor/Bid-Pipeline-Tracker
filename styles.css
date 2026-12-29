@@ -4647,3 +4647,4 @@ html.qf-lock .qf-side{height:100%}
 html.qf-lock .qf-mainc{height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
 @media (max-width:900px){.qf-layout{grid-template-columns:1fr}}
 .qp-f b{font-size:14.5px}.qp-cnt{font-size:12px;color:var(--ink-3)}
+.qp-more{margin-top:4px}.qp-morel{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
