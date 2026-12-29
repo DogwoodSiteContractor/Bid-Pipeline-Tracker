@@ -7656,10 +7656,10 @@ function estCtxMenu(d){const c=S.est&&S.est.ctx;if(!c)return '';const ro=EC().ro
   const del=c.arm?it('del','Click again to delete','danger-t arm'):it('del','Delete…','danger-t');
   const items=c.t==='sec'?[it('additem','+ Bid item'),it('dup','Duplicate section'),it('up','Move up'),it('down','Move down'),admin?it('tpl','Save as section template'):'',del]
     :c.t==='item'&&c.mv?[`<div class="eo-ctx-h">Move to section</div>`,...d.sections.map(s=>{const cur=(d.items.find(i=>i.id===c.id)||{}).sec===s.id;return `<button data-act="eo-mvsec" data-v="${s.id}"${cur?' disabled':''}>${esc((s.code?s.code+' · ':'')+(s.name||'Untitled section'))}${cur?' <span class="dim small">(here now)</span>':''}</button>`}),`<button data-act="eo-mvback">‹ Back</button>`]
-    :ro?[mathB]:c.t==='item'?[mathB,it('addact','+ New activity (not from the codebook)'),it('addactcb','+ Activity from the codebook…'),it('dup','Duplicate'),it('up','Move up'),it('down','Move down'),d.sections.length>1?`<button data-act="eo-mvopen">Move to another section ›</button>`:'',it('alt',(()=>{const x=d.items.find(i=>i.id===c.id);return x&&x.alt?'Not an alternate':'Make it an alternate'})()),admin?it('tocb','Save to bid item codebook'):'',del]
+    :ro?[mathB]:c.t==='item'?[mathB,it('addact','+ New activity (not from the codebook)'),it('addactcb','+ Activity from the codebook…'),`<div class="eo-ctx-sub">${it('dup','Duplicate <span class="eo-ctx-ar">›</span>')}<div class="eo-fly${c.x>window.innerWidth-520?' left':''}"><div class="eo-ctx-h">Duplicate into</div>${d.sections.map(s=>{const cur=(d.items.find(i=>i.id===c.id)||{}).sec===s.id;return `<button data-act="eo-dupto" data-v="${s.id}">${esc((s.code?s.code+' · ':'')+(s.name||'Untitled section'))}${cur?' <span class="dim small">(this section)</span>':''}</button>`}).join('')}<button data-act="eo-dupto" data-v="__new">+ New section…</button></div></div>`,it('up','Move up'),it('down','Move down'),d.sections.length>1?`<button data-act="eo-mvopen">Move to another section ›</button>`:'',it('alt',(()=>{const x=d.items.find(i=>i.id===c.id);return x&&x.alt?'Not an alternate':'Make it an alternate'})()),admin?it('tocb','Save to bid item codebook'):'',del]
     :[mathB,it('dup','Duplicate'),it('up','Move up'),it('down','Move down'),admin?it('tocb','Save to activity codebook'):'',del];
   const n=items.filter(Boolean).length,h=n*38+14,top=Math.max(8,c.y+h>window.innerHeight-8?Math.min(c.y-h,window.innerHeight-8-h):c.y);
-  return `<div class="eo-ctx" id="eo-ctx" style="left:${Math.min(c.x,window.innerWidth-230)}px;top:${top}px;max-height:${window.innerHeight-16}px;overflow:auto">${items.join('')}</div>`}
+  return `<div class="eo-ctx" id="eo-ctx" style="left:${Math.min(c.x,window.innerWidth-230)}px;top:${top}px;max-height:${window.innerHeight-16}px;overflow:${h<window.innerHeight-16?'visible':'auto'}">${items.join('')}</div>`}
 function estFind(d,t,id){if(t==='sec'){const k=d.sections.findIndex(s=>s.id===id);return k<0?null:{k,o:d.sections[k]}}
   if(t==='item'){const i=d.items.findIndex(x=>x.id===id);return i<0?null:{i,o:d.items[i]}}
   for(let i=0;i<d.items.length;i++){const j=d.items[i].acts.findIndex(a=>a.id===id);if(j>=0)return {i,j,o:d.items[i].acts[j],it:d.items[i]}}return null}
@@ -7849,6 +7849,11 @@ document.addEventListener('click',e=>{
     case 'eo-cm':{const c=E.ctx;if(!c)break;if(t.dataset.op==='del'){const f=estFind(E.data,c.t,c.id);const big=c.t==='sec'?itemsOf(E.data,c.id).length:c.t==='item'?f?.o.acts.length:f?.o.res.length;if(big&&!c.arm){c.arm=true;render();break}}
       E.ctx=null;estOp(t.dataset.op,c.t,c.id);break}
     case 'eo-mvopen':if(E.ctx){E.ctx.mv=true;render()}break;
+    case 'eo-dupto':{const c=E.ctx;if(!c)break;E.ctx=null;const d=E.data;const f=estFind(d,'item',c.id);if(!f)break;let to=t.dataset.v;
+      if(to==='__new'){const nm=(prompt('Name for the new section','New section')||'').trim();if(!nm){render();break}const k=d.sections.findIndex(x=>x.id===f.o.sec);const ns=estAddSection(d,{name:nm},[],k);to=ns.id}
+      const cp=clone(f.o);cp.id=newId();cp.acts.forEach(a=>{a.id=newId();a.res.forEach(r=>r.id=newId())});d.items.splice(f.i+1,0,cp);
+      if(to!==f.o.sec)estMoveItem(d,cp.id,to);else cp.code=estNextItemCode(d,cp.sec);const so=estOpenSet();so.add(to);estOpenSave();E.sel={t:'item',id:cp.id};estTouch();render();
+      const sec=secOf(d,to);toast(`Copied “${f.o.desc||'bid item'}” into ${sec?(sec.code?sec.code+' ':'')+sec.name:'the section'}`);break}
     case 'eo-mvback':if(E.ctx){E.ctx.mv=false;render()}break;
     case 'eo-mvsec':{const c=E.ctx;if(!c)break;E.ctx=null;const sec=secOf(E.data,t.dataset.v);if(estMoveItem(E.data,c.id,t.dataset.v)){estTouch();toast(`Moved to ${sec.name||'section'}`)}render();break}
     case 'eo-dropblank':{const d=E.data;const n=d.items.length;d.items=d.items.filter(i=>i.alt||!(i.qty==null||i.qty===''));toast(`Removed ${n-d.items.length} bid item${n-d.items.length===1?'':'s'}`);estTouch();render();break}

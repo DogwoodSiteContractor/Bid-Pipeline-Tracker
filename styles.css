@@ -4907,3 +4907,14 @@ html.ebc .eb-hb .eb-actbox .est-act-h{flex-wrap:wrap;row-gap:6px}
 html.ebc .eb-hb .eb-actbox .est-act-h .est-adesc{min-width:140px}
 html.ebc .eb-hb .eb-actbox .est-prod{margin-top:0}
 .ef-tied{cursor:default;padding-left:14px}
+/* right-click menu: Duplicate › flyout with sections */
+.eo-ctx-sub{position:relative;display:flex;flex-direction:column}
+.eo-ctx-sub>button{display:flex;justify-content:space-between;align-items:center}
+.eo-ctx-ar{color:var(--ink-3);margin-left:16px}
+.eo-fly{position:absolute;left:100%;top:-6px;margin-left:4px;display:none;flex-direction:column;min-width:240px;max-height:60vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:6px;z-index:2}
+.eo-fly.left{left:auto;right:100%;margin:0 4px 0 0}
+.eo-ctx-sub:hover>.eo-fly,.eo-ctx-sub:focus-within>.eo-fly{display:flex}
+.eo-ctx-sub:hover>button{background:var(--surface-2)}
+.eo-fly::before{content:'';position:absolute;top:0;bottom:0;left:-8px;width:8px}
+.eo-fly.left::before{left:auto;right:-8px}
+.eo-fly button:last-child{color:var(--accent);border-top:1px solid var(--line);border-radius:0 0 7px 7px;margin-top:4px}
