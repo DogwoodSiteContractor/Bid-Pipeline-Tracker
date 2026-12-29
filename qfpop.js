@@ -17,7 +17,7 @@ const qfTrades=()=>[...new Set(S.vendors.map(v=>String(v.trade||'').trim()).filt
 const qfScopes=()=>[...new Set(S.vendors.flatMap(v=>vendorScopes(v)).map(s=>String(s).trim()).filter(Boolean))].sort();
 // the rule a folder uses: saved override, or the automatic one
 function qfRule(folder){const o=qfRulesAll()[qfKey(folder)];if(o&&(o.trades||o.scopes))return {trades:o.trades||[],scopes:o.scopes||[],saved:true};
-  const k=String(folder||'').toLowerCase().trim();const trades=qfTrades().filter(t=>qfSame(t,folder));
+  const k=String(folder||'').toLowerCase().trim();const trades=qfTrades().filter(t=>qfSame(t,folder)&&!/^(other|misc)/i.test(t));
   const al=QF_ALIAS[k]||Object.entries(QF_ALIAS).find(([a])=>qfSame(a,folder))?.[1]||[];
   const scopes=qfScopes().filter(s=>qfSame(s,folder)||al.some(a=>qfSame(a,s)));
   return {trades,scopes,saved:false}}
@@ -38,9 +38,9 @@ function qfPopPlan(only){const E=S.est,d=E.data;const all=qfNames();const withLi
   const stray=only?[]:all.filter(f=>!qfLinesIn(d,f)).flatMap(f=>qQuotes(E.bidId,f).filter(q=>q.vendor_id&&!(q.lines||[]).some(l=>num(l.price))).map(q=>{const v=vendorOf(q.vendor_id);if(!v)return null;
     const to=withLines.filter(g=>qfFits(v,g,withLines,tf)&&!qQuotes(E.bidId,g).some(x=>x.vendor_id===v.id));return {q,v,from:f,to}}).filter(Boolean));
   return {plan,stray,skipped:only?[]:all.filter(f=>!qfLinesIn(d,f))}}
-function qfPopOpen(only){const P=qfPopPlan(only);const off={};P.plan.forEach(p=>p.add.forEach(o=>{if(o.v.active===false)off[p.f+'|'+o.v.id]=1}));M={kind:'qfpop',only,P,off,moveStray:true};showModal()}
+function qfPopOpen(only){const P=qfPopPlan(only);const off={};P.plan.forEach(p=>{const pref=p.add.some(o=>o.v.preferred);p.add.forEach(o=>{if(o.v.active===false||(pref&&!o.v.preferred))off[p.f+'|'+o.v.id]=1})});M={kind:'qfpop',only,P,off,moveStray:true};showModal()}
 function qfPopModal(){const x=M;const P=x.P;const mv=new Set(x.moveStray?P.stray.flatMap(s=>s.to.map(f=>f+'|'+s.v.id)):[]);const n=P.plan.reduce((s,p)=>s+p.add.filter(o=>!x.off[p.f+'|'+o.v.id]&&!mv.has(p.f+'|'+o.v.id)).length,0);const nl=P.plan.reduce((s,p)=>s+p.newLines,0);const ns=x.moveStray?P.stray.filter(s=>s.to.length).length:0;
-  const row=p=>`<div class="qp-row"><div class="qp-f"><b>${esc(p.f)}</b><span class="small dim">${p.lines} line${p.lines===1?'':'s'}${p.newLines?` (+${p.newLines} new)`:''}</span><button class="linkbtn small" data-qp="rule" data-v="${esc(p.f)}">Who quotes this?</button>${p.add.length>3?`<span class="small"><button class="linkbtn small" data-qp="all" data-v="${esc(p.f)}">All</button> · <button class="linkbtn small" data-qp="none" data-v="${esc(p.f)}">None</button>${p.add.some(o=>o.v.preferred)?` · <button class="linkbtn small" data-qp="pref" data-v="${esc(p.f)}">★ only</button>`:''}</span>`:''}</div>
+  const row=p=>`<div class="qp-row"><div class="qp-f"><b>${esc(p.f)}</b><span class="small dim">${p.lines} line${p.lines===1?'':'s'}${p.newLines?` (+${p.newLines} new)`:''}</span>${p.add.length?`<span class="qp-cnt">${p.add.filter(o=>!x.off[p.f+'|'+o.v.id]).length} of ${p.add.length} ticked</span>`:''}<button class="linkbtn small" data-qp="rule" data-v="${esc(p.f)}">Who quotes this?</button>${p.add.length>3?`<span class="small"><button class="linkbtn small" data-qp="all" data-v="${esc(p.f)}">All</button> · <button class="linkbtn small" data-qp="none" data-v="${esc(p.f)}">None</button>${p.add.some(o=>o.v.preferred)?` · <button class="linkbtn small" data-qp="pref" data-v="${esc(p.f)}">★ only</button>`:''}</span>`:''}</div>
     <div>${p.add.length?p.add.map(o=>{const k=p.f+'|'+o.v.id;const on=!x.off[k];return `<label class="qp-chip${on?' on':''}" title="${esc(o.why)}"><input type="checkbox" data-qpk="${esc(k)}"${on?' checked':''}> ${esc(o.v.company)}${o.v.preferred?' ★':''}</label>`}).join(''):`<span class="small dim">${p.have.length?'Nothing new — already has its vendors.':'No vendors match. Click “Who quotes this?” to set it.'}</span>`}
       ${p.add.length?`<div class="qp-why small dim">${esc([...new Set(p.add.map(o=>o.why.replace(/ · quotes .*/,'')))].slice(0,3).join(' · '))}${p.add.some(o=>/quotes/.test(o.why))?` · quotes ${esc(p.rule.scopes.join(', '))}`:''}</div>`:''}
       ${p.have.length?`<div class="small dim">Already here: ${esc(p.have.join(', '))}</div>`:''}</div></div>`;
@@ -93,15 +93,23 @@ function qfAutoApply(d,names){if(qfAutoApply.busy)return;qfAutoApply.busy=1;try{
   names.forEach(f=>{if(!((d.pkgs||{})[f]?.rows||[]).length)return;const C=qCalc(d,f,idx);if(C.cols.length&&qPending(C))n+=qApply(f,false,true)||0});
   if(n)S.est._autoN=(S.est._autoN||0)+n}finally{qfAutoApply.busy=0}}
 function qfSide(d,b,names,pk,idx,ro,pkgSugg){if(!names.length)return '';const st=names.map(n=>({n,s:qfStatus(d,n,idx)}));
-  const ord={pend:0,need:1,novend:2,ok:3,est:4,empty:5};
-  const live=st.filter(o=>o.s.k!=='empty').sort((a,c)=>ord[a.s.k]-ord[c.s.k]||a.n.localeCompare(c.n));const empty=st.filter(o=>o.s.k==='empty').sort((a,c)=>a.n.localeCompare(c.n));
-  const item=o=>{const qs=qQuotes(b.id,o.n);const rows=((d.pkgs||{})[o.n]?.rows||[]).length;
-    return `<button class="qf-si${o.n===pk?' on':''} st-${o.s.k}" data-act="qf-pkg" data-v="${esc(o.n)}" data-qfctx="${esc(o.n)}"><span class="qf-sn">${esc(o.n)}</span><span class="qf-ss"><i></i>${esc(o.s.t)}</span><span class="qf-sm">${rows} line${rows===1?'':'s'} · ${qs.length} vendor${qs.length===1?'':'s'}</span></button>`};
-  const open=S.est.qEmptyOpen||empty.some(o=>o.n===pk);
-  return `<aside class="qf-side">${live.map(item).join('')||'<div class="dim small" style="padding:8px">No folders with lines yet.</div>'}
-    ${empty.length?`<details class="qf-sempty"${open?' open':''}><summary data-qf-emptytog>Empty folders (${empty.length})</summary>${empty.map(item).join('')}</details>`:''}
-    ${ro?'':`<div class="qf-snew"><input class="field sm" id="qf-newpkg" list="qf-pkgsugg" placeholder="New folder…"><datalist id="qf-pkgsugg">${pkgSugg.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><button class="btn sm" data-act="qf-newpkg">Add</button></div>`}
-    ${ro?'':`<label class="qf-sauto" title="Every price you enter or pick goes straight into the estimate, in every folder of this estimate"><input type="checkbox" data-qfauto${d.qAuto?' checked':''}> Apply automatically</label>`}</aside>`}
+  const by=a=>(x,y)=>x.n.localeCompare(y.n);
+  const grp=[['Needs attention',st.filter(o=>['pend','need'].includes(o.s.k))],['No vendors yet',st.filter(o=>o.s.k==='novend')],['Done',st.filter(o=>['ok','est'].includes(o.s.k))]];
+  const empty=st.filter(o=>o.s.k==='empty').sort(by());
+  const item=o=>{const qs=qQuotes(b.id,o.n);const rows=((d.pkgs||{})[o.n]?.rows||[]).length;const C=o.s.C;const amt=C?C.sel:0;
+    return `<button class="qf-si${o.n===pk?' on':''} st-${o.s.k}" data-act="qf-pkg" data-v="${esc(o.n)}" data-qfctx="${esc(o.n)}"><span class="qf-sr"><span class="qf-sn">${esc(o.n)}</span>${amt>0?`<span class="qf-sa num">${money(amt)}</span>`:''}</span><span class="qf-sr"><span class="qf-sm">${rows} line${rows===1?'':'s'} · ${qs.length} vendor${qs.length===1?'':'s'}</span><span class="qf-ss">${esc(o.s.t)}</span></span></button>`};
+  const open=S.est.qEmptyOpen||empty.some(o=>o.n===pk);const live=st.length-empty.length;
+  return `<aside class="qf-side"><div class="qf-shead"><b>Folders</b><span>${live}${empty.length?` <span class="dim">+ ${empty.length} empty</span>`:''}</span></div>
+    <div class="qf-slist" id="qf-slist" data-keepscroll>${grp.filter(g=>g[1].length).map(([t,L])=>`<div class="qf-sg">${esc(t)} <span>${L.length}</span></div>${L.sort(by()).map(item).join('')}`).join('')||'<div class="dim small" style="padding:10px">No folders with lines yet.</div>'}
+    ${empty.length?`<details class="qf-sempty"${open?' open':''}><summary data-qf-emptytog>Empty folders <span>${empty.length}</span></summary>${empty.map(item).join('')}</details>`:''}</div>
+    ${ro?'':`<div class="qf-sfoot"><div class="qf-snew"><input class="field sm" id="qf-newpkg" list="qf-pkgsugg" placeholder="New folder…"><datalist id="qf-pkgsugg">${pkgSugg.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><button class="btn sm" data-act="qf-newpkg">Add</button></div>
+    <label class="qf-sauto" title="Every price you enter or pick goes straight into the estimate, in every folder of this estimate"><input type="checkbox" data-qfauto${d.qAuto?' checked':''}> Apply prices automatically</label></div>`}</aside>`}
+/* lock the page on the Quotes tab: the folder list and the quote sheet each scroll on their own */
+function qfLockSync(){const g=document.querySelector('#main .qf-layout');const on=!!g&&window.innerWidth>900;const H=document.documentElement;
+  if(on&&!H.classList.contains('qf-lock'))window.scrollTo(0,0);H.classList.toggle('qf-lock',on);
+  if(on){const z=parseFloat(getComputedStyle(H).getPropertyValue('--z'))||1;g.style.setProperty('--qftop',(g.getBoundingClientRect().top/z)+'px')}}
+new MutationObserver(()=>qfLockSync()).observe(document.getElementById('main')||document.body,{childList:true});
+addEventListener('resize',qfLockSync);
 function qfBar(d,C,pk,names,idx){const pend=C.cols.length?qPending(C):0;
   const others=names.filter(n=>n!==pk&&((d.pkgs||{})[n]?.rows||[]).length).map(n=>{const c=qCalc(d,n,idx);return c.cols.length?qPending(c):0}).reduce((a,x)=>a+x,0);
   if(d.qAuto){const n=S.est._autoN;S.est._autoN=0;return `<div class="qf-abar auto"><span>⚡ Applying automatically${n?` — just updated ${n} price${n===1?'':'s'}`:''}. Every price you pick goes straight into the estimate.</span><button class="linkbtn" data-qfauto-off>Turn off</button></div>`}
