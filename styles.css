@@ -4592,3 +4592,18 @@ html.pr-lock .pr-prev{position:relative;top:auto;max-height:none;height:100%;min
 .pm-sig{margin-top:4px}.pm-sigprev{margin-top:4px;padding:8px 12px;border:1px dashed var(--line);border-radius:7px;background:#fff;color:#222;font:13px/1.45 Arial,sans-serif;max-height:160px;overflow:auto}
 .plib-sets{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.plib-set{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.plib-set.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .pe-setrow{display:flex;gap:10px;align-items:center;margin:2px 0 8px}.pe-setrow label{display:flex;gap:8px;align-items:center}.pe-setrow .field{width:auto;min-width:180px}
+/* populate preview + folder rules */
+.qp-row{display:grid;grid-template-columns:200px 1fr;gap:14px;padding:12px 0;border-bottom:1px solid var(--line,#e5e7eb)}
+.qp-f{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.qp-chip{display:inline-flex;align-items:center;gap:5px;margin:0 6px 6px 0;padding:4px 10px;border:1px solid var(--line,#d1d5db);border-radius:999px;font-size:13px;cursor:pointer;opacity:.55}
+.qp-chip.on{opacity:1;background:#eef6ee;border-color:#9cc59c}
+.qp-chip input{margin:0}
+.qp-why{margin-top:2px}
+.qp-stray{margin-top:14px;padding:10px 12px;border-radius:8px;background:#fff7e8;border:1px solid #f0d49a}
+.qp-st{display:flex;gap:8px;align-items:center;margin-bottom:4px}
+.qr-t{width:100%;border-collapse:collapse}.qr-t th,.qr-t td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line,#e5e7eb)}
+.qr-t tr.qr-focus td{background:#fff7e8}
+.qr-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.qr-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;background:#eef2f7;font-size:12.5px}
+.qr-chip button{border:0;background:none;cursor:pointer;color:#888;padding:0 2px}
+.qr-add{font-size:12.5px;padding:2px 4px;max-width:120px}
