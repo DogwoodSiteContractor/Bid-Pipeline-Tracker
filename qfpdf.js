@@ -10,8 +10,8 @@ function qpdfModal(){const {C,cols,j,c}=qpdfCur();if(!c)return mhead('Quote','')
   const rows=C.rows.map((r,i)=>r.missing?'':`<tr${C.low[i]===ci&&C.cols.length>1?' class="qd-low"':''}><td>${esc(r.desc)}</td><td class="r dim small">${qtyFmt(r.q)} ${esc(r.unit)}</td><td class="r"><input class="field num" data-qp="${c.q.id}|${esc(r.rk)}" data-qdn="${i}" inputmode="decimal" value="${c.cells[i].p??''}" placeholder="—"${ro||c.lump?' disabled':''}></td><td class="r small dim" data-qdx="${i}">${c.cells[i].ext!=null?money(c.cells[i].ext):''}</td></tr>`).join('');
   const nav=(k,lbl)=>{const o=cols[j+k];return o?`<button class="btn sm" data-qd="go" data-q="${o.q.id}">${k<0?'‹ ':''}${esc(o.v?.company||'Vendor')}${k>0?' ›':''}</button>`:''};
   const X=M.pick;
-  const right=X?qpdfPicker(X):pdf?`<div class="qd-ph"><span title="${esc(pdf.name)}">📄 ${esc(pdf.name)}</span><span class="qd-pa">${M.url?`<a class="linkbtn" href="${M.url}" target="_blank" rel="noopener">Open in a new tab</a>`:''}${ro?'':'<button class="linkbtn" data-qd="pick">Change</button><button class="linkbtn" data-qd="unlink">Unlink</button>'}</span></div>
-      ${M.err?`<div class="notice bad small">${esc(M.err)}</div>`:M.url?`<iframe class="qd-frame" src="${M.url}#view=FitH" title="Quote PDF"></iframe>`:'<div class="qd-wait">Loading the PDF…</div>'}`
+  const right=X?qpdfPicker(X):pdf?`<div class="qd-ph"><span title="${esc(pdf.name)}">📄 ${esc(pdf.name)}</span><span class="qd-pa">${M.url?`<button class="linkbtn" data-qd="tab">Open in a new tab</button>`:''}${ro?'':'<button class="linkbtn" data-qd="pick">Change</button><button class="linkbtn" data-qd="unlink">Unlink</button>'}</span></div>
+      ${M.err?`<div class="notice bad small">${esc(M.err)}</div>`:M.url?`<div class="qd-tools"><button class="btn sm" data-qd="zo" aria-label="Zoom out">−</button><span data-qdz>${Math.round((QPDF.zoom||1)*100)}%</span><button class="btn sm" data-qd="zi" aria-label="Zoom in">+</button><button class="btn sm ghost" data-qd="zf">Fit width</button></div><div class="qd-frame" id="qd-host"></div>`:'<div class="qd-wait">Loading the PDF…</div>'}`
     :`<div class="qd-none"><b>No quote PDF linked for ${esc(c.v?.company||'this vendor')}</b><p class="small dim">Pick it from the bid’s SharePoint project folder. You only do this once: every folder this vendor is in will show it.</p>${ro?'':'<button class="btn primary" data-qd="pick">Find it in SharePoint</button>'}</div>`;
   return `<div class="mhead"><div><h2>${esc(M.pkg)} · ${esc(c.v?.company||'Vendor')}</h2><p>${pill(c.q.status,QUOTE_CLS[c.q.status])} ${cols.length>1?`Vendor ${j+1} of ${cols.length}`:''}</p></div><div class="qd-nav">${nav(-1)}${nav(1)}</div><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="qd"><div class="qd-l">${c.lump?`<div class="notice small">This vendor gave a lump sum. Enter it on the quote sheet.</div>`:''}<table class="qd-t"><thead><tr><th>Line</th><th class="r">Qty</th><th class="r">Unit $</th><th class="r">Ext.</th></tr></thead><tbody>${rows}
@@ -62,3 +62,23 @@ document.addEventListener('input',e=>{const t=e.target;if(!M||M.kind!=='qfpdf'||
     m.querySelectorAll('[data-qdx]').forEach(el=>{const i=+el.dataset.qdx;el.textContent=c.cells[i].ext!=null?money(c.cells[i].ext):''});const tt=m.querySelector('[data-qdt]');if(tt)tt.textContent=money(c.total)},0)});
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||!M||M.kind!=='qfpdf'||t.dataset.qdn==null)return;e.preventDefault();e.stopPropagation();
   const n=document.querySelector(`#modal [data-qdn="${+t.dataset.qdn+1}"]`)||document.querySelector('#modal [data-qm$="|extra"]');if(n){n.focus();n.select&&n.select()}},true);
+
+/* PDF drawing with pdf.js (the browser's own viewer is often blocked inside the app) */
+QPDF.views={};QPDF.zoom=1;
+function qpdfLib(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);if(QPDF.libP)return QPDF.libP;
+  QPDF.libP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload=()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';ok(window.pdfjsLib)};s.onerror=()=>{QPDF.libP=null;no(new Error('Could not load the PDF viewer.'))};document.head.appendChild(s)});return QPDF.libP}
+async function qpdfDraw(url,host){let V=QPDF.views[url];
+  if(!V){V=QPDF.views[url]={el:document.createElement('div'),top:0,z:null};V.el.className='qd-pages';
+    try{const lib=await qpdfLib();V.doc=await lib.getDocument(url).promise}catch(e){V.el.innerHTML=`<div class="notice bad small" style="margin:12px">${esc(errMsg(e))}</div>`;delete QPDF.views[url];host.appendChild(V.el);return}}
+  host.appendChild(V.el);const w=Math.max(300,host.clientWidth-28);
+  if(V.z!==QPDF.zoom||V.w!==w){V.z=QPDF.zoom;V.w=w;const tok=V.tok=Math.random();V.el.innerHTML='';const dpr=window.devicePixelRatio||1;
+    for(let i=1;i<=V.doc.numPages;i++){const pg=await V.doc.getPage(i);if(V.tok!==tok)return;const base=pg.getViewport({scale:1});const sc=w/base.width*QPDF.zoom;const vp=pg.getViewport({scale:sc*dpr});
+      const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.width=(vp.width/dpr)+'px';c.style.height=(vp.height/dpr)+'px';V.el.appendChild(c);
+      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}
+  host.scrollTop=V.top||0;host.onscroll=()=>{V.top=host.scrollTop}}
+// after the pop-up draws, put the PDF pages back in
+new MutationObserver(()=>{const h=document.getElementById('qd-host');if(h&&!h.firstChild&&M&&M.kind==='qfpdf'&&M.url)qpdfDraw(M.url,h)}).observe(document.getElementById('modal')||document.body,{childList:true,subtree:true});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-qd]');if(!t||!M||M.kind!=='qfpdf')return;const a=t.dataset.qd;
+  if(a==='zi'||a==='zo'||a==='zf'){QPDF.zoom=a==='zf'?1:Math.min(3,Math.max(.5,+(QPDF.zoom+(a==='zi'?.25:-.25)).toFixed(2)));const z=document.querySelector('[data-qdz]');if(z)z.textContent=Math.round(QPDF.zoom*100)+'%';const h=document.getElementById('qd-host');if(h&&M.url)qpdfDraw(M.url,h)}
+  else if(a==='tab'&&M.url){const w=window.open(M.url,'_blank');if(!w)toast('Your browser blocked the new tab.')}});

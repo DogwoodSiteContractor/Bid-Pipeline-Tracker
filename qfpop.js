@@ -108,9 +108,19 @@ function qfSide(d,b,names,pk,idx,ro,pkgSugg){if(!names.length)return '';const st
     ${ro?'':`<div class="qf-sfoot"><div class="qf-snew"><input class="field sm" id="qf-newpkg" list="qf-pkgsugg" placeholder="New folder…"><datalist id="qf-pkgsugg">${pkgSugg.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><button class="btn sm" data-act="qf-newpkg">Add</button></div>
     <label class="qf-sauto" title="Every price you enter or pick goes straight into the estimate, in every folder of this estimate"><input type="checkbox" data-qfauto${d.qAuto?' checked':''}> Apply prices automatically</label></div>`}</aside>`}
 /* lock the page on the Quotes tab: the folder list and the quote sheet each scroll on their own */
+// pinned totals: in the locked layout the table's footer rows move into their own strip below the scrolling lines, with matching column widths
+function qfFootSync(){const sc=document.querySelector('#main .qf-panel>.qf-scroll');if(!sc)return;const tb=sc.querySelector('table.qf-grid');const on=document.documentElement.classList.contains('qf-lock');
+  let fw=sc.parentElement.querySelector(':scope>.qf-footwrap');
+  if(!on){if(fw){const tf=fw.querySelector('tfoot');if(tf)tb.appendChild(tf);fw.remove()}return}
+  const tf=tb.querySelector('tfoot')||(fw&&fw.querySelector('tfoot'));if(!tf)return;
+  const ths=[...tb.tHead.rows[0].cells].map(c=>c.getBoundingClientRect().width);
+  if(!fw){fw=document.createElement('div');fw.className='qf-footwrap';sc.after(fw)}
+  let ft=fw.querySelector('table');if(!ft){ft=document.createElement('table');ft.className='qf-grid';fw.appendChild(ft)}
+  const ae=document.activeElement;const had=ae&&tf.contains(ae)?{el:ae,s:ae.selectionStart,e:ae.selectionEnd}:null;ft.innerHTML='';const cg=document.createElement('colgroup');ths.forEach(w=>{const c=document.createElement('col');c.style.width=w+'px';cg.appendChild(c)});ft.appendChild(cg);ft.appendChild(tf);ft.style.width=tb.getBoundingClientRect().width+'px';if(had){had.el.focus({preventScroll:true});try{had.el.setSelectionRange(had.s,had.e)}catch(e){}}
+  fw.scrollLeft=sc.scrollLeft;sc.onscroll=()=>{fw.scrollLeft=sc.scrollLeft}}
 function qfLockSync(){const g=document.querySelector('#main .qf-layout');const on=!!g&&window.innerWidth>900;const H=document.documentElement;
   if(on&&!H.classList.contains('qf-lock'))window.scrollTo(0,0);H.classList.toggle('qf-lock',on);
-  if(on){const z=parseFloat(getComputedStyle(H).getPropertyValue('--z'))||1;g.style.setProperty('--qftop',(g.getBoundingClientRect().top/z)+'px')}}
+  if(on){const z=parseFloat(getComputedStyle(H).getPropertyValue('--z'))||1;g.style.setProperty('--qftop',(g.getBoundingClientRect().top/z)+'px')}qfFootSync()}
 new MutationObserver(()=>qfLockSync()).observe(document.getElementById('main')||document.body,{childList:true});
 addEventListener('resize',qfLockSync);
 function qfBar(d,C,pk,names,idx){const pend=C.cols.length?qPending(C):0;
