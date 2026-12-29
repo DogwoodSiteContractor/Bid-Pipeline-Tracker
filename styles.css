@@ -4878,19 +4878,25 @@ html.ehc .eh-tabs .eh-tg>button{padding-top:5px;padding-bottom:7px}
 .eh-tg:hover .eh-dd,.eh-tg:focus-within .eh-dd{display:flex}
 .eh-dd button{text-align:left;background:none;border:0;border-radius:6px;padding:7px 10px;font:inherit;font-size:13.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
 .eh-dd button:hover{background:var(--surface-2);color:var(--ink)}.eh-dd button.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
-/* list: an open bid item is dark green; its activities sit indented under it in lighter, alternating greens */
-html.ebc .eb.focus table.eo tr.eo-item.open td{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}
+/* list: an open bid item is a green band; its activities hang under it, indented, each with a green bar (alternating shades) */
+html.ebc .eb.focus table.eo tr.eo-item.open td{background:color-mix(in srgb,var(--accent) 20%,var(--surface))}
 html.ebc .eb.focus table.eo tr.eo-item.open .eo-dt{font-weight:600}
-html.ebc .eb.focus table.eo tr.eo-act td{background:color-mix(in srgb,var(--accent) 9%,var(--surface));border-bottom-color:transparent}
-html.ebc .eb.focus table.eo tr.eo-act.odd td{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
-html.ebc .eb.focus table.eo tr.eo-act td.eo-code{padding-left:26px!important;position:relative}
-html.ebc .eb.focus table.eo tr.eo-act td.eo-code::before{content:'';position:absolute;left:14px;top:0;bottom:0;border-left:2px solid color-mix(in srgb,var(--accent) 45%,transparent)}
-html.ebc .eb.focus table.eo tr.eo-act.last td.eo-code::before{bottom:50%}
-html.ebc .eb.focus table.eo tr.eo-act td.eo-code::after{content:'';position:absolute;left:14px;top:50%;width:8px;border-top:2px solid color-mix(in srgb,var(--accent) 45%,transparent)}
-html.ebc .eb.focus table.eo tr.eo-act td.eo-dc .eo-dt{padding-left:10px}
-html.ebc .eb.focus table.eo tr.eo-act td.eo-dc .eo-d{left:10px}
+html.ebc .eb.focus table.eo tr.eo-act td{background:color-mix(in srgb,var(--accent) 6%,var(--surface));border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent)}
 html.ebc .eb.focus table.eo tr.eo-act.last td{border-bottom:1px solid var(--line)}
-html.ebc .eb.focus table.eo tr.eo-act.sel td{background:color-mix(in srgb,var(--accent) 30%,var(--surface))}
-html.ebc .eb.focus table.eo tr.eo-act.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+html.ebc .eb.focus table.eo tr.eo-act td.eo-code{position:relative}
+html.ebc .eb.focus table.eo tr.eo-act td.eo-code>*{display:none!important}
+html.ebc .eb.focus table.eo tr.eo-act td.eo-code::after{content:'';position:absolute;right:4px;top:5px;bottom:5px;width:4px;border-radius:2px;background:color-mix(in srgb,var(--accent) 75%,transparent)}
+html.ebc .eb.focus table.eo tr.eo-act.odd td.eo-code::after{background:color-mix(in srgb,var(--accent) 38%,transparent)}
+html.ebc .eb.focus table.eo tr.eo-act .eo-dt{font-size:12.5px;color:var(--ink-2);padding-left:6px}
+html.ebc .eo-ac{font-style:normal;font-size:11px;color:var(--ink-3);margin-right:7px;font-variant-numeric:tabular-nums}
+html.ebc .eb.focus table.eo tr.eo-act td.eo-dc .eo-d{left:6px}
+html.ebc .eb.focus table.eo tr.eo-act.sel td{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+html.ebc .eb.focus table.eo tr.eo-act.sel .eo-dt{color:var(--ink)}
+html.ebc .eb.focus table.eo tr.eo-act.sel td.eo-code::after{background:var(--accent);width:5px}
 html.ebc .eb.focus table.eo tr.eo-act .eo-grip{display:none}
-html.ebc .eb.focus table.eo tr.eo-act .eo-c:not(:focus){background:transparent!important;border-color:transparent!important}
+/* typing in a name keeps the row's colour (no dark box) */
+html.ebc .eb.focus table.eo td.eo-dc .eo-d:focus{background:transparent!important;border-color:var(--accent)!important;color:var(--ink);font-weight:inherit;box-shadow:none}
+html.ebc .eb.focus table.eo td.eo-dc:focus-within .eo-dt{visibility:hidden}
+html.ebc .eb.focus table.eo tr.eo-sec td.eo-dc .eo-d:focus,html.ebc .eb.focus table.eo tr.eo-item.open td.eo-dc .eo-d:focus{font-weight:600}
+html.ebc .eb.focus table.eo .eo-c:focus{background:transparent!important}
+html.ebc .eb.focus table.eo tr.eo-act td.eo-code{display:table-cell!important}

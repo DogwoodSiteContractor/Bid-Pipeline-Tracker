@@ -20,7 +20,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-ebc-tog]')
 // clicking the full name in the outline edits it
 document.addEventListener('mousedown',e=>{const t=e.target.closest('html.ebc .eo-dt');if(!t)return;const i=t.parentElement.querySelector('.eo-d');if(i){e.preventDefault();i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(er){}}});
 // keep the full-name text in step while typing
-document.addEventListener('input',e=>{const t=e.target;if(!t.classList||!t.classList.contains('eo-d'))return;const sp=t.parentElement.querySelector('.eo-dt');if(sp)sp.textContent=t.value});
+document.addEventListener('input',e=>{const t=e.target;if(!t.classList||!t.classList.contains('eo-d'))return;const sp=t.parentElement.querySelector('.eo-dt');if(sp){const tt=sp.querySelector('.eo-dtt');(tt||sp).textContent=t.value}});
 // drag the list's right edge to resize it
 document.addEventListener('pointerdown',e=>{if(!document.documentElement.classList.contains('ebc'))return;const eb=e.target.closest('#eb');const L=eb&&eb.querySelector(':scope>.eb-left');if(!L)return;const r=L.getBoundingClientRect();if(e.clientX<r.right-6||e.clientX>r.right+14)return;
   e.preventDefault();const H=document.documentElement;H.classList.add('ebc-drag');const mv=m=>{const w=Math.max(240,Math.min(640,Math.round(m.clientX-r.left)));H.style.setProperty('--ebw',w+'px');try{localStorage.setItem(EBC.wk,w)}catch(er){}};
