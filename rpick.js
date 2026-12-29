@@ -1,7 +1,7 @@
 /* Pop-up picker for + Material / Labor / Equipment / Sub: opens over the screen (nothing underneath moves),
-   tabs for the four kinds, categories + recently used on the left, a qty on each line, picks carried across tabs. Developers first. */
+   tabs for the four kinds, categories + recently used on the left, a qty on each line, picks carried across tabs. */
 const RPK_B=[['material','📦','Material','materials'],['labor','👷','Labor','labor'],['equipment','🚜','Equipment','equipment'],['sub','🤝','Sub','subs']];
-function rpkOn(){return isDev()}
+function rpkOn(){return true}
 function rpkOpen(p,book){const ec=EC();const a=epGet(ec.root,p);if(!a)return;M={kind:'rpick',p,book,q:'',cat:'',all:false,sel:new Map(),kb:0};showModal();rpkFocus()}
 function rpkFocus(pos,all){setTimeout(()=>{const n=document.getElementById('rp-q');if(n){n.focus();if(all){n.select();return}const v=n.value.length;n.setSelectionRange(pos??v,pos??v)}},0)}
 function rpkList(){const A=M;const fid=MATL(A.book)?'':rfCtx(A.book);const f=rfGet(fid);const q=String(A.q||'').trim().toLowerCase().split(/\s+/).filter(Boolean);

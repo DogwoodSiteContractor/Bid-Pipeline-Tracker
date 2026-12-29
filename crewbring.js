@@ -1,6 +1,6 @@
 /* Crews come in as lines: picking a crew adds each person and machine as its own resource line (qty, rate, days all editable).
-   Edits stay on that activity in this estimate; the crew in the codebook isn't touched. Developers first. */
-function crewBringOn(){return isDev()}
+   Edits stay on that activity in this estimate; the crew in the codebook isn't touched. */
+function crewBringOn(){return true}
 function crewBring(a,x){const prev=a.crewFrom;a.crew=null;
   if(prev){const n0=a.res.length;a.res=a.res.filter(r=>!(r.crewOf&&r.crewOf===prev.name&&!r.crewEdited));const gone=n0-a.res.length;if(gone&&(!x||x.id!==prev.id))toast(`Took out ${gone} line${gone===1?'':'s'} from ${prev.name}`)}
   if(!x){a.crewFrom=null;return}
