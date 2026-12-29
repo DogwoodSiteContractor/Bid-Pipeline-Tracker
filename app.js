@@ -7526,13 +7526,23 @@ function estRight(d,R,ro){const s=estSelResolve(d);if(!s)return `<div class="pan
   const AC=a?actCardHtml(a,`${ip}.acts.${F.j}`,x.acts[F.j],it.qty,{unit:it.unit,split:1}):null;const rt=S.est.rtab==='hist'&&!S.est.tpl?'hist':'res';
   return `<div class="eb-pane eb-combo eb-hb"><div class="eb-fix">
       ${(()=>{const mo=!!S.est.ihMore;const mkp=x.total?(x.price/x.total-1)*100:null;const sec0=secOf(d,it.sec);
-        return `<div class="ebi panel"><div class="ebi-crumb">${esc(sec0?(sec0.code+' '+sec0.name):'')}</div>
-        <div class="ebi-top">${epIn(sp.p+'.code',it.code,{cls:'ebi-code',aria:'Item number'})}${epIn(sp.p+'.desc',it.desc,{cls:'ebi-desc',ph:'Bid item — e.g. 8″ PVC sanitary sewer',aria:'Bid item description'})}
-          <span class="ebi-q">${epIn(sp.p+'.qty',it.qty,{n:1,cls:'ebi-qty'+(it.qty==null||it.qty===''?' est-need':''),ph:'Qty',aria:'Quantity'})}${epIn(sp.p+'.unit',it.unit,{cls:'ebi-unit',list:'cb-units',ph:'Unit',aria:'Unit'})}</span>
-          ${ro?'':'<button class="btn sm ghost" data-act="cbpick-open" data-v="biditem" data-mode="fill" title="Fill this bid item from the codebook">📖 From codebook</button>'}</div>
-        <div class="ebi-facts"><div><span>Cost</span><b class="num">${money(x.total)}</b></div><div><span>Unit cost</span><b class="num">${x.q?money2(x.unit):'—'}${x.q&&it.unit?`<small> / ${esc(it.unit)}</small>`:''}</b></div><div><span>Unit price</span><b class="num">${x.q?money2(x.unitPrice):'—'}${x.q&&it.unit?`<small> / ${esc(it.unit)}</small>`:''}</b>${x.ov?`<em>calc. ${money2(x.calcUnit)}</em>`:''}</div><div><span>Total</span><b class="num ebi-tot">${money(x.price)}</b></div><div><span>Man-hours</span><b class="num">${fmtN(x.mh,1)}</b></div><div class="ebi-mk"><span>Markup</span><b class="num">${mkp==null?'—':fmtN(mkp,1)+'%'}</b></div></div>
+        const ebiCode=epIn(sp.p+'.code',it.code,{cls:'ebi-code',aria:'Item number'}),ebiDesc=epIn(sp.p+'.desc',it.desc,{cls:'ebi-desc',ph:'Bid item — e.g. 8″ PVC sanitary sewer',aria:'Bid item description'}),
+          ebiQty=epIn(sp.p+'.qty',it.qty,{n:1,cls:'ebi-qty'+(it.qty==null||it.qty===''?' est-need':''),ph:'Qty',aria:'Quantity'}),ebiUnit=epIn(sp.p+'.unit',it.unit,{cls:'ebi-unit',list:'cb-units',ph:'Unit',aria:'Unit'}),
+          ebiCb=ro?'':'<button class="btn sm ghost" data-act="cbpick-open" data-v="biditem" data-mode="fill" title="Fill this bid item from the codebook">📖 From codebook</button>',
+          ebiMore=`<button class="linkbtn ebi-more" data-act="eo-ihmore">${mo?'▾':'▸'} Section, cost code, notes, price override${it.alt?' · <b>Alternate</b>':''}${x.ov?' · <b>Price overridden</b>':''}</button>`,
+          uU=x.q&&it.unit?`<small> / ${esc(it.unit)}</small>`:'';
+        const ebcH=(typeof ebcOn==='function'&&ebcOn())?`<div class="ebi ebi-c panel"><div class="ebi-row">
+          <label class="ebf ebf-code"><span>Item</span>${ebiCode}</label><label class="ebf ebf-desc"><span>Bid item${sec0?` <i>· ${esc(sec0.code+' '+sec0.name)}</i>`:''}</span>${ebiDesc}</label>
+          <label class="ebf ebf-qty"><span>Quantity</span>${ebiQty}</label><label class="ebf ebf-unit"><span>Unit</span>${ebiUnit}</label>
+          <div class="ebi-kp"><div><span>Cost</span><b class="num">${money(x.total)}</b></div><div><span>Unit cost</span><b class="num">${x.q?money2(x.unit):'—'}${uU}</b></div><div${x.ov?' class="ov"':''}><span>Unit price${x.ov?` <i title="Overridden — calculated ${money2(x.calcUnit)}">calc. ${money2(x.calcUnit)}</i>`:''}</span><b class="num">${x.q?money2(x.unitPrice):'—'}${uU}</b></div><div class="tot"><span>Total</span><b class="num ebi-tot">${money(x.price)}</b></div><div><span>Man-hours</span><b class="num">${fmtN(x.mh,1)}</b></div><div><span>Markup</span><b class="num">${mkp==null?'—':fmtN(mkp,1)+'%'}</b></div></div>
+          </div><div class="ebi-row2">${estMix(x.c)}${ebiMore}${ebiCb}</div>`:'';
+        return `${ebcH||`<div class="ebi panel"><div class="ebi-crumb">${esc(sec0?(sec0.code+' '+sec0.name):'')}</div>
+        <div class="ebi-top">${ebiCode}${ebiDesc}
+          <span class="ebi-q">${ebiQty}${ebiUnit}</span>
+          ${ebiCb}</div>
+        <div class="ebi-facts"><div><span>Cost</span><b class="num">${money(x.total)}</b></div><div><span>Unit cost</span><b class="num">${x.q?money2(x.unit):'—'}${uU}</b></div><div><span>Unit price</span><b class="num">${x.q?money2(x.unitPrice):'—'}${uU}</b>${x.ov?`<em>calc. ${money2(x.calcUnit)}</em>`:''}</div><div><span>Total</span><b class="num ebi-tot">${money(x.price)}</b></div><div><span>Man-hours</span><b class="num">${fmtN(x.mh,1)}</b></div><div class="ebi-mk"><span>Markup</span><b class="num">${mkp==null?'—':fmtN(mkp,1)+'%'}</b></div></div>
         ${estMix(x.c)}
-        <button class="linkbtn ebi-more" data-act="eo-ihmore">${mo?'▾':'▸'} Section, cost code, notes, price override${it.alt?' · <b>Alternate</b>':''}${x.ov?' · <b>Price overridden</b>':''}</button>
+        ${ebiMore}`}
         ${mo?`<div class="fg eb-fg ebi-fg"><label class="f">Section<select class="field" data-eosec="${it.id}"${ro?' disabled':''}>${d.sections.map(z=>`<option value="${z.id}"${z.id===it.sec?' selected':''}>${esc(z.code+' · '+z.name)}</option>`).join('')}</select></label>
           <label class="f">Unit price override${epIn(sp.p+'.override',it.override,{n:1,ph:x.calcUnit?money2(x.calcUnit).replace('$',''):'Calculated',title:'Leave blank to use the calculated unit price'})}</label>
           <label class="f">Cost code${epIn(sp.p+'.cc',it.cc,{ph:sec0?.code||'',title:'Job cost code for the accounting export (the budget lines). Blank = the section code.'})}</label>

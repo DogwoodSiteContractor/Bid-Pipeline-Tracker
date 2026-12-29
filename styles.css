@@ -4796,3 +4796,42 @@ html.ebc #eb-res .rd-wrap{display:inline-flex;align-items:center;gap:3px;margin:
 html.ebc #eb-res .rd-wrap .rd-in{width:48px!important}
 html.ebc #eb-res .sh-desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html.ebc #eb-res .sh-desc .est-cbname{overflow:hidden;text-overflow:ellipsis}
+/* compact: no Override / ±% tags in the list */
+html.ebc table.eo td.eo-dc .pill.warn,html.ebc table.eo .ch-flag{display:none!important}
+/* compact: resource table uses the full width; add line + totals pinned below it */
+html.ebc #eb-res table.sh{max-width:none}
+html.ebc .eb-hb .eb-low{display:flex;flex-direction:column}
+html.ebc .ebc-resfoot{flex:none;border-top:1px solid var(--line);background:var(--surface);overflow:hidden}
+html.ebc .ebc-resfoot table.sh{table-layout:fixed;border-collapse:collapse}
+html.ebc .ebc-addline{display:flex;align-items:center;gap:8px;padding:6px 10px;flex-wrap:nowrap}
+html.ebc .ebc-addline .apk-btns{display:flex;gap:6px;margin:0;flex:none}
+html.ebc .ebc-addline .est-addres{display:flex;gap:6px;align-items:center;flex:1;min-width:0;margin:0}
+html.ebc .ebc-addline .est-addres input{flex:1;min-width:160px}
+html.ebc .ebc-addline .est-addres select{width:130px;flex:none}
+html.ebc .ebc-addline .field{height:28px;min-height:0;padding:2px 8px}
+html.ebc .ebc-addline .btn{flex:none}
+html.ebc .ebc-resfoot tfoot td{display:table-cell!important;font-size:13px!important;position:static;padding:5px 8px;background:var(--surface-2)}
+/* compact bid item block: labelled boxes + one stat strip */
+html.ebc .ebi.ebi-c{display:block;padding:8px 12px 7px!important}
+.ebi-c .ebi-row{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.ebi-c .ebf{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ebi-c .ebf>span{font-size:10.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ebi-c .ebf>span i{font-style:normal;color:var(--ink-3)}
+.ebi-c .ebf .field{height:30px!important;min-height:0;padding:3px 8px;font-size:13.5px;width:100%;background:var(--surface-2);border:1px solid var(--line)}
+.ebi-c .ebf-code{width:70px;flex:none}.ebi-c .ebf-desc{flex:1 1 220px;max-width:460px}.ebi-c .ebf-desc .field{font-weight:600;font-size:14.5px!important}
+.ebi-c .ebf-qty{width:100px;flex:none}.ebi-c .ebf-unit{width:62px;flex:none}
+.ebi-kp{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);flex:none;overflow:hidden}
+.ebi-kp>div{display:flex;flex-direction:column;justify-content:center;padding:3px 12px;min-width:0;border-left:1px solid var(--line)}
+.ebi-kp>div:first-child{border-left:0}
+.ebi-kp span{font-size:10.5px;color:var(--ink-3);white-space:nowrap}.ebi-kp span i{font-style:normal;color:var(--warn);margin-left:4px}
+.ebi-kp b{font-size:14.5px;line-height:1.25;white-space:nowrap}.ebi-kp b small{font-size:11px;color:var(--ink-3);font-weight:500}
+.ebi-kp .tot b{color:var(--accent)}.ebi-kp .ov b{color:var(--warn)}
+.ebi-c .ebi-row>.btn{margin-left:auto;align-self:center}
+.ebi-row2{display:flex;align-items:center;gap:14px;margin-top:6px;flex-wrap:wrap}
+html.ebc .ebi.ebi-c .ebi-row2 .est-mix{flex:0 0 240px;max-width:240px;height:6px!important;margin:0!important;border-radius:3px}
+.ebi-row2 .est-mixl{margin:0!important;font-size:12px;display:flex;gap:4px 14px;flex-wrap:wrap}
+.ebi-row2 .ebi-more{margin-left:auto;font-size:12px}.ebi-row2>.btn{flex:none;padding:2px 8px;min-height:0;height:26px;font-size:12px}
+.ebi-c .ebf .field{flex:none!important;max-width:none!important}
+html.ebc .ebi.ebi-c .ebi-row2{flex-wrap:nowrap}
+html.ebc .ebi.ebi-c .ebi-row2 .est-mixl{flex:0 1 auto;min-width:0;flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
+html.ebc .ebi.ebi-c .ebi-row2 .ebi-more{flex:none;white-space:nowrap}
