@@ -87,6 +87,7 @@ function peInsertLine(kind,txt){const host=document.querySelector('#prop-paper .
 function peLibPanel(ro){if(ro)return '';const L=propLib();const P=propData();const onPage=new Set();try{const R=P.final?{n:P.final.html}:peRegions(P);const t=document.createElement('div');t.innerHTML=R.notes||R.n||'';t.querySelectorAll('li').forEach(li=>onPage.add(normH(li.textContent)))}catch(e){}
   const grp=(k,l)=>`<details class="pe-lib"${k==='clar'?' open':''}><summary>${l} <span class="dim small">${L[k].length}</span></summary>${L[k].map(x=>{const on=onPage.has(normH(x));return `<button type="button" class="pe-libi${on?' on':''}" data-pex="lib" data-k="${k}" data-v="${esc(x)}" title="${on?'Already on the page — click to add it again':'Add to the page'}">${on?'✓':'+'} ${esc(x)}</button>`}).join('')||'<div class="dim small">Nothing in the library yet.</div>'}</details>`;
   return `<div class="panel pad"><h3 class="pr-h">Library <span class="pr-all">${can('codebook','edit')?'<button class="linkbtn" data-act="pr-lib">Edit library</button> · <button class="linkbtn" data-pex2="tpl">Edit master template</button>':''}</span></h3>
+    ${(()=>{const sets=propLibSets();const cur=L.setId||'std';return sets.length>1||true?`<div class="pe-setrow"><label class="small">Set <select class="field" data-prset>${sets.map(z=>`<option value="${z.id}"${z.id===cur?' selected':''}>${esc(z.name)}</option>`).join('')}</select></label>${P.final?'<span class="small dim">Finalized — rebuild to change sets</span>':''}</div>`:''})()}
     <p class="hint" style="margin-top:0">Wording is edited right on the page. Click a line to add it — after the line your cursor is on, or at the end of its list.</p>${grp('incl','General Inclusions')}${grp('excl','General Exclusions')}${grp('clar','Site Specific Notes')}</div>`}
 /* plain text of the regions, for Word/Excel template fills */
 function peText(P,kind){const R=P.final?null:peRegions(P);if(!R)return null;const V=S.est?peVals(byId(S.bids,S.est.bidId),P,S.est.data):null;const t=document.createElement('div');
@@ -111,3 +112,11 @@ async function peTplSave(){document.querySelectorAll('#modal .pp-r').forEach(el=
 // printing / PDF: leave out empty lines, and headings with nothing under them
 function peTidyPrint(root){root.querySelectorAll('li').forEach(li=>{if(!li.textContent.trim())li.remove()});root.querySelectorAll('ul,ol').forEach(u=>{if(!u.querySelector('li'))u.remove()});
   root.querySelectorAll('h3.pp-sub').forEach(h=>{let n=h.nextElementSibling;while(n&&n.classList.contains('pp-x'))n=n.nextElementSibling;if(!n||!/^(UL|OL|P)$/.test(n.tagName))h.remove()})}
+
+/* switch a proposal to another library set: its General Inclusions & Exclusions are replaced with the new set's lines; Site Specific Notes you typed stay */
+function peSwapSet(sid){const P=propData();if(P.final){toast('This proposal is finalized — Rebuild from estimate first, then change the set.');render();return}
+  const L=propLib(sid);P.libSet=sid;P.incl=L.incl.slice();P.excl=L.excl.slice();P.inclX='';P.exclX='';P.libSeen={incl:L.incl.slice(),excl:L.excl.slice()};
+  const fresh=peFromP({...P,clar:[],clarX:''},L).notes;const cut=h=>{const m=String(h||'').search(/<h3[^>]*>\s*site specific notes/i);return m};
+  if(P.ed&&P.ed.notes){const old=P.ed.notes;const io=cut(old);const keep=io>=0?old.slice(io):'';const inew=cut(fresh);P.ed.notes=(inew>=0?fresh.slice(0,inew):fresh)+keep}
+  estTouch();render();toast(`Proposal now uses the “${L.setName}” set`)}
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('[data-prset]')&&S.est)peSwapSet(t.value)});

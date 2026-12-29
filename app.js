@@ -6941,7 +6941,12 @@ const PROP_DEFAULT_LIB={
   clar:['Pricing is based on the plans and addenda listed above; changes will be priced separately','Quantities assume a balanced site; import or export beyond the plan quantities will be billed at unit rates','Work is priced as one continuous mobilization; additional mobilizations billed at $___ each','Owner to provide access, staging area and water for dust control','Retainage to be reduced to 5% at 50% complete','This proposal is valid for 30 days'],
   terms:'Payment due within 30 days of invoice. Progress billing monthly.',
 };
-const propLib=()=>{const L=S.settings.prop_library;return L&&Array.isArray(L.incl)?{...PROP_DEFAULT_LIB,...L}:PROP_DEFAULT_LIB};
+// library sets: the top-level lists are the "Standard" set; more sets (commercial, industrial, classified…) live in L.sets.
+// A proposal uses the set saved on it (P.libSet); new proposals start on Standard.
+const propLibBase=()=>{const L=S.settings.prop_library;return L&&Array.isArray(L.incl)?{...PROP_DEFAULT_LIB,...L}:PROP_DEFAULT_LIB};
+const propLibSets=()=>{const L=propLibBase();return [{id:'std',name:L.setName||'Standard',incl:L.incl,excl:L.excl,clar:L.clar,terms:L.terms},...(Array.isArray(L.sets)?L.sets:[])]};
+const propLib=sid=>{const L=propLibBase();if(sid==null)sid=S.est&&S.est.data&&S.est.data.prop&&S.est.data.prop.libSet;if(!sid||sid==='std')return {...L,setId:'std',setName:L.setName||'Standard'};
+  const st=(L.sets||[]).find(x=>x.id===sid);return st?{...L,incl:st.incl||[],excl:st.excl||[],clar:st.clar||[],terms:st.terms!=null&&st.terms!==''?st.terms:L.terms,setId:st.id,setName:st.name}:{...L,setId:'std',setName:L.setName||'Standard'}};
 function propData(){const E=S.est,d=E.data,b=byId(S.bids,E.bidId)||{};const L=propLib();
   if(!d.prop||typeof d.prop!=='object'){const ad=addenda(b).map(a=>a.number).filter(x=>x!=null&&x!=='');
     d.prop={date:todayStr(),to:propIds(b).slice(),format:'unit',subtotals:true,showQty:true,valid:30,
@@ -7088,11 +7093,16 @@ function estPropView(d,R,b,ro){const P=propData();const L=propLib();const dis=ro
     ${peLibPanel(ro)}
     <div class="panel pad"><h3 class="pr-h">Signature</h3><div class="fg pr-fg"><label class="f">Signed by${pin('sign')}</label><label class="f">Title${pin('title',{ph:'e.g. Chief Estimator'})}</label></div></div>
   </div><div class="pr-prev" id="pr-prev" data-keepscroll>${peToolbar(P,ro)}${propPaper(d,R,b,P)}${ro?'':`<div id="pp-tool" class="pp-tool" hidden><button data-ppt="pb" title="Start this line at the top of a new page">↧ New page</button><button data-ppt="up" title="Add space above this line">+ Space</button><button data-ppt="dn" title="Take away space above this line">− Space</button></div>`}</div></div>`}
-function propLibModal(){const x=M.draft;const ta=(k,l,h,rows=8)=>`<label class="f s4">${l}<textarea class="field" rows="${rows}" data-plib="${k}">${esc(x[k])}</textarea>${h?`<span class="hint">${h}</span>`:''}</label>`;
-  return mhead('Proposal library','The lines estimators check off on every proposal, and your letterhead')+`<div class="mbody"><fieldset><legend>Lists — one per line</legend><div class="fg">
-    ${ta('incl','General Inclusions')}${ta('excl','General Exclusions')}${ta('clar','Site Specific Notes')}${ta('terms','Default terms','',2)}${ta('letterhead','Letterhead','Address, phone, email, license # — printed at the top of every proposal.',4)}</div></fieldset>
-    <p class="hint">Changes apply to new proposals and add new choices to existing ones; lines already checked on a proposal stay as they are.</p></div>
-  <div class="mfoot"><div><button class="btn" data-act="pr-libdefault">Reset to starter lists</button></div><div class="r"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="pr-libsave">Save library</button></div></div>`}
+function propLibModal(){const x=M.draft;const st=x.sets[x.cur];const ta=(k,l,h,rows=8)=>`<label class="f s4">${l}<textarea class="field" rows="${rows}" data-plib="${k}">${esc(st[k]||'')}</textarea>${h?`<span class="hint">${h}</span>`:''}</label>`;
+  return mhead('Proposal library','Sets of inclusions, exclusions and notes — pick a set on each proposal')+`<div class="mbody">
+    <div class="plib-sets"><span class="small dim">Set:</span>${x.sets.map((z,i)=>`<button class="plib-set${i===x.cur?' on':''}" data-plibset="${i}">${esc(z.name||'Untitled')}</button>`).join('')}<button class="btn sm" data-act="pr-libnew">+ New set</button></div>
+    <div class="fg" style="margin-bottom:10px"><label class="f s2">Set name<input class="field" data-plib="name" value="${esc(st.name||'')}" placeholder="e.g. Commercial"></label>
+      <div class="f s2" style="justify-content:flex-end;display:flex;gap:6px;align-items:flex-end">${x.cur?`<button class="btn sm ghost" data-act="pr-libdel">${x.delArm?'Click again to delete this set':'Delete this set'}</button>`:'<span class="small dim">Standard is the set new proposals start on.</span>'}</div></div>
+    <fieldset><legend>${esc(st.name||'This set')} — one line each</legend><div class="fg">
+    ${ta('incl','General Inclusions')}${ta('excl','General Exclusions')}${ta('clar','Site Specific Notes')}${ta('terms','Default terms',x.cur?'Leave blank to use the Standard set’s terms.':'',2)}</div></fieldset>
+    <fieldset><legend>For every set</legend><div class="fg"><label class="f s4">Letterhead<textarea class="field" rows="4" data-plib="letterhead">${esc(x.letterhead||'')}</textarea><span class="hint">Address, phone, email, license # — printed at the top of every proposal.</span></label></div></fieldset>
+    <p class="hint">Each proposal picks its set in the Library panel on the Proposal tab. Changes apply to new proposals and add new lines to proposals already on that set.</p></div>
+  <div class="mfoot"><div><button class="btn" data-act="pr-libdefault">Reset this set to the starter lists</button></div><div class="r"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="pr-libsave">Save library</button></div></div>`}
 async function propMarkSent(){const E=S.est;const b=byId(S.bids,E.bidId);const P=propData();const R=estCalc(E.data);if(!b||!P.to.length)return;
   {const pt=partOf(b,E.part);if(pt){const key=b.use_for==='without'?'ao':'aw';const ids=bParts(b).map(x=>x.id);const tot=rfqOf(b).partsOne?await partsTotals(b):{[pt.id]:r2(R.total)};const up={};ids.forEach(id=>{if(tot[id]!=null)up[id]=tot[id]});
     try{await partPush(b,null,null,up,key);const b2=byId(S.bids,b.id);const amt=b2.use_for==='without'?num(b2.amount_without):num(b2.amount_with);const cp={...(b2.client_proposals||{})};P.to.forEach(id=>{cp[id]={...(cp[id]||{}),status:'Sent',sent_date:P.date||todayStr()}});
@@ -7107,13 +7117,17 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
     case 'pr-sent':propMarkSent();break;
     case 'pr-layreset':{const P=propData();ppPush(P);P.lay={};estTouch();render();break}
     case 'pr-layundo':{const P=propData();const v=(S.ppUndo||[]).pop();if(v!=null){P.lay=JSON.parse(v);estTouch();render()}break}
-    case 'pr-lib':{const L=propLib();M={kind:'proplib',draft:{incl:L.incl.join('\n'),excl:L.excl.join('\n'),clar:L.clar.join('\n'),terms:L.terms||'',letterhead:L.letterhead||''}};showModal();break}
-    case 'pr-libdefault':M.draft={incl:PROP_DEFAULT_LIB.incl.join('\n'),excl:PROP_DEFAULT_LIB.excl.join('\n'),clar:PROP_DEFAULT_LIB.clar.join('\n'),terms:PROP_DEFAULT_LIB.terms,letterhead:M.draft.letterhead};renderModal();break;
-    case 'pr-libsave':(async()=>{const x=M.draft;const v={incl:propLines(x.incl),excl:propLines(x.excl),clar:propLines(x.clar),terms:String(x.terms||'').trim(),letterhead:String(x.letterhead||'').trim()};
+    case 'pr-lib':{const B=propLibBase();const sets=propLibSets().map(z=>({id:z.id,name:z.name,incl:(z.incl||[]).join('\n'),excl:(z.excl||[]).join('\n'),clar:(z.clar||[]).join('\n'),terms:z.terms||''}));const cur=Math.max(0,sets.findIndex(z=>z.id===propLib().setId));
+      M={kind:'proplib',draft:{sets,cur,letterhead:B.letterhead||''}};showModal();break}
+    case 'pr-libnew':{const nm=(prompt('Name for the new set (e.g. Commercial, Industrial, Classified, Unclassified)')||'').trim();if(!nm)break;M.draft.sets.push({id:'s'+Date.now().toString(36),name:nm,incl:'',excl:'',clar:'',terms:''});M.draft.cur=M.draft.sets.length-1;M.draft.delArm=false;renderModal();break}
+    case 'pr-libdel':{const x=M.draft;if(!x.cur)break;if(!x.delArm){x.delArm=true;renderModal();break}x.sets.splice(x.cur,1);x.cur=0;x.delArm=false;renderModal();break}
+    case 'pr-libdefault':{const st=M.draft.sets[M.draft.cur];Object.assign(st,{incl:PROP_DEFAULT_LIB.incl.join('\n'),excl:PROP_DEFAULT_LIB.excl.join('\n'),clar:PROP_DEFAULT_LIB.clar.join('\n'),terms:M.draft.cur?'':PROP_DEFAULT_LIB.terms});renderModal();break}
+    case 'pr-libsave':(async()=>{const x=M.draft;const L=z=>({incl:propLines(z.incl),excl:propLines(z.excl),clar:propLines(z.clar),terms:String(z.terms||'').trim()});const std=x.sets[0];
+      const v={...L(std),setName:String(std.name||'Standard').trim()||'Standard',letterhead:String(x.letterhead||'').trim(),sets:x.sets.slice(1).map(z=>({id:z.id,name:String(z.name||'Untitled').trim()||'Untitled',...L(z)}))};
       try{await run(sb.from('settings').upsert({key:'prop_library',value:v}));await loadTable('settings');closeModal();toast('Proposal library saved');render()}catch(err){toast(errMsg(err))}})();break;
   }});
 document.addEventListener('input',e=>{const t=e.target;
-  if(M&&M.kind==='proplib'&&t.dataset.plib){M.draft[t.dataset.plib]=t.value;return}
+  if(M&&M.kind==='proplib'&&t.dataset.plib){const k=t.dataset.plib;if(k==='letterhead')M.draft.letterhead=t.value;else M.draft.sets[M.draft.cur][k]=t.value;return}
   if(!S.est||!S.est.data||S.view!=='estimate'||EC().ro)return;
   if(t.dataset.pr){const P=propData();P[t.dataset.pr]=t.type==='number'?num(t.value):t.value;estTouch();render()}});
 document.addEventListener('change',e=>{const t=e.target;if(!S.est||!S.est.data||S.view!=='estimate'||EC().ro)return;const P=()=>propData();
@@ -19396,3 +19410,5 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act=act-co
 // Check all / Uncheck all on the proposal's general inclusions and exclusions
 document.addEventListener('click',e=>{const t=e.target.closest('[data-prall]');if(!t||!S.est)return;const P=propData();const k=t.dataset.prall;const L=propLib();
   P[k]=t.dataset.v==='1'?[...new Set([...L[k],...P[k]])]:[];estTouch();render()});
+
+document.addEventListener('click',e=>{const t=e.target.closest('[data-plibset]');if(!t||!M||M.kind!=='proplib')return;M.draft.cur=+t.dataset.plibset;M.draft.delArm=false;renderModal()});
