@@ -4900,3 +4900,9 @@ html.ebc .eb.focus table.eo td.eo-dc:focus-within .eo-dt{visibility:hidden}
 html.ebc .eb.focus table.eo tr.eo-sec td.eo-dc .eo-d:focus,html.ebc .eb.focus table.eo tr.eo-item.open td.eo-dc .eo-d:focus{font-weight:600}
 html.ebc .eb.focus table.eo .eo-c:focus{background:transparent!important}
 html.ebc .eb.focus table.eo tr.eo-act td.eo-code{display:table-cell!important}
+/* Activity and Crew & production side by side (stacked again when the panel is narrow) */
+html.ebc .eb-hb .eb-actbox .est-act.sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:6px;align-items:stretch}
+html.ebc .eb-hb .eb-actbox .est-act.sheet>.ef{margin:0;min-width:0}
+html.ebc .eb-hb .eb-actbox .est-act-h{flex-wrap:wrap;row-gap:6px}
+html.ebc .eb-hb .eb-actbox .est-act-h .est-adesc{min-width:140px}
+html.ebc .eb-hb .eb-actbox .est-prod{margin-top:0}
