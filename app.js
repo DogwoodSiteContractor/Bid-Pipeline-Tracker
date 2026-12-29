@@ -7669,7 +7669,7 @@ function estOp(op,t,id){const E=S.est,d=E.data;const f=estFind(d,t,id);if(!f)ret
   else if(op==='addactcb'){sel('item',id);open.add(id);open.add(f.o.sec);estOpenSave();render();setTimeout(()=>pickOpen('activity'),0);return}
   else if(op==='addact'){const it=f.o;const a=estNewAct({code:estNextActCode(it),unit:''});it.acts.push(a);open.add(it.id);open.add(it.sec);sel('act',a.id);estOpenSave();focusSoon(`items.${f.i}.acts.${it.acts.length-1}.desc`)}
   else if(op==='dup'){if(t==='sec'){const s=estAddSection(d,{name:f.o.name+' (copy)',notes:f.o.notes},itemsOf(d,f.o.id),f.k);open.add(s.id);sel('sec',s.id)}
-    else if(t==='item'){const c=clone(f.o);c.id=newId();c.code=estNextItemCode(d,c.sec);c.acts.forEach(a=>{a.id=newId();a.res.forEach(r=>r.id=newId())});d.items.splice(f.i+1,0,c);sel('item',c.id)}
+    else if(t==='item'){const c=clone(f.o);c.id=newId();const o0=c.code;c.code=estNextItemCode(d,c.sec);c.acts.forEach(a=>{a.id=newId();a.res.forEach(r=>r.id=newId());if(o0&&String(a.code||'').startsWith(o0+'.'))a.code=c.code+String(a.code).slice(String(o0).length)});d.items.splice(f.i+1,0,c);sel('item',c.id)}
     else{const c=clone(f.o);c.id=newId();c.res.forEach(r=>r.id=newId());c.code=estNextActCode(f.it);f.it.acts.splice(f.j+1,0,c);sel('act',c.id)}}
   else if(op==='up'||op==='down'){const dir=op==='up'?-1:1;
     if(t==='sec'){const j=f.k+dir;if(j>=0&&j<d.sections.length)[d.sections[f.k],d.sections[j]]=[d.sections[j],d.sections[f.k]]}
@@ -7852,7 +7852,7 @@ document.addEventListener('click',e=>{
     case 'eo-dupto':{const c=E.ctx;if(!c)break;E.ctx=null;const d=E.data;const f=estFind(d,'item',c.id);if(!f)break;let to=t.dataset.v;
       if(to==='__new'){const nm=(prompt('Name for the new section','New section')||'').trim();if(!nm){render();break}const k=d.sections.findIndex(x=>x.id===f.o.sec);const ns=estAddSection(d,{name:nm},[],k);to=ns.id}
       const cp=clone(f.o);cp.id=newId();cp.acts.forEach(a=>{a.id=newId();a.res.forEach(r=>r.id=newId())});d.items.splice(f.i+1,0,cp);
-      if(to!==f.o.sec)estMoveItem(d,cp.id,to);else cp.code=estNextItemCode(d,cp.sec);const so=estOpenSet();so.add(to);estOpenSave();E.sel={t:'item',id:cp.id};estTouch();render();
+      if(to!==f.o.sec)estMoveItem(d,cp.id,to);else{const o0=cp.code;cp.code=estNextItemCode(d,cp.sec);cp.acts.forEach(a=>{if(o0&&String(a.code||'').startsWith(o0+'.'))a.code=cp.code+String(a.code).slice(String(o0).length)})}const so=estOpenSet();so.add(to);estOpenSave();E.sel={t:'item',id:cp.id};estTouch();render();
       const sec=secOf(d,to);toast(`Copied “${f.o.desc||'bid item'}” into ${sec?(sec.code?sec.code+' ':'')+sec.name:'the section'}`);break}
     case 'eo-mvback':if(E.ctx){E.ctx.mv=false;render()}break;
     case 'eo-mvsec':{const c=E.ctx;if(!c)break;E.ctx=null;const sec=secOf(E.data,t.dataset.v);if(estMoveItem(E.data,c.id,t.dataset.v)){estTouch();toast(`Moved to ${sec.name||'section'}`)}render();break}
