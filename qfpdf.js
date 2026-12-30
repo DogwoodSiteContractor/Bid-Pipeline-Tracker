@@ -74,11 +74,40 @@ async function qpdfDraw(url,host){let V=QPDF.views[url];
   host.appendChild(V.el);const w=Math.max(300,host.clientWidth-28);
   if(V.z!==QPDF.zoom||V.w!==w){V.z=QPDF.zoom;V.w=w;const tok=V.tok=Math.random();V.el.innerHTML='';const dpr=window.devicePixelRatio||1;
     for(let i=1;i<=V.doc.numPages;i++){const pg=await V.doc.getPage(i);if(V.tok!==tok)return;const base=pg.getViewport({scale:1});const sc=w/base.width*QPDF.zoom;const vp=pg.getViewport({scale:sc*dpr});
-      const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.width=(vp.width/dpr)+'px';c.style.height=(vp.height/dpr)+'px';V.el.appendChild(c);
-      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}
+      const wrap=document.createElement('div');wrap.className='qd-pg';wrap.dataset.pg=i;const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.width=(vp.width/dpr)+'px';c.style.height=(vp.height/dpr)+'px';wrap.appendChild(c);V.el.appendChild(wrap);
+      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+      if(!V.lines||V.linesFor!==tok){if(i===1){V.lines=[];V.items=0}await qpdfLines(V,pg,i,pg.getViewport({scale:sc}))}}
+    V.linesFor=tok;V.scan=V.items<8;const t=document.querySelector('.qd-tools');if(t){let n=t.querySelector('.qd-scan');if(V.scan&&!n){n=document.createElement('span');n.className='qd-scan';n.textContent='This quote is a scan, so it can’t be searched.';t.appendChild(n)}}
+    if(QPDF.want!=null)qpdfFind(QPDF.want)}
   host.scrollTop=V.top||0;host.onscroll=()=>{V.top=host.scrollTop}}
 // after the pop-up draws, put the PDF pages back in
 new MutationObserver(()=>{const h=document.getElementById('qd-host');if(h&&!h.firstChild&&M&&M.kind==='qfpdf'&&M.url)qpdfDraw(M.url,h)}).observe(document.getElementById('modal')||document.body,{childList:true,subtree:true});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-qd]');if(!t||!M||M.kind!=='qfpdf')return;const a=t.dataset.qd;
   if(a==='zi'||a==='zo'||a==='zf'){QPDF.zoom=a==='zf'?1:Math.min(3,Math.max(.5,+(QPDF.zoom+(a==='zi'?.25:-.25)).toFixed(2)));const z=document.querySelector('[data-qdz]');if(z)z.textContent=Math.round(QPDF.zoom*100)+'%';const h=document.getElementById('qd-host');if(h&&M.url)qpdfDraw(M.url,h)}
   else if(a==='tab'&&M.url){const w=window.open(M.url,'_blank');if(!w)toast('Your browser blocked the new tab.')}});
+
+/* ---------- smart find: click a price box and the matching line on the quote lights up ---------- */
+// read each page's words with their positions and group them into lines (in on-screen px of the drawn page)
+async function qpdfLines(V,pg,n,vp){let tc;try{tc=await pg.getTextContent()}catch(e){return}const rows=[];
+  tc.items.forEach(it=>{const str=(it.str||'').trim();if(!str)return;V.items++;const h=Math.hypot(it.transform[2],it.transform[3])||it.height||8;
+    const [x0,yb]=vp.convertToViewportPoint(it.transform[4],it.transform[5]);const [x1]=vp.convertToViewportPoint(it.transform[4]+(it.width||str.length*h*.5),it.transform[5]);const top=yb-h*vp.scale;
+    let r=rows.find(r=>Math.abs(r.yb-yb)<h*vp.scale*.45);if(!r){r={yb,top,h:h*vp.scale,parts:[]};rows.push(r)}r.top=Math.min(r.top,top);r.parts.push({x0:Math.min(x0,x1),x1:Math.max(x0,x1),str})});
+  rows.forEach(r=>{r.parts.sort((a,b)=>a.x0-b.x0);const text=r.parts.map(p=>p.str).join(' ');V.lines.push({pg:n,text,tok:qpdfTok(text),x0:Math.min(...r.parts.map(p=>p.x0)),x1:Math.max(...r.parts.map(p=>p.x1)),top:r.top,bot:r.yb+r.h*.25})})}
+const QPDF_SYN={class:'cl',cl:'cl',iii:'3',ii:'2',iv:'4',v:'5',inch:'in',inches:'in','"':'in','″':'in',ft:'ft',feet:'ft',foot:'ft',each:'ea',ea:'ea',ton:'ton',tons:'ton',lf:'lf',lnft:'lf',sch:'sch',schedule:'sch',reinforced:'rcp',degree:'deg','°':'deg',deg:'deg'};
+const QPDF_STOP=new Set(['the','and','of','a','w','with','to','for','x','per','pipe','-','&']);
+function qpdfTok(t){return String(t).toLowerCase().replace(/(\d)\s*(["″”]|in\b|inch(es)?\b)/g,'$1in ').replace(/(\d)\s*°/g,'$1 deg ').replace(/[^a-z0-9.\/ ]+/g,' ').split(/\s+/).map(w=>w.replace(/^\.+|\.+$/g,'')).filter(Boolean).map(w=>QPDF_SYN[w]||w)}
+function qpdfScore(line,want){const L=new Set(line.tok);let s=0,tot=0,wHit=0,wAll=0;want.toks.forEach(w=>{const num=/^\d/.test(w);const wt=num?2:1;tot+=wt;if(!num)wAll++;if(L.has(w)){s+=wt;if(!num)wHit++}else if(!num&&w.length>3&&line.tok.some(x=>x.startsWith(w.slice(0,4)))){s+=wt*.6;wHit++}});if(wAll&&!wHit)return 0;
+  let sc=tot?s/tot:0;if(want.unit&&L.has(want.unit))sc+=.08;if(want.q&&line.tok.some(x=>Math.abs(parseFloat(x.replace(/,/g,''))-want.q)<.001))sc+=.12;return sc}
+// the unit price on a matched line: the money figure that times the quantity gives another figure on the line, else the first money figure
+function qpdfPrice(line,q){const nums=(line.text.match(/\$?\s?\d{1,3}(?:,\d{3})*(?:\.\d{1,4})|\$\s?\d+/g)||[]).map(x=>parseFloat(x.replace(/[$,\s]/g,''))).filter(x=>x>0&&x!==q);if(!nums.length)return null;
+  if(q)for(const a of nums)if(nums.some(b=>b!==a&&Math.abs(a*q-b)<=Math.max(.02*b,.05)))return a;return nums.length>1?Math.min(...nums.slice(0,2)):nums[0]}
+function qpdfFind(i){QPDF.want=i;const V=M&&M.kind==='qfpdf'&&M.url&&QPDF.views[M.url];document.querySelectorAll('.qd-hl,.qd-sug').forEach(e=>e.remove());if(!V||!V.lines||!V.lines.length)return;
+  const {C,c}=qpdfCur();const r=C&&C.rows[i];if(!r)return;const want={toks:qpdfTok(r.desc).filter(w=>!QPDF_STOP.has(w)),unit:QPDF_SYN[String(r.unit||'').toLowerCase()]||String(r.unit||'').toLowerCase(),q:num(r.q)};if(!want.toks.length)return;
+  const sc=V.lines.map(l=>({l,s:qpdfScore(l,want)})).filter(o=>o.s>=.45).sort((a,b)=>b.s-a.s);if(!sc.length)return;const best=sc[0];const near=sc.slice(1,3).filter(o=>o.s>=best.s*.88);
+  const mark=(o,cls)=>{const pgEl=V.el.querySelector(`.qd-pg[data-pg="${o.l.pg}"]`);if(!pgEl)return null;const d=document.createElement('div');d.className='qd-hl '+cls;d.style.cssText=`left:${o.l.x0-4}px;top:${o.l.top-3}px;width:${o.l.x1-o.l.x0+8}px;height:${o.l.bot-o.l.top+6}px`;d.title=near.length?'Possible match — click to use this line':'Best match';d.onclick=()=>{qpdfSug(i,o.l,c);document.querySelectorAll('.qd-hl').forEach(x=>x.classList.replace('best','alt'));d.classList.replace('alt','best')};pgEl.appendChild(d);return d};
+  const el=mark(best,'best');near.forEach(o=>mark(o,'alt'));const host=document.getElementById('qd-host');if(el&&host){const hr=host.getBoundingClientRect(),er=el.getBoundingClientRect();if(er.top<hr.top+30||er.bottom>hr.bottom-30)host.scrollTo({top:host.scrollTop+er.top-hr.top-hr.height*.35,behavior:'smooth'})}
+  qpdfSug(i,best.l,c)}
+function qpdfSug(i,line,c){document.querySelectorAll('.qd-sug').forEach(e=>e.remove());if(!c||c.lump)return;const p=qpdfPrice(line,num(qpdfCur().C.rows[i].q));const inp=document.querySelector(`#modal [data-qdn="${i}"]`);if(p==null||!inp)return;
+  if(Math.abs((num(inp.value)||0)-p)<.0001)return;const b=document.createElement('button');b.type='button';b.className='qd-sug';b.innerHTML=`On the quote: <b>${money2(p)}</b> · Use it`;b.onmousedown=e=>e.preventDefault();
+  b.onclick=()=>{inp.value=String(p);inp.dispatchEvent(new Event('input',{bubbles:true}));b.remove();const n=document.querySelector(`#modal [data-qdn="${i+1}"]`);if(n){n.focus();n.select&&n.select()}};inp.closest('td').appendChild(b)}
+document.addEventListener('focusin',e=>{const t=e.target;if(!M||M.kind!=='qfpdf'||!t.dataset||t.dataset.qdn==null)return;qpdfFind(+t.dataset.qdn)});
