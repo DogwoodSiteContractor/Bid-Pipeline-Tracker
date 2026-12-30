@@ -4982,3 +4982,13 @@ td[data-qhrow]{cursor:context-menu}
 .qd-tag.blk{background:#2f7d4a}.qd-tag.none{background:#c0392b}
 .qd-blk{position:absolute;pointer-events:none;border-radius:3px;background:rgba(40,110,220,.06);border-left:3px solid rgba(40,110,220,.55)}
 .qd-fig.ro{pointer-events:none;z-index:2}
+/* smart find, quieter */
+.qd-ln.on{background:rgba(255,214,0,.2);box-shadow:0 0 0 1px rgba(214,160,0,.75)}
+.qd-ln.on.lrn{background:rgba(110,190,125,.22);box-shadow:0 0 0 1px rgba(60,140,80,.75)}
+.qd-ln.on.np{background:rgba(255,214,0,.12);box-shadow:none;outline:1px dashed rgba(190,60,40,.8)}
+.qd-ln.on:hover{background:rgba(255,190,0,.14);box-shadow:0 0 0 1px rgba(190,80,40,.7)}
+.qd-fig{box-shadow:none;opacity:0;transition:opacity .12s}
+.qd-fig:hover{opacity:1;background:rgba(47,125,74,.12);box-shadow:inset 0 0 0 1px rgba(47,125,74,.8)}
+.qd-fig.use{opacity:1;background:rgba(47,125,74,.13);box-shadow:inset 0 0 0 1.5px #2f7d4a}
+.qd-fig.ext{opacity:0}
+.qd-blk{background:none;border-left:2px solid rgba(47,125,74,.55)}
