@@ -4918,3 +4918,31 @@ html.ebc .eb-hb .eb-actbox .est-prod{margin-top:0}
 .eo-fly::before{content:'';position:absolute;top:0;bottom:0;left:-8px;width:8px}
 .eo-fly.left::before{left:auto;right:-8px}
 .eo-fly button:last-child{color:var(--accent);border-top:1px solid var(--line);border-radius:0 0 7px 7px;margin-top:4px}
+/* ===== Canopy brand ===== */
+.brand-canopy{height:36px}
+/* sign-in: green brand panel on the left, form on the right */
+.auth.auth-split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);padding:0;place-items:stretch;background:var(--bg)}
+.auth-split>.auth-card{align-self:center;justify-self:center;width:min(400px,calc(100% - 48px));background:transparent;border:0;box-shadow:none;padding:24px 0}
+.auth-split>.auth-card h1{font-size:26px}
+.cp-panel{position:relative;overflow:hidden;background:linear-gradient(160deg,#1d3a27,#122219);padding:48px 52px;display:flex;flex-direction:column;justify-content:space-between;min-height:calc(100vh / var(--z,1));color:#EEF3EF}
+.cp-topo{position:absolute;inset:0;width:100%;height:100%;opacity:.2;pointer-events:none}
+.cp-brand{position:relative;display:flex;align-items:center;gap:14px;font:600 32px "Montserrat",system-ui,sans-serif;letter-spacing:.01em}
+.cp-brand img{width:62px;height:62px}
+.cp-tag{position:relative;font:600 34px/1.22 "Montserrat",system-ui,sans-serif;max-width:420px}.cp-tag em{font-style:normal;color:#7DB58A}
+.cp-co{position:relative;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#9FB8A6}
+@media (max-width:820px){.auth.auth-split{grid-template-columns:1fr;grid-template-rows:auto 1fr}.cp-panel{min-height:0;padding:20px 22px;flex-direction:row;align-items:center;gap:14px}.cp-tag{display:none}.cp-co{margin-left:auto;font-size:10.5px;text-align:right}.cp-brand{font-size:22px}.cp-brand img{width:40px;height:40px}.auth-split>.auth-card{align-self:start;padding-top:28px}}
+/* opening splash */
+.splash{min-height:calc(100vh / var(--z,1));display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#1b3324,#0d1310 72%);color:#EEF3EF}
+.sp-in{display:flex;flex-direction:column;align-items:center}
+.sp-ring{stroke-dasharray:283;stroke-dashoffset:283;animation:spDraw 1s ease forwards}
+.sp-gnd{opacity:0;animation:spFade .5s .5s forwards}
+.sp-tree{transform-origin:0 30px;transform:scale(.2);opacity:0;animation:spGrow .7s .55s cubic-bezier(.2,1.3,.4,1) forwards}
+.sp-pt{stroke-dasharray:130;stroke-dashoffset:130;animation:spDraw .6s 1.05s ease forwards}.sp-bc{opacity:0;animation:spFade .3s 1.4s forwards}
+.sp-name{font:600 42px "Montserrat",system-ui,sans-serif;letter-spacing:.02em;margin-top:8px;opacity:0;transform:translateY(6px);animation:spUp .6s 1.2s forwards}
+.sp-by{font:500 11px "Montserrat",system-ui,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:#93AD9A;opacity:0;animation:spFade .6s 1.45s forwards}
+.sp-dz{margin-top:34px;opacity:0;animation:spFade .5s 1.6s forwards}.sp-dz .dozer p{color:#8EA195}
+@keyframes spDraw{to{stroke-dashoffset:0}}@keyframes spFade{to{opacity:1}}@keyframes spGrow{to{transform:none;opacity:1}}@keyframes spUp{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.sp-ring,.sp-pt{animation:none;stroke-dashoffset:0}.sp-gnd,.sp-tree,.sp-bc,.sp-name,.sp-by,.sp-dz{animation:none;opacity:1;transform:none}}
+.auth.auth-split,.splash{position:fixed;inset:0;z-index:5;overflow:auto;min-height:0}
+.auth.auth-split .cp-panel{min-height:100%}
+body:has(#splash) #modal{visibility:hidden}

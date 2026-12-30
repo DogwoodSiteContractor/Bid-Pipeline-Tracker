@@ -453,10 +453,11 @@ function renderNow(){if(typeof S!=='undefined'&&S.session&&S.profile&&S.profile.
   if(typeof S!=='undefined'&&S.quotes&&!sbxOn()&&S.quotes.some(q=>SBX_IDS.has(q.bid_id)))sbxQMerge();
   const main=$('#main');const top=$('#topwrap');
   if(!CONFIGURED){top.hidden=true;main.innerHTML=setupScreen();return}
-  if(S.loading){top.hidden=true;main.innerHTML=`<div class="auth">${dozerLoader('Loading')}</div>`;return}
+  if(splashHold(main,top))return;
+  if(S.loading){top.hidden=true;if(!$('#splash')){main.innerHTML=canopySplash();splashHold.t0=performance.now()}return}
   if(!S.session){top.hidden=true;main.innerHTML=authScreen();return}
   if(S.needPassword||(S.profile&&S.profile.must_change_pw)){top.hidden=true;main.innerHTML=setPasswordScreen();return}
-  if(!S.profile){top.hidden=true;main.innerHTML=`<div class="auth">${dozerLoader('Loading')}</div>`;return}
+  if(!S.profile){top.hidden=true;if(!$('#splash')){main.innerHTML=canopySplash();splashHold.t0=performance.now()}return}
   if(role()==='pending'){top.hidden=true;main.innerHTML=pendingScreen();return}
   top.hidden=false;if(S.settings.company!==coApply.last){coApply.last=S.settings.company;coApply(S.settings.company)}renderTop();
   const a=document.activeElement;const fid=a&&a.id&&main.contains(a)?a.id:null;/* the same field can show twice (outline list + activity card): remember which copy had the cursor */const fix=fid?[...main.querySelectorAll('#'+CSS.escape(fid))].indexOf(a):0;const pos=fid?a.selectionStart:null;const pe=fid?a.selectionEnd:null;const raw=fid&&a.tagName==='INPUT'&&a.type==='text'?a.value:null;
@@ -483,7 +484,7 @@ function subNav(){const g=navGroups().find(x=>x[2].includes(S.view));if(!g)retur
   return `<div class="subnav">${subs.map(v=>`<button class="${S.view===v?'on':''}" data-act="nav" data-v="${v}">${SUBNAV_LABEL[v]}</button>`).join('')}</div>`}
 function renderTop(){setTimeout(()=>{presPaint();presTrack(false)},0);
   const company=S.settings.general?.companyName||CFG.companyName||APP_NAME;
-  $('#top').innerHTML=`<button class="brand" ${isAdmin()?'data-act="company" title="Edit company name"':'tabindex="-1" style="cursor:default"'}>${BRAND.logo?`<img class="brand-logo" src="${esc(BRAND.logo)}" alt="">`:'<span class="stake"></span>'}<span><b>${esc(company)}</b><small>${esc(APP_NAME)}</small></span></button>
+  $('#top').innerHTML=`<button class="brand" ${isAdmin()?'data-act="company" title="Edit company name"':'tabindex="-1" style="cursor:default"'}><img class="brand-logo brand-canopy" src="img/canopy/mark-dark.svg" alt=""><span><b>${esc(APP_NAME)}</b><small>${esc(company)}</small></span></button>
   <nav class="nav">${navGroups().map(([k,l,mem])=>`<button class="${mem.includes(S.view)?'on':''}" data-act="nav" data-v="${k}">${l}</button>`).join('')}</nav>
   <div class="nav-more" hidden><button class="nav-morebtn" data-act="nav-more" aria-haspopup="true" aria-expanded="false">More ▾</button><div class="nav-menu" role="menu" hidden></div></div>
   <div class="pres" id="pres"></div>${role()==='board'?'':`<button class="topsearch" data-act="pal-open" aria-label="Search (Ctrl+K)"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>`}${npBtn()}
@@ -510,22 +511,22 @@ function brandBlock(){return BRAND.loginLogo?`<picture>${BRAND.loginLogoDark?`<s
 function msgBlock(){const m=S.authMsg;return m?(m.err?`<div class="err">${esc(m.err)}</div>`:`<div class="okmsg">${esc(m.ok)}</div>`):''}
 function authScreen(){
   let remembered='',rememberOn=true;try{remembered=localStorage.getItem(EMAIL_KEY)||'';rememberOn=localStorage.getItem(REMEMBER_KEY)!=='0'}catch(e){}
-  if(S.authView==='code')return `<div class="auth"><div class="auth-card">${brandBlock()}<h1>Check your email</h1><p class="lead">We sent a reset email to <b>${esc(S.resetEmail)}</b>. Click the link in it to choose a new password. If the email shows a 6-digit code instead, type it below.</p>
+  if(S.authView==='code')return `<div class="auth auth-split">${canopyPanel()}<div class="auth-card"><h1>Check your email</h1><p class="lead">We sent a reset email to <b>${esc(S.resetEmail)}</b>. Click the link in it to choose a new password. If the email shows a 6-digit code instead, type it below.</p>
     <form id="code-form">${msgBlock()}<label class="f">Code from the email<input class="field" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,12}" maxlength="12" required autofocus placeholder="6-digit code"></label>
     <label class="f">New password<input class="field" type="password" name="p1" minlength="8" autocomplete="new-password" required></label>
     <label class="f">Confirm password<input class="field" type="password" name="p2" minlength="8" autocomplete="new-password" required></label>
     <button class="btn primary" type="submit">Save new password</button>
     <div class="rowx"><button type="button" class="linkbtn" data-act="auth-view" data-v="forgot">Send another email</button><button type="button" class="linkbtn" data-act="auth-view" data-v="login">Back to sign in</button></div>
     <p class="hint" style="margin-top:12px">Nothing after a few minutes, or the link says it expired? Check your junk or quarantine folder for a message from Supabase. If it still doesn’t work, ask an admin to set a temporary password for you on the Team page.</p></form></div></div>`;
-  if(S.authView==='resetlink')return `<div class="auth"><div class="auth-card">${brandBlock()}<h1>Choose a new password</h1><p class="lead">You opened the reset link from your email. Pick a new password to finish.</p>
+  if(S.authView==='resetlink')return `<div class="auth auth-split">${canopyPanel()}<div class="auth-card"><h1>Choose a new password</h1><p class="lead">You opened the reset link from your email. Pick a new password to finish.</p>
     <form id="resetlink-form">${msgBlock()}<label class="f">New password<input class="field" type="password" name="p1" minlength="8" autocomplete="new-password" required autofocus></label>
     <label class="f">Confirm password<input class="field" type="password" name="p2" minlength="8" autocomplete="new-password" required></label>
     <button class="btn primary" type="submit">Save new password</button>
     <div class="rowx"><button type="button" class="linkbtn" data-act="auth-view" data-v="forgot">Send a new reset email</button><button type="button" class="linkbtn" data-act="auth-view" data-v="login">Back to sign in</button></div></form></div></div>`;
-  if(S.authView==='forgot')return `<div class="auth"><div class="auth-card">${brandBlock()}<h1>Reset your password</h1><p class="lead">We’ll email you a link to set a new one.</p>
+  if(S.authView==='forgot')return `<div class="auth auth-split">${canopyPanel()}<div class="auth-card"><h1>Reset your password</h1><p class="lead">We’ll email you a link to set a new one.</p>
     <form id="forgot-form">${msgBlock()}<label class="f">Email<input class="field" type="email" name="email" autocomplete="email" required value="${esc(remembered)}"></label>
     <button class="btn primary" type="submit">Send reset link</button><div class="rowx"><button type="button" class="linkbtn" data-act="auth-view" data-v="login">Back to sign in</button></div></form></div></div>`;
-  return `<div class="auth"><div class="auth-card">${brandBlock()}<h1>Sign in</h1><p class="lead">Use the email your admin set up for you.</p>
+  return `<div class="auth auth-split">${canopyPanel()}<div class="auth-card"><h1>Sign in</h1><p class="lead">Use the email your admin set up for you.</p>
   <form id="login-form">${msgBlock()}
    <label class="f">Email<input class="field" type="email" name="email" autocomplete="username" required value="${esc(remembered)}" ${remembered?'':'autofocus'}></label>
    <label class="f">Password<input class="field" type="password" name="password" autocomplete="current-password" required ${remembered?'autofocus':''}></label>
@@ -533,13 +534,13 @@ function authScreen(){
    <button class="btn primary" type="submit">Sign in</button></form>
   <p class="hint" style="margin-top:14px">Don’t have a login? Ask your admin to add you.</p></div></div>`;
 }
-function setPasswordScreen(){return `<div class="auth"><div class="auth-card">${brandBlock()}<h1>${S.profile&&S.profile.must_change_pw?'Create your password':'Set your password'}</h1><p class="lead">${S.profile&&S.profile.must_change_pw?'Welcome. You signed in with a temporary password — choose your own to continue.':'Choose a password for '+esc(S.session?.user?.email||'your account')+'.'}</p>
+function setPasswordScreen(){return `<div class="auth auth-split">${canopyPanel()}<div class="auth-card"><h1>${S.profile&&S.profile.must_change_pw?'Create your password':'Set your password'}</h1><p class="lead">${S.profile&&S.profile.must_change_pw?'Welcome. You signed in with a temporary password — choose your own to continue.':'Choose a password for '+esc(S.session?.user?.email||'your account')+'.'}</p>
   <form id="password-form">${msgBlock()}<label class="f">New password<input class="field" type="password" name="p1" minlength="8" autocomplete="new-password" required autofocus></label>
   <label class="f">Confirm password<input class="field" type="password" name="p2" minlength="8" autocomplete="new-password" required></label>
   <button class="btn primary" type="submit">Save password</button></form></div></div>`}
-function pendingScreen(){return `<div class="auth"><div class="auth-card">${brandBlock()}<h1>Almost there</h1><p class="lead">You’re signed in as ${esc(S.session?.user?.email)}, but an admin hasn’t given your account access yet. Ask your precon manager to set your role on the Team page, then sign in again.</p>${msgBlock()}
+function pendingScreen(){return `<div class="auth auth-split">${canopyPanel()}<div class="auth-card"><h1>Almost there</h1><p class="lead">You’re signed in as ${esc(S.session?.user?.email)}, but an admin hasn’t given your account access yet. Ask your precon manager to set your role on the Team page, then sign in again.</p>${msgBlock()}
   <div class="rowx"><button class="btn" data-act="recheck">Check again</button><button class="btn" data-act="signout">Sign out</button></div></div></div>`}
-function setupScreen(){return `<div class="auth"><div class="auth-card">${brandBlock()}<h1>Connect Supabase</h1><p class="lead">This copy of the app isn’t connected to a database yet. Open <b>config.js</b> and paste your Supabase project URL and anon key, then reload. The README walks through every step.</p></div></div>`}
+function setupScreen(){return `<div class="auth auth-split">${canopyPanel()}<div class="auth-card"><h1>Connect Supabase</h1><p class="lead">This copy of the app isn’t connected to a database yet. Open <b>config.js</b> and paste your Supabase project URL and anon key, then reload. The README walks through every step.</p></div></div>`}
 
 document.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target;const fd=new FormData(f);const btn=f.querySelector('button[type=submit]');
@@ -9592,6 +9593,20 @@ document.addEventListener('change',e=>{const t=e.target;if(!isDev())return;
    ===================================================================== */
 S.fun=S.fun||{tab:'trophy',who:null,game:null};S.fun_stats=S.fun_stats||[];S.crew=S.crew||null;S.trophy=S.trophy||null;
 
+/* ---------- Canopy brand: sign-in panel + opening splash ---------- */
+function canopyTopo(){return `<svg class="cp-topo" viewBox="0 0 400 600" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#7DB58A" stroke-width="1.2">${[0,1,2,3,4,5].map(i=>`<path d="M-20 ${430+i*32} C80 ${390+i*32} 140 ${450+i*32} 240 ${410+i*32} S380 ${340+i*34} 440 ${370+i*32}"/>`).join('')}${[0,1].map(i=>`<path opacity=".6" d="M-20 ${120+i*30} C60 ${90+i*30} 130 ${140+i*30} 210 ${110+i*30} S350 ${60+i*32} 440 ${90+i*30}"/>`).join('')}</g></svg>`}
+function canopyPanel(){return `<aside class="cp-panel">${canopyTopo()}<div class="cp-brand"><img src="img/canopy/mark-dark.svg" alt=""><span>Canopy</span></div>
+  <div class="cp-tag">Every project.<br><em>Bid to closeout.</em></div><div class="cp-co">${esc(CFG.companyName||'Dogwood Site Contractors')}</div></aside>`}
+function splashHold(main,top){const end=(splashHold.t0||0)+2000;if(!$('#splash')||performance.now()>=end)return false;top.hidden=true;clearTimeout(splashHold.t);splashHold.t=setTimeout(render,end-performance.now()+20);return true}
+function canopySplash(){const PT='M0 9 C-17 4 -21 -24 -12 -35 Q-6 -41 0 -34.5 Q6 -41 12 -35 C21 -24 17 4 0 9Z';
+  return `<div class="splash" id="splash" role="status" aria-label="Loading Canopy"><div class="sp-in">
+  <svg class="sp-mark" viewBox="-50 -50 100 100" width="132" height="132" aria-hidden="true"><defs><clipPath id="spc"><circle r="42.5"/></clipPath>
+   <mask id="spk" maskUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120"><rect x="-60" y="-60" width="120" height="120" fill="#fff"/><g transform="translate(0,2) scale(.74) translate(0,-14) scale(.5)" fill="none" stroke="#000" stroke-width="4.4" stroke-linejoin="round">${[0,90,180,270].map(a=>`<path class="sp-pt" d="${PT}" transform="rotate(${a})"/>`).join('')}<circle class="sp-bc" r="3" stroke-width="2.2"/></g></mask></defs>
+   <circle class="sp-ring" r="45" fill="none" stroke="#A9D3B1" stroke-width="3.4" transform="rotate(90)"/>
+   <g clip-path="url(#spc)"><g class="sp-tree"><g mask="url(#spk)"><g transform="translate(0,2) scale(.74)"><g fill="#A9D3B1"><circle cx="-23" cy="-12" r="19"/><circle cx="0" cy="-24" r="23"/><circle cx="23" cy="-12" r="19"/><circle cx="0" cy="-5" r="21"/><circle cx="-36" cy="-1" r="11"/><circle cx="36" cy="-1" r="11"/></g><path d="M-4.5 34 L-3 6 L-12 -2 L-10 -4.5 L-2 1 L-1.5 -6 L1.5 -6 L2 1 L10 -4.5 L12 -2 L3 6 L4.5 34Z" fill="#7DB58A"/></g></g></g>
+   <g class="sp-gnd"><path d="M-50 31 C-20 27 20 27 50 31 V52 H-50Z" fill="#7DB58A" opacity=".5"/><path d="M-50 37 C-20 33 20 33 50 37" fill="none" stroke="#A9D3B1" stroke-width="1.8" stroke-linecap="round" opacity=".55"/></g></g></svg>
+  <div class="sp-name">Canopy</div><div class="sp-by">${esc(CFG.companyName||'Dogwood Site Contractors')}</div>
+  <div class="sp-dz">${dozerLoader('Loading your bids')}</div></div></div>`}
 /* ---------- dozer loading screen ---------- */
 function dozerLoader(label){return `<div class="dozer" role="status" aria-label="${esc(label||'Loading')}"><div class="dozer-lane"><div class="dozer-rig"><svg viewBox="0 0 120 60" width="96" height="48" aria-hidden="true">
   <rect x="34" y="14" width="26" height="20" rx="3" fill="var(--top)"/><rect x="38" y="17" width="12" height="10" rx="1.5" fill="#BFE0F5"/>
