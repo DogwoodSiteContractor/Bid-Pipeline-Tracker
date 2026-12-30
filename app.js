@@ -468,8 +468,11 @@ function renderNow(){if(typeof S!=='undefined'&&S.session&&S.profile&&S.profile.
   // spreadsheet cells have no id: remember the focused cell (and anything typed but not saved yet) by its data attributes
   const cellSel=a&&!fid&&main.contains(a)&&a.dataset?(a.dataset.wbk&&a.dataset.id?`[data-wbk="${a.dataset.wbk}"][data-id="${a.dataset.id}"]`:a.dataset.wbnew?`[data-wbnew="${a.dataset.wbnew}"]`:a.dataset.sh&&a.dataset.rw?`#sh-wrap [data-rw="${a.dataset.rw}"][data-sh="${a.dataset.sh}"]`:null):null;
   const cellVal=cellSel&&a.tagName==='INPUT'&&a.value!==a.defaultValue?a.value:null;let cellPos=null;try{cellPos=cellSel&&a.tagName==='INPUT'?[a.selectionStart,a.selectionEnd]:null}catch(e){}
+  const wy=window.scrollY,wv=S.view;
   main.innerHTML=(estsTabFor()?estsTabs(estsTabFor()):subNav())+(typeof tourBanner==='function'&&S.view===(navItems()[0]||[])[0]?tourBanner():'')+views[S.view]();
   keep.forEach(([id,top,left,ks])=>{const e=id&&document.getElementById(id);if(e&&(e.dataset.ksel||'')===ks){e.scrollTop=top;e.scrollLeft=left}});
+  // a redraw of the same page shouldn't move the page itself
+  if(wy&&!document.documentElement.classList.contains('eb-lock')&&Math.abs(window.scrollY-wy)>1)window.scrollTo(0,wy);
   if(cellSel){const n=main.querySelector(cellSel);if(n){if(cellVal!=null)n.value=cellVal;n.focus({preventScroll:true});try{if(cellPos&&cellPos[0]!=null)n.setSelectionRange(cellPos[0],cellPos[1])}catch(e){}}}
   if(typeof wbPaint==='function'&&main.querySelector('#wb-grid'))requestAnimationFrame(()=>wbPaint());if(typeof xsPaint==='function'&&main.querySelector('#sh-wrap'))requestAnimationFrame(()=>xsPaint());if(main.querySelector('#prop-paper'))requestAnimationFrame(()=>ppPaginate());if(main.querySelector('#eb,#bal-fit'))ebFit();else document.documentElement.classList.remove('eb-lock');
   if(fid){const dup=main.querySelectorAll('#'+CSS.escape(fid));const n=dup[fix]||dup[0]||document.getElementById(fid);if(n){if(raw!=null&&n.tagName==='INPUT'&&n.type==='text'&&n.value!==raw&&num(raw.replace(/[,$\s]/g,''))===num(n.value))n.value=raw;n.focus({preventScroll:true});try{n.setSelectionRange(pos,pe??pos)}catch(e){}if(n.type==='number'){const v=n.value;n.value='';n.value=v}}}
@@ -6334,7 +6337,15 @@ function estStatusText(){const E=S.est;if(!E||!E.row)return '';if(E.conflict)ret
 function estStatus(){const el=$('#est-status');if(el)el.innerHTML=estStatusText()}
 function estRemote(p){clearTimeout(estRemote._t);estRemote._t=setTimeout(loadEstIndex,400);const E=S.est;const n=p.new||{};
   if(E&&E.saving){setTimeout(()=>estRemote(p),600);return}
-  if(!E||!E.row||n.bid_id!==E.bidId||(n.part||'')!==(E.part||'')||!(n.version>E.row.version))return;if(E.dirty||E.saving){E.conflict=true;if(S.view==='estimate')render()}else estOpen(E.bidId)}
+  if(!E||!E.row||n.bid_id!==E.bidId||(n.part||'')!==(E.part||'')||!(n.version>E.row.version))return;if(E.dirty||E.saving){E.conflict=true;if(S.view==='estimate')render()}else estRefresh()}
+// someone else saved this estimate: pull their version in quietly — keep what you have selected, open and scrolled to, and any pop-up you're in
+async function estRefresh(){const E=S.est;if(!E||!E.row||E.sbx)return;const bidId=E.bidId,part=E.part||'';
+  try{const {data,error}=await sb.from('estimates').select('*').eq('bid_id',bidId).eq('part',part).maybeSingle();if(error||!data)return;
+    const E2=S.est;if(E2!==E||E2.dirty||E2.saving||!(data.version>E2.row.version)){if(E2===E&&E2.dirty)E2.conflict=true;return}
+    E2.row={id:data.id,version:data.version,updated_at:data.updated_at,updated_by_name:data.updated_by_name};E2.data=estNorm(data.data);E2.conflict=false;
+    const d=E2.data,sel=E2.sel;if(sel&&sel.id&&!estFind(d,sel.t,sel.id))E2.sel=d.sections[0]?{t:'sec',id:d.sections[0].id}:null;
+    if(S.view==='estimate'){render();if(M&&typeof EC==='function'&&['qfpdf','rpick','estmath','mobec'].includes(M.kind))renderModal()}
+    toast(`Updated with ${data.updated_by_name?data.updated_by_name+'’s':'the latest'} changes`)}catch(e){}}
 window.addEventListener('beforeunload',e=>{if(S.est&&(S.est.dirty||S.est.saving)){estSave();e.preventDefault();e.returnValue=''}});
 
 /* ---------- editing context (the estimate, or a template in the codebook) ---------- */
