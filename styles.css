@@ -4959,3 +4959,22 @@ body:has(#splash) #modal{visibility:hidden}
 .qd-scan{font-size:12px;color:var(--ink-3);margin-left:8px}
 .qd-hl.pick{box-shadow:0 0 0 3px #e0a000;background:rgba(255,200,0,.55)}
 .qd-sug{max-width:320px}
+/* smart find: every line clickable, lit lines being priced, their numbers clickable */
+.qd-ln{position:absolute;border-radius:4px;cursor:pointer;mix-blend-mode:multiply}
+.qd-ln:hover{box-shadow:0 0 0 1px rgba(60,120,200,.7);background:rgba(80,140,220,.08)}
+.qd-ln.on{background:rgba(255,214,0,.42);box-shadow:0 0 0 2px rgba(230,170,0,.9)}
+.qd-ln.on.lrn{background:rgba(120,200,130,.4);box-shadow:0 0 0 2px rgba(60,150,80,.9)}
+.qd-ln.on:hover{background:rgba(255,190,0,.3);box-shadow:0 0 0 2px rgba(200,80,40,.8)}
+.qd-ln.alt{background:rgba(255,230,120,.22);box-shadow:0 0 0 1px dashed rgba(230,170,0,.6);outline:1px dashed rgba(230,170,0,.7)}
+.qd-ln.off{outline:1px dashed rgba(200,60,40,.5)}
+.qd-fig{position:absolute;border-radius:3px;cursor:pointer;z-index:2;box-shadow:inset 0 0 0 1px rgba(40,100,200,.35)}
+.qd-fig:hover{background:rgba(40,110,220,.18);box-shadow:inset 0 0 0 2px rgba(40,100,200,.8)}
+.qd-fig.use{box-shadow:inset 0 0 0 2px #1a6fd1,0 0 0 1px #fff;background:rgba(40,110,220,.14)}
+.qd-fig.ext{box-shadow:inset 0 0 0 1px rgba(40,100,200,.6);background:rgba(40,110,220,.06)}
+.qd-tip{font-size:11px;color:var(--ink-3);margin-top:2px}.qd-lrn{font-size:11.5px;color:var(--good)}
+.qd-who{font-size:12px;color:var(--warn);font-weight:600;margin-left:8px}
+.ql-list{display:flex;flex-direction:column;gap:8px}.ql-g{display:flex;flex-direction:column;gap:2px}.ql-g>b{font-size:13px}
+.ql-r{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 6px;border-radius:5px;background:var(--surface-2)}.ql-r>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ql-r.reject>span{color:var(--ink-3)}.ql-r .rm{flex:none}
+.qh-yr{margin-left:auto;display:inline-flex;gap:6px;align-items:center}.qh-tbl tfoot td{position:sticky;bottom:0;background:var(--surface-2);border-top:2px solid var(--line)}
+td[data-qhrow]{cursor:context-menu}
