@@ -134,10 +134,10 @@ function qpdfAna(l,prof,pick){const F=qpdfFigs(l);F.forEach((f,k)=>{if(k===0&&f.
   if($.length>=2){const e=$[$.length-1],u=$[$.length-2];if(u.v<=e.v){const lq=Q.find(q=>near(u.v*q.v,e.v));return {unit:u.v,ext:e.v,qty:lq?lq.v:u.v?+(e.v/u.v).toFixed(3):1,fig:e}}}
   if($.length>=1){const e=$[$.length-1];const lq=F.find(f=>f.lead);if(lq&&$.length===1&&lq.v>0)return {unit:e.v/lq.v,ext:e.v,qty:lq.v,fig:e};}
   if($.length===1)return {val:$[0].v,type:prof&&prof.type||null,fig:$[0]};return F.some(f=>!f.dim&&f.v>=100)?null:qpdfBlock(l,prof)}  // only a heading line (no figures of its own) is priced from the block under it
-function qpdfBlock(l,prof){let x=l.nx,n=0,sum=0,pieces=0;while(x&&n<15){n++;const t=x.text.trim();const F=qpdfFigs(x).filter(f=>f.money&&f.v>0);
-    if(/^\$?\s?[\d,]+\.\d\d$/.test(t)&&F.length===1){const v=F[0].v;return {unit:v,ext:v,qty:1,block:pieces||1,fig:null}}
-    if(!F.length){if(pieces)break;x=x.nx;continue}const a=qpdfAna(Object.assign({},x,{nx:null}),prof);if(a){sum+=a.ext!=null?a.ext:a.val||0;pieces++}x=x.nx}
-  return pieces?{unit:sum,ext:sum,qty:1,block:pieces,fig:null}:null}
+function qpdfBlock(l,prof){let x=l.nx,n=0,sum=0,pieces=0;const B=[],S2=[];while(x&&n<15){n++;const t=x.text.trim();const F=qpdfFigs(x).filter(f=>f.money&&f.v>0);
+    if(/^\$?\s?[\d,]+\.\d\d$/.test(t)&&F.length===1){const v=F[0].v;return {unit:v,ext:v,qty:1,block:pieces||1,fig:null,show:[{l:x,f:F[0],sub:true}],blk:B}}
+    if(!F.length){if(pieces)break;x=x.nx;continue}const a=qpdfAna(Object.assign({},x,{nx:null}),prof);if(a){sum+=a.ext!=null?a.ext:a.val||0;pieces++;B.push(x);if(a.fig)S2.push({l:x,f:a.fig})}x=x.nx}
+  return pieces?{unit:sum,ext:sum,qty:1,block:pieces,fig:null,show:S2,blk:B}:null}
 
 /* ---------- what Canopy has learned (shared) ---------- */
 function qlLoad(force){if(QPDF.qlP&&!force&&Date.now()-QPDF.qlAt<60000)return QPDF.qlP;QPDF.qlAt=Date.now();
@@ -166,11 +166,16 @@ function qpdfAuto(V,r,c){const vid=c.q.vendor_id,vn=c.v?.company||'';const mine=
   const hits=[...learned,...sc.filter(o=>o.s>=best*.97&&!learned.has(o.ix)).slice(0,80).map(o=>o.ix)];
   const maybe=sc.filter(o=>o.s<best*.97&&o.s>=best*.85).slice(0,6).map(o=>o.ix);return {hits:learned.size&&best<.6?[...learned]:hits,maybe,learned}}
 // draw: every line can be clicked; lit lines are the ones being priced; their numbers can be clicked to choose the price
-function qpdfPaint(V,i,c){const X=QPDF.sel;document.querySelectorAll('.qd-hl,.qd-ln,.qd-fig').forEach(e=>e.remove());const prof=qlProf(c.q.vendor_id,c.v?.company);let first=null;
+function qpdfPaint(V,i,c){const X=QPDF.sel;document.querySelectorAll('.qd-hl,.qd-ln,.qd-fig,.qd-tag,.qd-blk').forEach(e=>e.remove());const prof=qlProf(c.q.vendor_id,c.v?.company);let first=null;
   V.lines.forEach((l,ix)=>{const pgEl=V.el.querySelector(`.qd-pg[data-pg="${l.pg}"]`);if(!pgEl)return;const on=X.on.has(ix);
     const d=document.createElement('div');d.className='qd-ln'+(on?' on'+(X.learned.has(ix)?' lrn':''):X.alt.has(ix)?' alt':'')+(X.off.has(ix)?' off':'');d.dataset.ln=ix;
     d.style.cssText=`left:${l.x0-4}px;top:${l.top-3}px;width:${l.x1-l.x0+8}px;height:${l.bot-l.top+6}px`;d.title=on?'Click to leave this line out':'Click to add this line';pgEl.appendChild(d);
-    if(on){if(!first)first=d;const a=qpdfAna(l,prof,X.on.get(ix));qpdfFigs(l).forEach((f,fx)=>{if(f.dim&&!f.money||(!f.money&&f.x0-l.x0<3&&fx===0))return;const b=document.createElement('div');
+    if(on){if(!first)first=d;const a=qpdfAna(l,prof,X.on.get(ix));
+      if(a){const amt=a.ext!=null?a.ext:a.unit!=null&&a.qty?a.unit*a.qty:a.val;const tg=document.createElement('div');tg.className='qd-tag'+(a.block?' blk':'');tg.textContent=money2(amt);
+        tg.title=a.block?'Price taken from the lines under this heading':a.ext!=null?'Line total (extension) used':'Price used';const rx=Math.max(l.x1,...(a.blk||[]).map(b=>b.x1));tg.style.cssText=rx+95<l.pw?`left:${rx+10}px;top:${l.top-2}px`:`right:${l.pw-rx}px;top:${l.top-17}px`;pgEl.appendChild(tg)}
+      else{const tg=document.createElement('div');tg.className='qd-tag none';tg.textContent='no price — click it';tg.style.cssText=`left:${l.x1+10}px;top:${l.top-2}px`;pgEl.appendChild(tg)}
+      if(a&&a.blk)a.blk.forEach(b=>{const e=document.createElement('div');e.className='qd-blk';e.style.cssText=`left:${b.x0-4}px;top:${b.top-2}px;width:${b.x1-b.x0+8}px;height:${b.bot-b.top+4}px`;pgEl.appendChild(e)});
+      if(a&&a.show)a.show.forEach(({l:b,f})=>{const e=document.createElement('div');e.className='qd-fig use ro';e.style.cssText=`left:${f.x0-2}px;top:${b.top-2}px;width:${f.x1-f.x0+4}px;height:${b.bot-b.top+4}px`;pgEl.appendChild(e)});qpdfFigs(l).forEach((f,fx)=>{if(!(f.v>0)||f.dim&&!f.money||(!f.money&&f.x0-l.x0<3&&fx===0))return;const b=document.createElement('div');
       b.className='qd-fig'+(a&&a.fig===f?' use':'')+(a&&(a.ext===f.v&&a.fig!==f)?' ext':'');b.dataset.ln=ix;b.dataset.fx=fx;b.title='Use this number as the price';
       b.style.cssText=`left:${f.x0-2}px;top:${l.top-2}px;width:${f.x1-f.x0+4}px;height:${l.bot-l.top+4}px`;pgEl.appendChild(b)})}});
   const host=document.getElementById('qd-host');if(QPDF.scrollTo&&first&&host){QPDF.scrollTo=false;const hr=host.getBoundingClientRect(),er=first.getBoundingClientRect();if(er.top<hr.top+30||er.bottom>hr.bottom-30)host.scrollTo({top:host.scrollTop+er.top-hr.top-hr.height*.25,behavior:'smooth'})}
