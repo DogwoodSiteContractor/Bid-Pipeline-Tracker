@@ -4955,3 +4955,5 @@ body:has(#splash) #modal{visibility:hidden}
 .qd-sug{display:block;margin:4px 0 0 auto;background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn);border-radius:6px;padding:2px 8px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
 .qd-sug b{color:var(--warn)}
 .qd-scan{font-size:12px;color:var(--ink-3);margin-left:8px}
+.qd-hl.pick{box-shadow:0 0 0 3px #e0a000;background:rgba(255,200,0,.55)}
+.qd-sug{white-space:normal;max-width:300px;text-align:right}.qd-sug small{display:block;color:var(--ink-3);font-size:11px}

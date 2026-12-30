@@ -99,15 +99,24 @@ function qpdfTok(t){return String(t).toLowerCase().replace(/(\d)\s*(["″”]|in
 function qpdfScore(line,want){const L=new Set(line.tok);let s=0,tot=0,wHit=0,wAll=0;want.toks.forEach(w=>{const num=/^\d/.test(w);const wt=num?2:1;tot+=wt;if(!num)wAll++;if(L.has(w)){s+=wt;if(!num)wHit++}else if(!num&&w.length>3&&line.tok.some(x=>x.startsWith(w.slice(0,4)))){s+=wt*.6;wHit++}});if(wAll&&!wHit)return 0;
   let sc=tot?s/tot:0;if(want.unit&&L.has(want.unit))sc+=.08;if(want.q&&line.tok.some(x=>Math.abs(parseFloat(x.replace(/,/g,''))-want.q)<.001))sc+=.12;return sc}
 // the unit price on a matched line: the money figure that times the quantity gives another figure on the line, else the first money figure
-function qpdfPrice(line,q){const nums=(line.text.match(/\$?\s?\d{1,3}(?:,\d{3})*(?:\.\d{1,4})|\$\s?\d+/g)||[]).map(x=>parseFloat(x.replace(/[$,\s]/g,''))).filter(x=>x>0&&x!==q);if(!nums.length)return null;
-  if(q)for(const a of nums)if(nums.some(b=>b!==a&&Math.abs(a*q-b)<=Math.max(.02*b,.05)))return a;return nums.length>1?Math.min(...nums.slice(0,2)):nums[0]}
+// the unit price on a matched line — only dollar figures count (heights, quantities and item numbers are ignored);
+// with two dollar figures, the one that times the quantity gives the other is the unit price
+function qpdfPrice(line,q){const nums=(line.text.match(/\$\s?\d[\d,]*(?:\.\d+)?/g)||[]).map(x=>parseFloat(x.replace(/[$,\s]/g,''))).filter(x=>x>0);if(!nums.length)return null;
+  if(q&&nums.length>1)for(const a of nums)if(nums.some(b=>b!==a&&Math.abs(a*q-b)<=Math.max(.02*b,.05)))return a;return nums.length>1?Math.min(...nums.slice(0,2)):nums[0]}
 function qpdfFind(i){QPDF.want=i;const V=M&&M.kind==='qfpdf'&&M.url&&QPDF.views[M.url];document.querySelectorAll('.qd-hl,.qd-sug').forEach(e=>e.remove());if(!V||!V.lines||!V.lines.length)return;
   const {C,c}=qpdfCur();const r=C&&C.rows[i];if(!r)return;const want={toks:qpdfTok(r.desc).filter(w=>!QPDF_STOP.has(w)),unit:QPDF_SYN[String(r.unit||'').toLowerCase()]||String(r.unit||'').toLowerCase(),q:num(r.q)};if(!want.toks.length)return;
-  const sc=V.lines.map(l=>({l,s:qpdfScore(l,want)})).filter(o=>o.s>=.45).sort((a,b)=>b.s-a.s);if(!sc.length)return;const best=sc[0];const near=sc.slice(1,3).filter(o=>o.s>=best.s*.88);
-  const mark=(o,cls)=>{const pgEl=V.el.querySelector(`.qd-pg[data-pg="${o.l.pg}"]`);if(!pgEl)return null;const d=document.createElement('div');d.className='qd-hl '+cls;d.style.cssText=`left:${o.l.x0-4}px;top:${o.l.top-3}px;width:${o.l.x1-o.l.x0+8}px;height:${o.l.bot-o.l.top+6}px`;d.title=near.length?'Possible match — click to use this line':'Best match';d.onclick=()=>{qpdfSug(i,o.l,c);document.querySelectorAll('.qd-hl').forEach(x=>x.classList.replace('best','alt'));d.classList.replace('alt','best')};pgEl.appendChild(d);return d};
-  const el=mark(best,'best');near.forEach(o=>mark(o,'alt'));const host=document.getElementById('qd-host');if(el&&host){const hr=host.getBoundingClientRect(),er=el.getBoundingClientRect();if(er.top<hr.top+30||er.bottom>hr.bottom-30)host.scrollTo({top:host.scrollTop+er.top-hr.top-hr.height*.35,behavior:'smooth'})}
-  qpdfSug(i,best.l,c)}
-function qpdfSug(i,line,c){document.querySelectorAll('.qd-sug').forEach(e=>e.remove());if(!c||c.lump)return;const p=qpdfPrice(line,num(qpdfCur().C.rows[i].q));const inp=document.querySelector(`#modal [data-qdn="${i}"]`);if(p==null||!inp)return;
-  if(Math.abs((num(inp.value)||0)-p)<.0001)return;const b=document.createElement('button');b.type='button';b.className='qd-sug';b.innerHTML=`On the quote: <b>${money2(p)}</b> · Use it`;b.onmousedown=e=>e.preventDefault();
+  const sc=V.lines.map(l=>({l,s:qpdfScore(l,want)})).filter(o=>o.s>=.45).sort((a,b)=>b.s-a.s);if(!sc.length)return;const best=sc[0];
+  // every line that matches about as well as the best one (a precast quote can list 20 catch basins)
+  const hits=sc.filter(o=>o.s>=best.s*.97).slice(0,80),maybe=sc.filter(o=>o.s<best.s*.97&&o.s>=best.s*.85).slice(0,6);
+  const mark=(o,cls)=>{const pgEl=V.el.querySelector(`.qd-pg[data-pg="${o.l.pg}"]`);if(!pgEl)return null;const d=document.createElement('div');d.className='qd-hl '+cls;d.style.cssText=`left:${o.l.x0-4}px;top:${o.l.top-3}px;width:${o.l.x1-o.l.x0+8}px;height:${o.l.bot-o.l.top+6}px`;d.title='Click to use just this line’s price';d.onclick=()=>{qpdfSug(i,[o.l],c);document.querySelectorAll('.qd-hl.pick').forEach(x=>x.classList.remove('pick'));d.classList.add('pick')};pgEl.appendChild(d);return d};
+  const el=hits.map(o=>mark(o,'best'))[0];maybe.forEach(o=>mark(o,'alt'));const host=document.getElementById('qd-host');
+  if(el&&host){const hr=host.getBoundingClientRect(),er=el.getBoundingClientRect();if(er.top<hr.top+30||er.bottom>hr.bottom-30)host.scrollTo({top:host.scrollTop+er.top-hr.top-hr.height*.25,behavior:'smooth'})}
+  qpdfSug(i,hits.map(o=>o.l),c)}
+// one line: offer its price. Several (e.g. 17 catch basins): offer the average of their prices, with the count and total
+function qpdfSug(i,lines,c){document.querySelectorAll('.qd-sug').forEach(e=>e.remove());if(!c||c.lump)return;const inp=document.querySelector(`#modal [data-qdn="${i}"]`);if(!inp)return;
+  const q=num(qpdfCur().C.rows[i].q);const ps=lines.map(l=>qpdfPrice(l,lines.length>1?0:q)).filter(p=>p!=null);if(!ps.length)return;
+  const tot=ps.reduce((a,b)=>a+b,0),p=+(lines.length>1?tot/ps.length:ps[0]).toFixed(2);const b=document.createElement('button');b.type='button';b.className='qd-sug';
+  b.innerHTML=ps.length>1?`${ps.length} on the quote · total <b>${money2(tot)}</b> · avg <b>${money2(p)}</b> each · Use avg${q&&Math.round(q)!==ps.length?`<small>Your estimate has ${fmtN(q,0)}; the quote lists ${ps.length}.</small>`:''}`:`On the quote: <b>${money2(p)}</b> · Use it`;
+  if(Math.abs((num(inp.value)||0)-p)<.0001&&ps.length===1)return;b.onmousedown=e=>e.preventDefault();
   b.onclick=()=>{inp.value=String(p);inp.dispatchEvent(new Event('input',{bubbles:true}));b.remove();const n=document.querySelector(`#modal [data-qdn="${i+1}"]`);if(n){n.focus();n.select&&n.select()}};inp.closest('td').appendChild(b)}
 document.addEventListener('focusin',e=>{const t=e.target;if(!M||M.kind!=='qfpdf'||!t.dataset||t.dataset.qdn==null)return;qpdfFind(+t.dataset.qdn)});
