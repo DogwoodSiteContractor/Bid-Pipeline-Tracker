@@ -96,7 +96,7 @@ async function qpdfLines(V,pg,n,vp){let tc;try{tc=await pg.getTextContent()}catc
     const [x0,yb]=vp.convertToViewportPoint(it.transform[4],it.transform[5]);const [x1]=vp.convertToViewportPoint(it.transform[4]+(it.width||str.length*h*.5),it.transform[5]);const top=yb-h*vp.scale;
     let r=rows.find(r=>Math.abs(r.yb-yb)<h*vp.scale*.45);if(!r){r={yb,top,h:h*vp.scale,parts:[]};rows.push(r)}r.top=Math.min(r.top,top);r.parts.push({x0:Math.min(x0,x1),x1:Math.max(x0,x1),str})});
   rows.sort((a,b)=>a.yb-b.yb).forEach(r=>{r.parts.sort((a,b)=>a.x0-b.x0);const text=r.parts.map(p=>p.str).join(' ');
-    V.lines.push({pg:n,text,tok:qpdfTok(text),parts:r.parts,pw:vp.width,x0:Math.min(...r.parts.map(p=>p.x0)),x1:Math.max(...r.parts.map(p=>p.x1)),top:r.top,bot:r.yb+r.h*.25})})}
+    const pv=V.lines[V.lines.length-1];const L1={pg:n,text,tok:qpdfTok(text),parts:r.parts,pw:vp.width};if(pv&&pv.pg===n)pv.nx=L1;V.lines.push(Object.assign(L1,{x0:Math.min(...r.parts.map(p=>p.x0)),x1:Math.max(...r.parts.map(p=>p.x1)),top:r.top,bot:r.yb+r.h*.25}))})}
 const QPDF_SYN={class:'cl',cl:'cl',iii:'3',ii:'2',iv:'4',v:'5',inch:'in',inches:'in',ft:'ft',feet:'ft',foot:'ft',each:'ea',ea:'ea',ton:'ton',tons:'ton',lf:'lf',lnft:'lf',sch:'sch',schedule:'sch',reinforced:'rcp',degree:'deg',deg:'deg',
   san:'sanitary',sani:'sanitary',swr:'sewer',stm:'storm',strm:'storm',conc:'concrete',prec:'precast',hyd:'hydrant',hydt:'hydrant',assy:'assembly',asm:'assembly',vlv:'valve',
   mhs:'manhole',cbs:'cb',dbl:'double',sgl:'single',frm:'frame',fr:'frame',grt:'grate',grates:'grate',mj:'mj',bend:'bend',bends:'bend',ell:'bend',elbow:'bend',tees:'tee',
@@ -106,30 +106,38 @@ const QPDF_EXP={ssmh:'sanitary sewer manhole',sdmh:'storm drain manhole',smh:'se
   fh:'fire hydrant',gv:'gate valve',bfp:'backflow preventer',rpz:'backflow preventer rpz',fdc:'fire department connection',dip:'ductile iron',dicl:'ductile iron',fes:'flared end section',
   hw:'headwall',ews:'endwall',ocs:'outlet control structure',wm:'water main',fm:'force main',tbv:'tapping valve',tsv:'tapping sleeve valve',ts:'tapping sleeve',ftg:'fitting',ftgs:'fitting'};
 const QPDF_STOP=new Set(['the','and','of','a','w','with','to','for','x','per','pipe','-','&','dia','complete','includes','including','incl','new','type','std','standard']);
-function qpdfTok(t){const out=[];String(t).toLowerCase().replace(/(\d)\s*(["″”]|in\b|inch(es)?\b)/g,'$1in ').replace(/(\d)\s*(['’′]|ft\b|feet\b)/g,'$1ft ').replace(/(\d)\s*°/g,'$1 deg ')
+function qpdfTok(t){const out=[];String(t).toLowerCase().replace(/\bhead\s*-?\s*walls?\b/g,'headwall').replace(/\bend\s*-?\s*walls?\b/g,'endwall').replace(/\bpre\s*-?\s*cast\b/g,'precast').replace(/\bman\s*-?\s*holes?\b/g,'manhole')
+    .replace(/([a-z])(\d)/g,'$1 $2').replace(/(\d)([a-z]{2,})/g,(m,d,w)=>/^(in|inch|inches|ft|feet|deg)$/.test(w)?m:d+' '+w).replace(/(\d)\s*(["″”]|in\b|inch(es)?\b)/g,'$1in ').replace(/(\d)\s*(['’′]|ft\b|feet\b)/g,'$1ft ').replace(/(\d)\s*°/g,'$1 deg ')
     .replace(/[^a-z0-9.\/$ ]+/g,' ').split(/\s+/).forEach(w=>{w=w.replace(/^\.+|\.+$/g,'');if(!w)return;if(QPDF_EXP[w]){out.push(...QPDF_EXP[w].split(' '));return}
       if(w.length>4&&/[^s]s$/.test(w)&&!/\d/.test(w))w=w.slice(0,-1);if(QPDF_EXP[w]){out.push(...QPDF_EXP[w].split(' '));return}out.push(QPDF_SYN[w]||w)});return out}
 // a line's "signature": its words and sizes without prices, quantities or item numbers — what Canopy remembers
 const qpdfSig=t=>qpdfTok(t).filter(w=>!/^\$|^[\d,]+(\.\d+)?$/.test(w)&&!QPDF_STOP.has(w));
 function qpdfJac(a,b){const A=new Set(a),B=new Set(b);if(!A.size||!B.size)return 0;let n=0;A.forEach(x=>{if(B.has(x))n++});return n/(A.size+B.size-n)}
-function qpdfScore(line,want){const L=new Set(line.tok);let s=0,tot=0,wHit=0,wAll=0;want.toks.forEach(w=>{const num=/^\d/.test(w);const wt=num?2:1;tot+=wt;if(!num)wAll++;if(L.has(w)){s+=wt;if(!num)wHit++}else if(!num&&w.length>3&&line.tok.some(x=>x.startsWith(w.slice(0,4)))){s+=wt*.6;wHit++}});if(wAll&&!wHit)return 0;
+function qpdfScore(line,want){const L=new Set(line.tok);let s=0,tot=0,wHit=0,wAll=0;want.toks.forEach(w=>{const num=/^\d/.test(w);const wt=num?2:1;tot+=wt;if(!num)wAll++;if(L.has(w)){s+=wt;if(!num)wHit++}else if(num&&/^\d+(in|ft)$/.test(w)&&L.has(w.replace(/[a-z]+$/,''))){s+=wt*.6}else if(!num&&w.length>3&&line.tok.some(x=>x.startsWith(w.slice(0,4)))){s+=wt*.6;wHit++}});if(wAll&&!wHit)return 0;
   let sc=tot?s/tot:0;if(want.unit&&L.has(want.unit))sc+=.08;if(want.q&&line.tok.some(x=>Math.abs(parseFloat(x.replace(/[,$]/g,''))-want.q)<.001))sc+=.12;return sc}
 
 /* the numbers on a line, with where they sit. Money: has a $ or two decimals. Sizes (48", 4x4, 0-6') are set apart. */
 function qpdfFigs(l){if(l.figs)return l.figs;const out=[];(l.parts||[]).forEach(p=>{const re=/(\$\s?)?\d[\d,]*(?:\.\d+)?/g;let m;const L=p.str.length||1;
   while((m=re.exec(p.str))){const s=m[0];const v=parseFloat(s.replace(/[$,\s]/g,''));if(!isFinite(v))continue;const before=p.str.slice(Math.max(0,m.index-1),m.index),after=p.str.slice(m.index+s.length,m.index+s.length+3);
-    const money=!!m[1]||/\d\.\d\d$/.test(s);const dim=!money&&(/^\s*(["'″’”′]|in\b|ft\b|x|×|-\s*\d|\/|°|%)/i.test(after)||/[x×\/#-]$/i.test(before));
-    out.push({v,s,money,dim,x0:p.x0+(p.x1-p.x0)*m.index/L,x1:p.x0+(p.x1-p.x0)*(m.index+s.length)/L})}});return l.figs=out}
+    const money=!!m[1]||/\d\.\d\d$/.test(s);const dim=!money&&(/[a-z]$/i.test(before)||/^[a-z]/i.test(after)||/^\s*(["'″’”′]|in\b|ft\b|x|×|-\s*\d|\/|°|%)/i.test(after)||/[x×\/#-]$/i.test(before));
+    out.push({v,s,money,dol:!!m[1],dim,x0:p.x0+(p.x1-p.x0)*m.index/L,x1:p.x0+(p.x1-p.x0)*(m.index+s.length)/L})}});
+  // a line that uses $ signs: only the $ figures are money (a height like 6.89 is not)
+  if(out.some(f=>f.dol))out.forEach(f=>{if(f.money&&!f.dol)f.money=false});return l.figs=out}
 // work out a line's unit price, line total and quantity. pick = the number you clicked; prof = where this vendor puts the price
-function qpdfAna(l,prof,pick){const F=qpdfFigs(l);const $=F.filter(f=>f.money),Q=F.filter(f=>!f.money&&!f.dim&&f.v>0&&f.v<1e5);const near=(a,b)=>Math.abs(a-b)<=Math.max(.011*b,.05);
+function qpdfAna(l,prof,pick){const F=qpdfFigs(l);F.forEach((f,k)=>{if(k===0&&f.x0-l.x0<3&&f.v<1e4){f.money=false;f.lead=true}});const $=F.filter(f=>f.money&&f.v>0),Q=F.filter(f=>!f.money&&!f.dim&&f.v>0&&f.v<1e5);const near=(a,b)=>Math.abs(a-b)<=Math.max(.011*b,.05);
   const rel=f=>{for(const e of F)if(e!==f&&e.v>f.v&&!e.dim)for(const q of Q)if(q!==f&&q!==e&&near(f.v*q.v,e.v))return {unit:f.v,ext:e.v,qty:q.v,fig:f};
     for(const u of F)if(u!==f&&u.v<f.v&&!u.dim)for(const q of Q)if(q!==f&&q!==u&&near(u.v*q.v,f.v))return {unit:u.v,ext:f.v,qty:q.v,fig:f,extFig:true};return null};
   let f=pick!=null?F[pick]:null,learned=false;
   if(!f&&prof&&prof.xr!=null&&l.pw){const cx=prof.xr*l.pw;const c=F.filter(x=>!x.dim).map(x=>({x,d:Math.abs((x.x0+x.x1)/2-cx)})).sort((a,b)=>a.d-b.d)[0];if(c&&c.d<l.pw*.06){f=c.x;learned=true}}
   if(f)return rel(f)||{val:f.v,type:pick!=null?null:prof&&prof.type,fig:f,learned};
   for(const u of $){const r=rel(u);if(r&&!r.extFig)return r}
-  if($.length>=2){const a=$.slice(-2);const u=a[0].v<=a[1].v?a[0]:a[1],e=u===a[0]?a[1]:a[0];return {unit:u.v,ext:e.v,qty:u.v?+(e.v/u.v).toFixed(3):1,fig:u}}
-  if($.length===1)return {val:$[0].v,type:prof&&prof.type||null,fig:$[0]};return null}
+  if($.length>=2){const e=$[$.length-1],u=$[$.length-2];if(u.v<=e.v){const lq=Q.find(q=>near(u.v*q.v,e.v));return {unit:u.v,ext:e.v,qty:lq?lq.v:u.v?+(e.v/u.v).toFixed(3):1,fig:e}}}
+  if($.length>=1){const e=$[$.length-1];const lq=F.find(f=>f.lead);if(lq&&$.length===1&&lq.v>0)return {unit:e.v/lq.v,ext:e.v,qty:lq.v,fig:e};}
+  if($.length===1)return {val:$[0].v,type:prof&&prof.type||null,fig:$[0]};return F.some(f=>!f.dim&&f.v>=100)?null:qpdfBlock(l,prof)}  // only a heading line (no figures of its own) is priced from the block under it
+function qpdfBlock(l,prof){let x=l.nx,n=0,sum=0,pieces=0;while(x&&n<15){n++;const t=x.text.trim();const F=qpdfFigs(x).filter(f=>f.money&&f.v>0);
+    if(/^\$?\s?[\d,]+\.\d\d$/.test(t)&&F.length===1){const v=F[0].v;return {unit:v,ext:v,qty:1,block:pieces||1,fig:null}}
+    if(!F.length){if(pieces)break;x=x.nx;continue}const a=qpdfAna(Object.assign({},x,{nx:null}),prof);if(a){sum+=a.ext!=null?a.ext:a.val||0;pieces++}x=x.nx}
+  return pieces?{unit:sum,ext:sum,qty:1,block:pieces,fig:null}:null}
 
 /* ---------- what Canopy has learned (shared) ---------- */
 function qlLoad(force){if(QPDF.qlP&&!force&&Date.now()-QPDF.qlAt<60000)return QPDF.qlP;QPDF.qlAt=Date.now();
@@ -180,7 +188,7 @@ function qpdfSug(i,c,V,prof){document.querySelectorAll('.qd-sug').forEach(e=>e.r
   if(!L.length){box.innerHTML=`<div class="dim">Nothing picked on the quote.</div>${tip}`;qpdfSugPut(box,inp);return}
   const A=L.map(ix=>({ix,a:qpdfAna(V.lines[ix],prof,X.on.get(ix))}));const none=A.filter(x=>!x.a).length;const ok=A.filter(x=>x.a);
   let html='';if(L.length===1&&ok.length){const a=ok[0].a;const p=a.unit!=null?a.unit:(a.type==='ext'&&q?a.val/q:a.val);const P=+p.toFixed(2);
-    html=`<button type="button" data-use="${P}">On the quote: <b>${money2(P)}</b>${a.unit!=null&&a.qty&&a.ext?` <small class="dim">(${fmtN(a.qty,a.qty%1?2:0)} × ${money2(a.unit)} = ${money2(a.ext)})</small>`:a.type==='ext'&&q?` <small class="dim">(${money2(a.val)} ÷ ${fmtN(q,0)})</small>`:''} · Use it</button>`}
+    html=`<button type="button" data-use="${P}">On the quote: <b>${money2(P)}</b>${a.block?` <small class="dim">(total of the ${a.block>1?a.block+' pieces':'piece'} under it)</small>`:''}${!a.block&&a.unit!=null&&a.qty&&a.ext?` <small class="dim">(${fmtN(a.qty,a.qty%1?2:0)} × ${money2(a.unit)} = ${money2(a.ext)})</small>`:a.type==='ext'&&q?` <small class="dim">(${money2(a.val)} ÷ ${fmtN(q,0)})</small>`:''} · Use it</button>`}
   else if(ok.length){const tot=ok.reduce((s,{a})=>s+(a.ext!=null?a.ext:a.unit!=null&&a.qty?a.unit*a.qty:a.val),0);const qs=ok.reduce((s,{a})=>s+(a.qty||1),0);
     const pE=q?+(tot/q).toFixed(2):null,pA=+(tot/qs).toFixed(2);const allAuto=!X.learned.size&&L.every(ix=>X.auto.has(ix));const off=allAuto&&q&&Math.abs(qs-q)>.001;
     html=`<div>${L.length} lines · total <b>${money2(tot)}</b></div>${q?`<button type="button" data-use="${pE}">÷ ${fmtN(q,q%1?2:0)} in the estimate = <b>${money2(pE)}</b> each · Use it</button>`:`<button type="button" data-use="${pA}">Average <b>${money2(pA)}</b> each · Use it</button>`}
