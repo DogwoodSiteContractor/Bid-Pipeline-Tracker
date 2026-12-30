@@ -1,0 +1,5 @@
+This folder holds a bundled build of Univer (https://github.com/dream-num/univer), version 1.7.0,
+with React 18 and RxJS, used for the Scratchpad spreadsheet.
+Univer is Copyright 2023-present DreamNum Co., Ltd., licensed under the Apache License, Version 2.0:
+http://www.apache.org/licenses/LICENSE-2.0
+React (MIT) Copyright (c) Meta Platforms, Inc. and affiliates. RxJS (Apache-2.0) Copyright (c) 2015-2018 Google, Inc., Netflix, Inc., Microsoft Corp. and contributors.
