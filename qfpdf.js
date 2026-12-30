@@ -112,11 +112,15 @@ function qpdfFind(i){QPDF.want=i;const V=M&&M.kind==='qfpdf'&&M.url&&QPDF.views[
   const el=hits.map(o=>mark(o,'best'))[0];maybe.forEach(o=>mark(o,'alt'));const host=document.getElementById('qd-host');
   if(el&&host){const hr=host.getBoundingClientRect(),er=el.getBoundingClientRect();if(er.top<hr.top+30||er.bottom>hr.bottom-30)host.scrollTo({top:host.scrollTop+er.top-hr.top-hr.height*.25,behavior:'smooth'})}
   qpdfSug(i,hits.map(o=>o.l),c)}
-// one line: offer its price. Several (e.g. 17 catch basins): offer the average of their prices, with the count and total
+// one line: offer its price. Several (e.g. 18 catch basins): add their prices up and divide by the line item's quantity in the estimate;
+// if the counts differ it says so, and the plain average of the quote's lines is one click away
 function qpdfSug(i,lines,c){document.querySelectorAll('.qd-sug').forEach(e=>e.remove());if(!c||c.lump)return;const inp=document.querySelector(`#modal [data-qdn="${i}"]`);if(!inp)return;
   const q=num(qpdfCur().C.rows[i].q);const ps=lines.map(l=>qpdfPrice(l,lines.length>1?0:q)).filter(p=>p!=null);if(!ps.length)return;
-  const tot=ps.reduce((a,b)=>a+b,0),p=+(lines.length>1?tot/ps.length:ps[0]).toFixed(2);const b=document.createElement('button');b.type='button';b.className='qd-sug';
-  b.innerHTML=ps.length>1?`${ps.length} on the quote · total <b>${money2(tot)}</b> · avg <b>${money2(p)}</b> each · Use avg${q&&Math.round(q)!==ps.length?`<small>Your estimate has ${fmtN(q,0)}; the quote lists ${ps.length}.</small>`:''}`:`On the quote: <b>${money2(p)}</b> · Use it`;
-  if(Math.abs((num(inp.value)||0)-p)<.0001&&ps.length===1)return;b.onmousedown=e=>e.preventDefault();
-  b.onclick=()=>{inp.value=String(p);inp.dispatchEvent(new Event('input',{bubbles:true}));b.remove();const n=document.querySelector(`#modal [data-qdn="${i+1}"]`);if(n){n.focus();n.select&&n.select()}};inp.closest('td').appendChild(b)}
+  const n=ps.length,tot=ps.reduce((a,b)=>a+b,0);const many=n>1;const pEst=many&&q?+(tot/q).toFixed(2):null,pAvg=+(many?tot/n:ps[0]).toFixed(2);const p=pEst??pAvg;
+  if(!many&&Math.abs((num(inp.value)||0)-p)<.0001)return;
+  const box=document.createElement('div');box.className='qd-sug';const off=many&&q&&Math.round(q)!==n;
+  box.innerHTML=many?`<div>${n} on the quote · total <b>${money2(tot)}</b></div>${q?`<button type="button" data-use="${pEst}">÷ ${fmtN(q,0)} in the estimate = <b>${money2(pEst)}</b> each · Use it</button>`:''}${off?`<div class="qd-off">⚠ ${fmtN(q,0)} in the estimate · ${n} on the quote</div><button type="button" class="lnk" data-use="${pAvg}">or the quote’s average: ${money2(pAvg)} each</button>`:''}${!q?`<button type="button" data-use="${pAvg}">Average <b>${money2(pAvg)}</b> each · Use it</button>`:''}`
+    :`<button type="button" data-use="${p}">On the quote: <b>${money2(p)}</b> · Use it</button>`;
+  box.onmousedown=e=>e.preventDefault();
+  box.onclick=e=>{const t=e.target.closest('[data-use]');if(!t)return;inp.value=t.dataset.use;inp.dispatchEvent(new Event('input',{bubbles:true}));box.remove();const nx=document.querySelector(`#modal [data-qdn="${i+1}"]`);if(nx){nx.focus();nx.select&&nx.select()}};inp.closest('td').appendChild(box)}
 document.addEventListener('focusin',e=>{const t=e.target;if(!M||M.kind!=='qfpdf'||!t.dataset||t.dataset.qdn==null)return;qpdfFind(+t.dataset.qdn)});
