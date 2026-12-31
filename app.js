@@ -316,6 +316,8 @@ function jobsOnce(list){const m=new Map();list.forEach(b=>{const k=jobRoot(b);co
 // a later re-bid of the same job exists (an awarded bid is never hidden)
 function rebidLater(b){if(b.status==='Awarded')return false;const k=jobRoot(b);const w=bidWhen(b);return S.bids.some(x=>x!==b&&!x._new&&jobRoot(x)===k&&bidWhen(x)>w)}
 const sentYear=b=>+(String(sentOn(b)||b.submitted_date||b.due_date||'').slice(0,4))||null;
+// the year an award counts toward: the day it was awarded (a 2026 bid awarded in January 2027 counts in 2027)
+const awardYear=b=>b.awarded_date?+String(b.awarded_date).slice(0,4):yearOf(b);
 const yearOf=b=>+(String(b.due_date||b.submitted_date||'').slice(0,4))||new Date(b.created_at||Date.now()).getFullYear();
 const lastTouch=b=>(b.follow_ups||[]).map(f=>f.date).filter(Boolean).sort().pop()||b.submitted_date||'';
 const needsFollowUp=b=>isPending(b)&&(!lastTouch(b)||daysUntil(lastTouch(b))<=-7);
@@ -866,11 +868,11 @@ function precon(){
   const val=act.reduce((s,b)=>s+bidValue(b),0);
   const CY=new Date().getFullYear(),Y=S.year||CY,LY=CY-1;
   // January and February: keep last year's totals in view under the cards that just started over
-  const lyOn=Y===CY&&new Date().getMonth()<2;const lyWon=lyOn?S.bids.filter(b=>yearOf(b)===LY&&statOk(b)&&b.status==='Awarded'):[];const lyP=lyOn?propsIn(LY+'-01-01',LY+'-12-31'):null;
+  const lyOn=Y===CY&&new Date().getMonth()<2;const lyWon=lyOn?S.bids.filter(b=>awardYear(b)===LY&&statOk(b)&&b.status==='Awarded'):[];const lyP=lyOn?propsIn(LY+'-01-01',LY+'-12-31'):null;
   const lyLine=t=>lyOn?`<div class="s kpi-ly" data-act="year-pick" data-y="${LY}" title="Show ${LY} on this page">${t}</div>`:'';
   const yr=S.bids.filter(b=>yearOf(b)===Y&&statOk(b));
   const proposed=jobsOnce(S.bids.filter(b=>statOk(b)&&isSent(b)&&sentYear(b)===Y));
-  const won=yr.filter(b=>b.status==='Awarded');
+  const won=S.bids.filter(b=>statOk(b)&&b.status==='Awarded'&&awardYear(b)===Y);
   const split=list=>{const w=list.filter(b=>bidValue(b)&&b.use_for!=='without').length,o=list.filter(b=>bidValue(b)&&b.use_for==='without').length;return `${w} w/ site, ${o} w/o site`};
   const kpis=`<div class="kpis">
     ${kpi('Active bids',act.length,'In pipeline','','active')}
@@ -883,7 +885,7 @@ function precon(){
   const load=S.estimators.filter(e=>e.active!==false).map(e=>({e,n:est.filter(b=>b.lead_estimator_id===e.id||(b.support_estimator_ids||[]).includes(e.id)).length,soon:due7.filter(b=>b.lead_estimator_id===e.id).length}));
   const maxL=Math.max(1,...load.map(x=>x.n));
   const loadHtml=load.length?`<div class="hbars">${load.sort((a,b)=>b.n-a.n).map(x=>`<div class="hb"><span class="lab who">${avatar(x.e.id,22)}${esc(x.e.name)}</span><div class="track"><div class="fill ${x.soon?'acc':''}" style="width:${x.n/maxL*100}%"></div></div><span class="v">${x.n} bid${x.n===1?'':'s'}${x.soon?` · ${x.soon} due soon`:''}</span></div>`).join('')}</div>`:`<div class="empty"><b>No estimators yet</b><button class="btn sm" data-act="nav" data-v="team">Add people</button></div>`;
-  const closed=yr.filter(b=>live(b)&&DECIDED.includes(b.status)).sort((a,b)=>(b.awarded_date||b.due_date||'').localeCompare(a.awarded_date||a.due_date||''));
+  const closed=S.bids.filter(b=>statOk(b)&&live(b)&&DECIDED.includes(b.status)&&(b.status==='Awarded'?awardYear(b):yearOf(b))===Y).sort((a,b)=>(b.awarded_date||b.due_date||'').localeCompare(a.awarded_date||a.due_date||''));
   return moBanner()+kpis+propFunnel(Y)+holdCard(false)+`<div class="sec"><div class="sec-h ov-h"><h2>Projects overview</h2><span class="ov-view">${S.ov.hide?`<span class="dim small">${act.length} active bid${act.length===1?'':'s'} hidden</span>`:'<span class="dim small ov-hint">Active bids and upcoming deadlines · click a row to open it</span>'}${S.ov.hide?'':`<span class="seg sm wk-seg" title="How many bids to show"><span class="ov-lbl small dim">Show</span>${[[5,'5'],[10,'10'],[15,'15'],[0,'All']].map(([v,l])=>`<button class="${(+S.ov.limit||0)===v?'on':''}" data-act="ov-limit" data-v="${v}">${l}</button>`).join('')}</span>`}<button class="btn sm" data-act="ov-hide" aria-expanded="${!S.ov.hide}">${S.ov.hide?'▸ Expand':'▾ Collapse'}</button></span></div>${S.ov.hide?'':overviewTable(act)}</div>
   ${weeklyPanel('precon')}
   ${closed.length?`<div class="sec"><div class="sec-h"><h2>${Y===new Date().getFullYear()?'Closed this year':'Closed in '+Y}</h2><span>Awarded, lost and no-bid</span></div>${closedTable(closed)}</div>`:''}
@@ -1004,7 +1006,7 @@ function mine(){
     ${kpi('Due in 7 days',due7.length,due7.length?'Next: '+esc(due7[0].name):'Nothing this week',due7.length?'hot':'','active')}
     ${kpi('Quotes outstanding',oq.length,'On my bids',oq.length?'hot':'')}
     ${kpi('Submitted',act.filter(isSent).length,'Awaiting decision','','submitted')}
-    ${kpi(myY===new Date().getFullYear()?'Bids this year':'Bids in '+myY,yr.length,yr.filter(b=>b.status==='Awarded').length+' awarded')}
+    ${kpi(myY===new Date().getFullYear()?'Bids this year':'Bids in '+myY,yr.length,my.filter(b=>b.status==='Awarded'&&awardYear(b)===myY).length+' awarded')}
     ${kpi('My active value',moneyK(act.reduce((s,b)=>s+bidValue(b),0)),'Across my active bids','good')}</div>
   <div class="sec"><div class="sec-h"><h2>My bids</h2><span>Open a bid to see details, request quotes and upload files</span></div>${bidTable(act,{mine:true})}</div>
   ${(()=>{const open=act.flatMap(b=>scopeItems(b).filter(x=>x.status!=='Complete'&&(!x.assignee_id||x.assignee_id===me.id)).map(x=>({b,x})));
