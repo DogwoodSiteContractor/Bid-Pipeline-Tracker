@@ -809,11 +809,11 @@ function vDashboard(){
   if(scopeView())return `<div class="head"><div><h1>All projects</h1><p>${d} · <span class="dim">You can open any bid. To work on one that isn’t yours, open it and request access.</span></p></div><div class="tools">${mineSeg()}${dashSeg()}</div></div>`+cuPanel()+crPanel()+bidReqPanel()+fuPanel()+ndPanel()+precon();
   if(role()==='board')return `<div class="head"><div><h1>Board dashboard</h1><p>${d}</p></div><div class="tools">${crmMode()==='projects'?'':yearSelect()}${bvSeg()}${crmMode()==='charts'?'<button class="btn" data-act="board-custom">Customize view</button>':''}${dashSeg()}</div></div>`+board();
   return `<div class="head"><div><h1>${S.dash==='precon'?'Bid pipeline dashboard':'Board dashboard'}</h1><p>${d}${S.lastLoaded?` · <span class="dim">Last updated ${S.lastLoaded.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</span>`:''}</p></div>
-  <div class="tools">${S.dash==='board'?(crmMode()==='projects'?'':yearSelect())+bvSeg()+(crmMode()==='charts'?'<button class="btn" data-act="board-custom">Customize view</button><button class="btn" data-act="rp-board-copy" title="Copy these charts to a report page you can change">Copy to Reports</button>':''):'<button class="btn" data-act="refresh">↻ Refresh</button>'}
+  <div class="tools">${S.dash==='board'?(crmMode()==='projects'?'':yearSelect())+bvSeg()+(crmMode()==='charts'?'<button class="btn" data-act="board-custom">Customize view</button><button class="btn" data-act="rp-board-copy" title="Copy these charts to a report page you can change">Copy to Reports</button>':''):(S.dash!=='month'&&S.dash!=='reports'?yearSelect():'')+'<button class="btn" data-act="refresh">↻ Refresh</button>'}
   ${dashSeg()}</div></div>`
   +(S.dash==='precon'?vxUpkeepHtml()+cuPanel():'')+crPanel()+bidReqPanel()+reviewPanel()+tgtPanel()+fuPanel()+ndPanel()+(S.dash==='precon'?precon():board());
 }
-function yearSelect(){const ys=new Set([new Date().getFullYear()]);S.bids.filter(statOk).forEach(b=>ys.add(yearOf(b)));return `<select class="field" data-act="year" style="width:auto">${[...ys].sort((a,b)=>b-a).map(y=>`<option${y===S.year?' selected':''}>${y}</option>`).join('')}</select>`}
+function yearSelect(){const ys=new Set([new Date().getFullYear()]);S.bids.filter(statOk).forEach(b=>ys.add(yearOf(b)));return `<select class="field" data-act="year" style="width:auto">${[...ys].sort((a,b)=>b-a).map(y=>`<option${y===(S.year||new Date().getFullYear())?' selected':''}>${y}</option>`).join('')}</select>`}
 function kpi(l,v,s,cls,filter){const tag=filter?'button':'div';return `<${tag} class="kpi ${cls||''}"${filter?` data-act="kpi-filter" data-v="${filter}"`:''}><div class="l">${l}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></${tag}>`}
 // sent early: business days between the first proposal out and the (current) due date. Late shows nothing.
 // Bulk-imported bids are left out: their sent dates were stamped by the import, not when they really went out.
@@ -864,7 +864,10 @@ function precon(){
   const oq=act.flatMap(b=>openQuotes(b).map(q=>({b,q}))).sort((a,b)=>(a.q.due_date||a.b.due_date||'9').localeCompare(b.q.due_date||b.b.due_date||'9'));
   const fu=sub.filter(needsFollowUp);
   const val=act.reduce((s,b)=>s+bidValue(b),0);
-  const Y=new Date().getFullYear();
+  const CY=new Date().getFullYear(),Y=S.year||CY,LY=CY-1;
+  // January and February: keep last year's totals in view under the cards that just started over
+  const lyOn=Y===CY&&new Date().getMonth()<2;const lyWon=lyOn?S.bids.filter(b=>yearOf(b)===LY&&statOk(b)&&b.status==='Awarded'):[];const lyP=lyOn?propsIn(LY+'-01-01',LY+'-12-31'):null;
+  const lyLine=t=>lyOn?`<div class="s kpi-ly" data-act="year-pick" data-y="${LY}" title="Show ${LY} on this page">${t}</div>`:'';
   const yr=S.bids.filter(b=>yearOf(b)===Y&&statOk(b));
   const proposed=jobsOnce(S.bids.filter(b=>statOk(b)&&isSent(b)&&sentYear(b)===Y));
   const won=yr.filter(b=>b.status==='Awarded');
@@ -873,8 +876,8 @@ function precon(){
     ${kpi('Active bids',act.length,'In pipeline','','active')}
     ${kpi('Due this week',due7.length,past.length?past.length+' past due':'Upcoming deadlines',due7.length||past.length?'hot':'','active')}
     ${kpi('Pending decision',sub.length,'Bids submitted','','submitted')}
-    ${kpi('Awarded',won.length,won.length?moneyK(won.reduce((x,b)=>x+wonValue(b),0))+' this year':'This year','good','awarded')}
-    ${(()=>{const P=propsIn(Y+'-01-01',Y+'-12-31');return `<button class="kpi" data-act="prop-drill" data-from="${Y}-01-01" data-to="${Y}-12-31" title="Click to see every proposal behind this number"><div class="l">Proposals sent ${Y}</div><div class="v">${moneyK(P.projVal)}</div><div class="s">${P.proj.length} project${P.proj.length===1?'':'s'} · ${P.sends.length} proposal${P.sends.length===1?'':'s'} to GCs (${moneyK(P.gcVal)})</div></button>`})()}
+    ${kpi('Awarded',won.length,won.length?moneyK(won.reduce((x,b)=>x+wonValue(b),0))+(Y===CY?' this year':' in '+Y):(Y===CY?'This year':'In '+Y),'good','awarded').replace(/<\/(button|div)>$/,lyLine(`${LY}: ${lyWon.length} · ${moneyK(lyWon.reduce((x,b)=>x+wonValue(b),0))}`)+'</$1>')}
+    ${(()=>{const P=propsIn(Y+'-01-01',Y+'-12-31');return `<button class="kpi" data-act="prop-drill" data-from="${Y}-01-01" data-to="${Y}-12-31" title="Click to see every proposal behind this number"><div class="l">Proposals sent ${Y}</div><div class="v">${moneyK(P.projVal)}</div><div class="s">${P.proj.length} project${P.proj.length===1?'':'s'} · ${P.sends.length} proposal${P.sends.length===1?'':'s'} to GCs (${moneyK(P.gcVal)})</div>${lyP?lyLine(`${LY}: ${moneyK(lyP.projVal)} · ${lyP.proj.length} projects`):''}</button>`})()}
     ${kpi('Active bid value',moneyK(val),split(act),'good')}</div>`;
   const fuList=fu.map(b=>`<div class="li"><div><button class="linkish" data-act="open-bid" data-id="${b.id}">${esc(b.name)}</button><div class="dim small">${(b.client_ids||[]).map(clientName).map(esc).join(', ')||'No client'}</div></div><div class="small">${lastTouch(b)?'Last '+fmtShort(lastTouch(b)):'Never contacted'}</div></div>`).join('');
   const load=S.estimators.filter(e=>e.active!==false).map(e=>({e,n:est.filter(b=>b.lead_estimator_id===e.id||(b.support_estimator_ids||[]).includes(e.id)).length,soon:due7.filter(b=>b.lead_estimator_id===e.id).length}));
@@ -883,7 +886,7 @@ function precon(){
   const closed=yr.filter(b=>live(b)&&DECIDED.includes(b.status)).sort((a,b)=>(b.awarded_date||b.due_date||'').localeCompare(a.awarded_date||a.due_date||''));
   return moBanner()+kpis+propFunnel(Y)+holdCard(false)+`<div class="sec"><div class="sec-h ov-h"><h2>Projects overview</h2><span class="ov-view">${S.ov.hide?`<span class="dim small">${act.length} active bid${act.length===1?'':'s'} hidden</span>`:'<span class="dim small ov-hint">Active bids and upcoming deadlines · click a row to open it</span>'}${S.ov.hide?'':`<span class="seg sm wk-seg" title="How many bids to show"><span class="ov-lbl small dim">Show</span>${[[5,'5'],[10,'10'],[15,'15'],[0,'All']].map(([v,l])=>`<button class="${(+S.ov.limit||0)===v?'on':''}" data-act="ov-limit" data-v="${v}">${l}</button>`).join('')}</span>`}<button class="btn sm" data-act="ov-hide" aria-expanded="${!S.ov.hide}">${S.ov.hide?'▸ Expand':'▾ Collapse'}</button></span></div>${S.ov.hide?'':overviewTable(act)}</div>
   ${weeklyPanel('precon')}
-  ${closed.length?`<div class="sec"><div class="sec-h"><h2>Closed this year</h2><span>Awarded, lost and no-bid</span></div>${closedTable(closed)}</div>`:''}
+  ${closed.length?`<div class="sec"><div class="sec-h"><h2>${Y===new Date().getFullYear()?'Closed this year':'Closed in '+Y}</h2><span>Awarded, lost and no-bid</span></div>${closedTable(closed)}</div>`:''}
   <div class="grid3">
     <div class="sec"><div class="sec-h"><h2>Estimator workload</h2><span>Bids in estimating</span></div><div class="panel pad">${loadHtml}</div></div>
     <div class="sec"><div class="sec-h"><h2>Quotes outstanding</h2><span>${oq.length}</span></div><div class="panel pad">${quoteList(oq,'All requested quotes are in.')}</div></div>
@@ -992,7 +995,7 @@ function mine(){
   const est=act.filter(isWorking);
   const due7=est.filter(b=>b.due_date&&daysUntil(b.due_date)>=0&&daysUntil(b.due_date)<=7);
   const oq=act.flatMap(b=>openQuotes(b).map(q=>({b,q}))).sort((a,b)=>(a.q.due_date||a.b.due_date||'9').localeCompare(b.q.due_date||b.b.due_date||'9'));
-  const yr=my.filter(b=>yearOf(b)===new Date().getFullYear());
+  const myY=S.year||new Date().getFullYear();const yr=my.filter(b=>yearOf(b)===myY);
   const dates=[];act.forEach(b=>{[['due_date','Bid due'],['walk_date','Site walk'],['rfi_date','RFI deadline']].forEach(([k,l])=>{const d=daysUntil(b[k]);if(b[k]&&d>=0&&d<=21)dates.push({b,l,date:b[k],d})})});
   dates.sort((a,b)=>a.date.localeCompare(b.date));
   const recent=S.bid_files.filter(f=>my.some(b=>b.id===f.bid_id)).sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')).slice(0,8);
@@ -1001,7 +1004,7 @@ function mine(){
     ${kpi('Due in 7 days',due7.length,due7.length?'Next: '+esc(due7[0].name):'Nothing this week',due7.length?'hot':'','active')}
     ${kpi('Quotes outstanding',oq.length,'On my bids',oq.length?'hot':'')}
     ${kpi('Submitted',act.filter(isSent).length,'Awaiting decision','','submitted')}
-    ${kpi('Bids this year',yr.length,yr.filter(b=>b.status==='Awarded').length+' awarded')}
+    ${kpi(myY===new Date().getFullYear()?'Bids this year':'Bids in '+myY,yr.length,yr.filter(b=>b.status==='Awarded').length+' awarded')}
     ${kpi('My active value',moneyK(act.reduce((s,b)=>s+bidValue(b),0)),'Across my active bids','good')}</div>
   <div class="sec"><div class="sec-h"><h2>My bids</h2><span>Open a bid to see details, request quotes and upload files</span></div>${bidTable(act,{mine:true})}</div>
   ${(()=>{const open=act.flatMap(b=>scopeItems(b).filter(x=>x.status!=='Complete'&&(!x.assignee_id||x.assignee_id===me.id)).map(x=>({b,x})));
@@ -4962,6 +4965,7 @@ document.addEventListener('click',e=>{
     case 'recheck':S.profileFor=null;S.profile=null;render();afterLogin();break;
     case 'nav':if(S.est&&S.est.dirty)estSave();S.selMode=false;S.sel=new Set();S.prevView=S.view;S.view=t.dataset.v;closeModal();render();window.scrollTo(0,0);break;
     case 'dash':S.dash=t.dataset.v;render();break;
+    case 'year-pick':S.year=+t.dataset.y;render();window.scrollTo(0,0);toast('Showing '+t.dataset.y+' — pick the year at the top right to switch back');break;
     case 'kpi-filter':S.view='pipeline';S.filter=t.dataset.v;savePv();render();window.scrollTo(0,0);break;
     case 'filter':S.filter=t.dataset.v;savePv();render();break;
     case 'pv-mode':S.pv.mode=t.dataset.v;S.calDay=null;savePv();render();break;
